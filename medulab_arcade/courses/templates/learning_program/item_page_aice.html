@@ -317,7 +317,7 @@
     .aice-wrap.wide .aice-panel-content {
         font-size: 22px;
         line-height: 1.85;
-        padding: 56px 80px;
+        padding: 18px 80px 32px;
         max-width: 1500px;
         margin: 0 auto;
         width: 100%;
@@ -328,7 +328,8 @@
         font-size: 38px;
         font-weight: 800;
         letter-spacing: -0.5px;
-        margin: 0 0 32px;
+        line-height: 1.35;
+        margin: 0 0 18px;
         padding-left: 20px;
         border-left: 6px solid var(--accent-green);
         position: relative;
@@ -336,7 +337,27 @@
     .aice-wrap.wide .aice-panel-content p { margin-bottom: 20px; }
     .aice-wrap.wide .aice-panel-content img { max-width: 100%; border-radius: 16px; margin: 20px 0; box-shadow: 0 12px 40px rgba(0,0,0,0.35); }
     .aice-wrap.wide .aice-panel-content table.jz-table { font-size: 1em; }
-    .aice-wrap.wide .aice-panel-header { padding: 24px 32px; }
+    .aice-wrap.wide .aice-panel-header { padding: 10px 32px; }
+    .aice-wrap.wide .aice-panel-breadcrumb { margin-bottom: 4px; }
+    /* 레슨 콘텐츠에 고정 px로 지정된 글씨도 슬라이드 크기에 맞춤 */
+    @media (min-width: 721px) {
+        .aice-wrap.wide .aice-panel-content .jz-opt,
+        .aice-wrap.wide .aice-panel-content .jz-result,
+        .aice-wrap.wide .aice-panel-content .jz-num-input,
+        .aice-wrap.wide .aice-panel-content .jz-grade-mark,
+        .aice-wrap.wide .aice-panel-content .jz-exp-btn,
+        .aice-wrap.wide .aice-panel-content .j44-tab,
+        .aice-wrap.wide .aice-panel-content .j44-nav button,
+        .aice-wrap.wide .aice-panel-content .j46-copy,
+        .aice-wrap.wide .aice-panel-content table.jz-table th,
+        .aice-wrap.wide .aice-panel-content table.jz-table td { font-size: 19px; }
+        .aice-wrap.wide .aice-panel-content .jz-answer-box,
+        .aice-wrap.wide .aice-panel-content .jz-badge { font-size: 18px; }
+        .aice-wrap.wide .aice-panel-content .jz-quiz-title,
+        .aice-wrap.wide .aice-panel-content .jz-grade-btn,
+        .aice-wrap.wide .aice-panel-content .jz-score-summary { font-size: 21px; }
+        .aice-wrap.wide .aice-panel-content .jz-quiz-title ul { font-size: 19px; }
+    }
     .aice-wrap.wide .aice-panel-title { font-size: 24px; letter-spacing: -0.3px; }
     .aice-wrap.wide .aice-title-controls { gap: 10px; }
     .aice-wrap.wide .aice-slide-nav-btn,
@@ -429,6 +450,17 @@
     });
 })();
 
+// 이론 레슨의 인라인 고정 글씨(11~17.5px)를 프레젠테이션 크기로 확대
+(function() {
+    var content = document.querySelector('.aice-wrap.wide #aicePanelContent');
+    if (!content || !window.matchMedia('(min-width: 721px)').matches) return;
+    content.querySelectorAll('[style*="font-size"]').forEach(function(el) {
+        var value = el.style.fontSize;
+        var px = parseFloat(value);
+        if (/px$/.test(value) && px < 18) el.style.fontSize = (px * 1.28) + 'px';
+    });
+})();
+
 // 슬라이드(프레젠테이션) 모드: h2/h3 제목 기준으로 콘텐츠를 슬라이드로 나눠서
 // 파워포인트처럼 한 장씩 옆으로 넘겨볼 수 있게 합니다.
 (function() {
@@ -449,12 +481,25 @@
         current.push(node);
     });
 
-    // 의미 있는 콘텐츠가 없는 그룹(공백 텍스트 노드뿐인 경우)은 버림
-    groups = groups.filter(function(g) {
-        return g.some(function(n) {
-            return n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim().length > 0);
-        });
+    // 보이는 내용이 없는 그룹(style/script/공백뿐)은 빈 슬라이드가 되지 않도록 옆 슬라이드에 합침
+    function isVisible(n) {
+        if (n.nodeType === 1) return !/^(STYLE|SCRIPT)$/.test(n.tagName);
+        return n.nodeType === 3 && n.textContent.trim().length > 0;
+    }
+    var merged = [];
+    var pending = [];
+    groups.forEach(function(g) {
+        if (g.some(isVisible)) {
+            merged.push(pending.concat(g));
+            pending = [];
+        } else {
+            pending = pending.concat(g);
+        }
     });
+    if (pending.length && merged.length) {
+        merged[merged.length - 1] = merged[merged.length - 1].concat(pending);
+    }
+    groups = merged;
 
     if (groups.length <= 1) {
         // 나눌 제목이 없으면 슬라이드 모드는 쓰지 않고, 전체화면 버튼만 노출
