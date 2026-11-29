@@ -115,7 +115,9 @@
         background: rgba(0,255,180,0.12);
         color: var(--accent-green);
         white-space: nowrap;
+        letter-spacing: 0.2px;
     }
+    .aice-wrap.wide .aice-badge { font-size: 12.5px; padding: 5px 13px; }
     .aice-panel-title {
         color: #fff;
         font-size: 18px;
@@ -321,24 +323,41 @@
     }
     .aice-wrap.wide .aice-panel-inner { width: 100%; }
     .aice-wrap.wide .aice-panel-content {
-        font-size: 19px;
-        line-height: 2;
-        padding: 48px 70px;
-        max-width: 1400px;
+        font-size: 22px;
+        line-height: 1.85;
+        padding: 56px 80px;
+        max-width: 1500px;
         margin: 0 auto;
         width: 100%;
+        letter-spacing: -0.1px;
     }
     .aice-wrap.wide .aice-panel-content h2,
     .aice-wrap.wide .aice-panel-content h3 {
-        font-size: 30px;
+        font-size: 38px;
         font-weight: 800;
-        margin: 0 0 26px;
+        letter-spacing: -0.5px;
+        margin: 0 0 32px;
+        padding-left: 20px;
+        border-left: 6px solid var(--accent-green);
+        position: relative;
     }
-    .aice-wrap.wide .aice-panel-title { font-size: 21px; }
+    .aice-wrap.wide .aice-panel-content p { margin-bottom: 20px; }
+    .aice-wrap.wide .aice-panel-content img { max-width: 100%; border-radius: 16px; margin: 20px 0; box-shadow: 0 12px 40px rgba(0,0,0,0.35); }
+    .aice-wrap.wide .aice-panel-content table.jz-table { font-size: 1em; }
+    .aice-wrap.wide .aice-panel-header { padding: 24px 32px; }
+    .aice-wrap.wide .aice-panel-title { font-size: 24px; letter-spacing: -0.3px; }
+    .aice-wrap.wide .aice-title-controls { gap: 10px; }
+    .aice-wrap.wide .aice-slide-nav-btn,
+    .aice-wrap.wide .aice-fullscreen-btn,
+    .aice-wrap.wide .aice-item-nav-btn { width: 34px; height: 34px; font-size: 15px; border-radius: 9px; }
+    .aice-wrap.wide .aice-item-nav-btn.primary { font-size: 14px; padding: 0 16px; }
+    .aice-wrap.wide .aice-slide-counter { font-size: 14px; }
+    .aice-wrap.wide .aice-slide-dots { max-width: 140px; }
+    .aice-wrap.wide .aice-slide-dot { width: 8px; height: 8px; }
     @media (max-width: 720px) {
-        .aice-wrap.wide .aice-panel-content { padding: 22px; font-size: 16px; }
+        .aice-wrap.wide .aice-panel-content { padding: 26px; font-size: 17px; }
         .aice-wrap.wide .aice-panel-content h2,
-        .aice-wrap.wide .aice-panel-content h3 { font-size: 22px; }
+        .aice-wrap.wide .aice-panel-content h3 { font-size: 24px; padding-left: 14px; border-left-width: 4px; margin-bottom: 20px; }
     }
 </style>
 {% endblock %}
