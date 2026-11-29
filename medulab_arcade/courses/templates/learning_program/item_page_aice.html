@@ -92,6 +92,21 @@
         gap: 10px;
         flex-wrap: wrap;
     }
+    .aice-panel-title-main {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        flex: 1;
+        min-width: 160px;
+    }
+    .aice-title-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+        flex-wrap: wrap;
+    }
     .aice-badge {
         font-size: 11px;
         font-weight: 700;
@@ -128,24 +143,21 @@
         border-radius: 12px;
     }
 
-    /* 슬라이드(프레젠테이션) 모드 */
+    /* 슬라이드(프레젠테이션) 모드 - 제목 줄에 바로 붙는 컴팩트 툴바 */
     .aice-slide-toolbar {
         display: flex;
         align-items: center;
-        gap: 10px;
-        padding: 10px 22px;
-        border-bottom: 1px solid var(--border);
-        background: rgba(255,255,255,0.02);
+        gap: 4px;
         flex-shrink: 0;
     }
     .aice-slide-nav-btn {
-        width: 34px;
-        height: 34px;
-        border-radius: 8px;
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
         border: 1px solid var(--border);
         background: rgba(255,255,255,0.04);
         color: #fff;
-        font-size: 15px;
+        font-size: 13px;
         cursor: pointer;
         display: flex;
         align-items: center;
@@ -155,22 +167,22 @@
     .aice-slide-nav-btn:hover:not(:disabled) { background: rgba(255,255,255,0.1); }
     .aice-slide-nav-btn:disabled { opacity: 0.35; cursor: default; }
     .aice-slide-counter {
-        font-size: 13px;
+        font-size: 11.5px;
         color: var(--text-muted);
         font-weight: 700;
         white-space: nowrap;
     }
     .aice-slide-dots {
-        flex: 1;
         display: flex;
-        gap: 5px;
+        gap: 4px;
+        max-width: 90px;
         overflow-x: auto;
         scrollbar-width: none;
     }
     .aice-slide-dots::-webkit-scrollbar { display: none; }
     .aice-slide-dot {
-        width: 8px;
-        height: 8px;
+        width: 6px;
+        height: 6px;
         border-radius: 50%;
         background: rgba(255,255,255,0.15);
         border: none;
@@ -181,13 +193,13 @@
     }
     .aice-slide-dot.active { background: var(--accent-green); transform: scale(1.3); }
     .aice-fullscreen-btn {
-        width: 34px;
-        height: 34px;
-        border-radius: 8px;
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
         border: 1px solid var(--border);
         background: rgba(255,255,255,0.04);
         color: #fff;
-        font-size: 15px;
+        font-size: 13px;
         cursor: pointer;
         display: flex;
         align-items: center;
@@ -195,6 +207,31 @@
         flex-shrink: 0;
     }
     .aice-fullscreen-btn:hover { background: rgba(255,255,255,0.1); }
+    .aice-item-nav-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: rgba(255,255,255,0.04);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        text-decoration: none;
+    }
+    .aice-item-nav-btn:hover { background: rgba(255,255,255,0.1); }
+    .aice-item-nav-btn.primary {
+        background: var(--accent-green);
+        color: var(--bg-primary);
+        border: none;
+        width: auto;
+        padding: 0 10px;
+        font-size: 11.5px;
+    }
 
     .aice-slide {
         animation: aiceSlideIn .25s ease;
@@ -310,20 +347,31 @@
                     <span class="aice-panel-chapter">{{ item.chapter.title }}</span>
                 </div>
                 <div class="aice-panel-title-row">
-                    <span class="aice-badge">{{ item.get_item_type_display }}</span>
+                    <div class="aice-panel-title-main">
+                        <span class="aice-badge">{{ item.get_item_type_display }}</span>
+                        <div class="aice-panel-title">{{ item.title }}</div>
+                    </div>
+                    <div class="aice-title-controls">
+                        {% if item.explain_html %}
+                        <div class="aice-slide-toolbar" id="aiceSlideToolbar" style="display:none;">
+                            <button type="button" class="aice-slide-nav-btn" id="aiceSlidePrev" title="이전 슬라이드">‹</button>
+                            <div class="aice-slide-dots" id="aiceSlideDots"></div>
+                            <span class="aice-slide-counter" id="aiceSlideCounter">1 / 1</span>
+                            <button type="button" class="aice-slide-nav-btn" id="aiceSlideNext" title="다음 슬라이드">›</button>
+                            <button type="button" class="aice-fullscreen-btn" id="aiceFullscreenBtn" title="전체화면">⛶</button>
+                        </div>
+                        {% endif %}
+                        {% if prev_item %}
+                            <a href="{% url 'item_page' prev_item.id %}" class="aice-item-nav-btn" title="이전 항목">←</a>
+                        {% endif %}
+                        {% if next_item %}
+                            <a href="{% url 'item_page' next_item.id %}" class="aice-item-nav-btn primary" title="다음 항목">다음 →</a>
+                        {% else %}
+                            <a href="{% url 'chapter_detail' item.chapter.id %}" class="aice-item-nav-btn primary" title="학습 완료">완료 ✓</a>
+                        {% endif %}
+                    </div>
                 </div>
-                <div class="aice-panel-title">{{ item.title }}</div>
             </div>
-
-            {% if item.explain_html %}
-            <div class="aice-slide-toolbar" id="aiceSlideToolbar" style="display:none;">
-                <button type="button" class="aice-slide-nav-btn" id="aiceSlidePrev" title="이전 슬라이드">‹</button>
-                <div class="aice-slide-dots" id="aiceSlideDots"></div>
-                <span class="aice-slide-counter" id="aiceSlideCounter">1 / 1</span>
-                <button type="button" class="aice-slide-nav-btn" id="aiceSlideNext" title="다음 슬라이드">›</button>
-                <button type="button" class="aice-fullscreen-btn" id="aiceFullscreenBtn" title="전체화면">⛶</button>
-            </div>
-            {% endif %}
 
             <div class="aice-panel-content" id="aicePanelContent">
                 {% if item.explain_html %}
@@ -340,17 +388,6 @@
                 <a href="{% url 'item_delete' item.id %}" style="background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.3); color: #ef4444;">🗑️ 삭제</a>
             </div>
             {% endif %}
-
-            <div class="aice-panel-footer">
-                {% if prev_item %}
-                    <a href="{% url 'item_page' prev_item.id %}" class="aice-btn-nav">← 이전</a>
-                {% endif %}
-                {% if next_item %}
-                    <a href="{% url 'item_page' next_item.id %}" class="aice-btn-nav primary">다음 →</a>
-                {% else %}
-                    <a href="{% url 'chapter_detail' item.chapter.id %}" class="aice-btn-nav primary">학습 완료</a>
-                {% endif %}
-            </div>
         </div>
     </div>
 </div>
