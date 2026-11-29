@@ -235,6 +235,27 @@
         to { opacity: 1; transform: translateX(0); }
     }
 
+    .aice-fs-frame {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: none;
+        background: var(--bg-card);
+        z-index: 50;
+    }
+    html.aice-embedded, html.aice-embedded body { overflow: hidden; }
+    html.aice-embedded #aicePanel {
+        position: fixed;
+        inset: 0;
+        max-width: none;
+        height: 100vh;
+        background: var(--bg-card);
+        z-index: 9000;
+    }
+    html.aice-embedded .aice-panel-inner { height: 100vh; }
+    html.aice-embedded #aicePanelContent { min-height: 0; overflow-y: auto; }
+
     .aice-panel:fullscreen,
     .aice-panel-inner:fullscreen {
         width: 100% !important;
@@ -588,6 +609,46 @@
         var fsBtn = document.getElementById('aiceFullscreenBtn');
         var fsTarget = document.getElementById('aicePanel');
         if (!fsBtn || !fsTarget) return;
+
+        // 전체화면 안에 불러온 레슨(iframe)인 경우: 패널만 보여주고, 버튼은 바깥 전체화면을 종료
+        var host = null;
+        try { if (window.parent !== window) host = window.parent.aiceFsHost || null; } catch (e) {}
+        if (host && document.querySelector('.aice-wrap.wide')) {
+            document.documentElement.classList.add('aice-embedded');
+            fsBtn.textContent = '⤢';
+            fsBtn.title = '전체화면 종료';
+            fsBtn.addEventListener('click', function() { host.exit(); });
+            // 레슨이 아닌 화면(목록 등)은 iframe 밖에서 열기
+            fsTarget.querySelectorAll('.aice-panel-breadcrumb a, .aice-title-controls a[title="학습 완료"], .aice-staff-actions a')
+                .forEach(function(a) { a.target = '_top'; });
+            window.focus();
+            return;
+        }
+
+        // 전체화면에서 이전/다음 항목은 페이지 이동 대신 iframe으로 불러와 전체화면 유지
+        var frame = null;
+        window.aiceFsHost = {
+            exit: function() {
+                var exit = document.exitFullscreen || document.webkitExitFullscreen;
+                if (exit) exit.call(document);
+            }
+        };
+        fsTarget.querySelectorAll('.aice-item-nav-btn[title$="항목"]').forEach(function(link) {
+            link.addEventListener('click', function(e) {
+                var isFs = document.fullscreenElement || document.webkitFullscreenElement;
+                if (!isFs || !document.querySelector('.aice-wrap.wide')) return;
+                e.preventDefault();
+                if (!frame) {
+                    frame = document.createElement('iframe');
+                    frame.className = 'aice-fs-frame';
+                    frame.allow = 'autoplay; encrypted-media; fullscreen; clipboard-write';
+                    frame.addEventListener('load', function() { frame.contentWindow.focus(); });
+                    fsTarget.appendChild(frame);
+                }
+                frame.src = link.href;
+            });
+        });
+
         fsBtn.addEventListener('click', function() {
             var isFs = document.fullscreenElement || document.webkitFullscreenElement;
             if (!isFs) {
@@ -604,6 +665,8 @@
             var isFs = document.fullscreenElement || document.webkitFullscreenElement;
             fsBtn.textContent = isFs ? '⤢' : '⛶';
             fsBtn.title = isFs ? '전체화면 종료' : '전체화면';
+            // 전체화면을 끝내면 마지막으로 보던 레슨 페이지로 이동
+            if (!isFs && frame) location.href = frame.contentWindow.location.href;
         }
     }
 })();
