@@ -128,6 +128,104 @@
         border-radius: 12px;
     }
 
+    /* 슬라이드(프레젠테이션) 모드 */
+    .aice-slide-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 22px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(255,255,255,0.02);
+        flex-shrink: 0;
+    }
+    .aice-slide-nav-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: rgba(255,255,255,0.04);
+        color: #fff;
+        font-size: 15px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .aice-slide-nav-btn:hover:not(:disabled) { background: rgba(255,255,255,0.1); }
+    .aice-slide-nav-btn:disabled { opacity: 0.35; cursor: default; }
+    .aice-slide-counter {
+        font-size: 13px;
+        color: var(--text-muted);
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .aice-slide-dots {
+        flex: 1;
+        display: flex;
+        gap: 5px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .aice-slide-dots::-webkit-scrollbar { display: none; }
+    .aice-slide-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.15);
+        border: none;
+        cursor: pointer;
+        flex-shrink: 0;
+        padding: 0;
+        transition: background .15s, transform .15s;
+    }
+    .aice-slide-dot.active { background: var(--accent-green); transform: scale(1.3); }
+    .aice-fullscreen-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: rgba(255,255,255,0.04);
+        color: #fff;
+        font-size: 15px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .aice-fullscreen-btn:hover { background: rgba(255,255,255,0.1); }
+
+    .aice-slide {
+        animation: aiceSlideIn .25s ease;
+    }
+    @keyframes aiceSlideIn {
+        from { opacity: 0; transform: translateX(16px); }
+        to { opacity: 1; transform: translateX(0); }
+    }
+
+    .aice-panel:fullscreen,
+    .aice-panel-inner:fullscreen {
+        width: 100% !important;
+        max-width: none !important;
+        height: 100vh;
+        background: var(--bg-card);
+    }
+    .aice-panel:fullscreen .aice-panel-content,
+    .aice-panel-inner:fullscreen .aice-panel-content {
+        font-size: 17px;
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 36px 30px;
+    }
+    .aice-panel:-webkit-full-screen .aice-panel-content,
+    .aice-panel-inner:-webkit-full-screen .aice-panel-content {
+        font-size: 17px;
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 36px 30px;
+    }
+
     .aice-panel-footer {
         padding: 16px 22px;
         border-top: 1px solid var(--border);
@@ -217,7 +315,17 @@
                 <div class="aice-panel-title">{{ item.title }}</div>
             </div>
 
-            <div class="aice-panel-content">
+            {% if item.explain_html %}
+            <div class="aice-slide-toolbar" id="aiceSlideToolbar" style="display:none;">
+                <button type="button" class="aice-slide-nav-btn" id="aiceSlidePrev" title="이전 슬라이드">‹</button>
+                <div class="aice-slide-dots" id="aiceSlideDots"></div>
+                <span class="aice-slide-counter" id="aiceSlideCounter">1 / 1</span>
+                <button type="button" class="aice-slide-nav-btn" id="aiceSlideNext" title="다음 슬라이드">›</button>
+                <button type="button" class="aice-fullscreen-btn" id="aiceFullscreenBtn" title="전체화면">⛶</button>
+            </div>
+            {% endif %}
+
+            <div class="aice-panel-content" id="aicePanelContent">
                 {% if item.explain_html %}
                     {{ item.explain_html|safe }}
                 {% else %}
@@ -256,6 +364,139 @@
         var collapsed = panel.classList.toggle('collapsed');
         toggle.textContent = collapsed ? '‹' : '›';
     });
+})();
+
+// 슬라이드(프레젠테이션) 모드: h2/h3 제목 기준으로 콘텐츠를 슬라이드로 나눠서
+// 파워포인트처럼 한 장씩 옆으로 넘겨볼 수 있게 합니다.
+(function() {
+    var content = document.getElementById('aicePanelContent');
+    var toolbar = document.getElementById('aiceSlideToolbar');
+    if (!content || !toolbar) return;
+
+    var nodes = Array.prototype.slice.call(content.childNodes);
+    var groups = [];
+    var current = null;
+
+    nodes.forEach(function(node) {
+        var isHeading = node.nodeType === 1 && /^H[23]$/.test(node.tagName);
+        if (isHeading || !current) {
+            current = [];
+            groups.push(current);
+        }
+        current.push(node);
+    });
+
+    // 의미 있는 콘텐츠가 없는 그룹(공백 텍스트 노드뿐인 경우)은 버림
+    groups = groups.filter(function(g) {
+        return g.some(function(n) {
+            return n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim().length > 0);
+        });
+    });
+
+    if (groups.length <= 1) {
+        // 나눌 제목이 없으면 슬라이드 모드는 쓰지 않고, 전체화면 버튼만 노출
+        toolbar.style.display = 'flex';
+        document.getElementById('aiceSlideDots').style.display = 'none';
+        document.getElementById('aiceSlidePrev').style.display = 'none';
+        document.getElementById('aiceSlideNext').style.display = 'none';
+        document.getElementById('aiceSlideCounter').style.display = 'none';
+        setupFullscreen();
+        return;
+    }
+
+    var slideEls = groups.map(function(group) {
+        var div = document.createElement('div');
+        div.className = 'aice-slide';
+        group.forEach(function(n) { div.appendChild(n); });
+        return div;
+    });
+    content.innerHTML = '';
+    slideEls.forEach(function(el) { content.appendChild(el); });
+
+    var current_idx = 0;
+    var dotsWrap = document.getElementById('aiceSlideDots');
+    var counterEl = document.getElementById('aiceSlideCounter');
+    var prevBtn = document.getElementById('aiceSlidePrev');
+    var nextBtn = document.getElementById('aiceSlideNext');
+
+    slideEls.forEach(function(_, i) {
+        var dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'aice-slide-dot';
+        dot.title = (i + 1) + '번 슬라이드로 이동';
+        dot.addEventListener('click', function() { showSlide(i); });
+        dotsWrap.appendChild(dot);
+    });
+    var dotEls = dotsWrap.querySelectorAll('.aice-slide-dot');
+
+    function showSlide(i) {
+        if (i < 0 || i >= slideEls.length) return;
+        slideEls[current_idx].style.display = 'none';
+        current_idx = i;
+        slideEls[current_idx].style.display = '';
+        slideEls[current_idx].classList.remove('aice-slide');
+        void slideEls[current_idx].offsetWidth; // 리플로우 강제 (애니메이션 재생)
+        slideEls[current_idx].classList.add('aice-slide');
+        dotEls.forEach(function(d, idx) { d.classList.toggle('active', idx === current_idx); });
+        counterEl.textContent = (current_idx + 1) + ' / ' + slideEls.length;
+        prevBtn.disabled = current_idx === 0;
+        nextBtn.disabled = current_idx === slideEls.length - 1;
+        content.scrollTop = 0;
+    }
+
+    slideEls.forEach(function(el, i) { el.style.display = i === 0 ? '' : 'none'; });
+    showSlide(0);
+
+    prevBtn.addEventListener('click', function() { showSlide(current_idx - 1); });
+    nextBtn.addEventListener('click', function() { showSlide(current_idx + 1); });
+
+    document.addEventListener('keydown', function(e) {
+        if (!document.body.contains(content)) return;
+        var tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (e.key === 'ArrowLeft') showSlide(current_idx - 1);
+        if (e.key === 'ArrowRight') showSlide(current_idx + 1);
+    });
+
+    // 터치 스와이프로도 슬라이드 이동
+    var touchStartX = null;
+    content.addEventListener('touchstart', function(e) {
+        touchStartX = e.changedTouches[0].clientX;
+    }, { passive: true });
+    content.addEventListener('touchend', function(e) {
+        if (touchStartX === null) return;
+        var dx = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(dx) > 50) {
+            if (dx < 0) showSlide(current_idx + 1);
+            else showSlide(current_idx - 1);
+        }
+        touchStartX = null;
+    }, { passive: true });
+
+    setupFullscreen();
+
+    function setupFullscreen() {
+        var fsBtn = document.getElementById('aiceFullscreenBtn');
+        var fsTarget = document.getElementById('aicePanel');
+        if (!fsBtn || !fsTarget) return;
+        fsBtn.addEventListener('click', function() {
+            var isFs = document.fullscreenElement || document.webkitFullscreenElement;
+            if (!isFs) {
+                var req = fsTarget.requestFullscreen || fsTarget.webkitRequestFullscreen;
+                if (req) req.call(fsTarget);
+            } else {
+                var exit = document.exitFullscreen || document.webkitExitFullscreen;
+                if (exit) exit.call(document);
+            }
+        });
+        document.addEventListener('fullscreenchange', updateFsIcon);
+        document.addEventListener('webkitfullscreenchange', updateFsIcon);
+        function updateFsIcon() {
+            var isFs = document.fullscreenElement || document.webkitFullscreenElement;
+            fsBtn.textContent = isFs ? '⤢' : '⛶';
+            fsBtn.title = isFs ? '전체화면 종료' : '전체화면';
+        }
+    }
 })();
 </script>
 {% endblock %}
