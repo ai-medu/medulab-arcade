@@ -1,0 +1,261 @@
+"""특강 입장 코드 : 회원가입 없이 '코드 + 이름'으로 정해진 시간에 정해진 과정만 학습한다.
+
+- 학생은 /lecture/ 에서 입장한다. 학생마다 비밀번호가 없는 임시 계정이 만들어지고,
+  같은 코드에 같은 이름으로 다시 들어오면 같은 계정(학습 기록)을 이어 쓴다.
+- LectureGuestMiddleware 가 임시 계정이 갈 수 있는 화면을 코드의 과정으로 제한하고,
+  이용 시간이 끝나거나 코드가 꺼지면 로그아웃시킨다.
+"""
+import secrets
+import unicodedata
+
+from django import forms
+from django.contrib import messages
+from django.contrib.auth import login, logout
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Q
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+
+from arcade.models import UserProfile
+
+from .models import Chapter, Item, LearningProgram, LectureCode, LectureGuest, UserProgress
+
+SESSION_KEY = "lecture_guest"
+FAIL_LIMIT = 100          # 같은 인터넷(IP)에서 10분 동안 틀릴 수 있는 횟수. 학교는 IP를 함께 쓴다.
+FAIL_WINDOW = 600
+
+
+def normalize(text):
+    """'이리공업고 1조'와 '이리공업고1조'를 같게 본다."""
+    return "".join(unicodedata.normalize("NFC", text or "").split()).lower()
+
+
+# ---------------------------------------------------------------- 접근 제한
+ITEM_URLS = {"item_page", "mission_save", "robot_quiz", "robot_mission", "robot_asset"}
+PROGRAM_URLS = {"course_home", "course_curriculum_preview"}
+
+
+def _is_allowed(request, url_name, kwargs, program_id):
+    if url_name in PROGRAM_URLS:
+        return kwargs.get("program_id") == program_id
+    if url_name == "chapter_detail":
+        return Chapter.objects.filter(id=kwargs.get("chapter_id"), program_id=program_id).exists()
+    if url_name in ITEM_URLS:
+        return Item.objects.filter(id=kwargs.get("item_id"), chapter__program_id=program_id).exists()
+    if url_name == "grade_code":
+        item_id = request.POST.get("item_id", "")
+        return item_id.isdigit() and Item.objects.filter(id=item_id, chapter__program_id=program_id).exists()
+    return False
+
+
+class LectureGuestMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        # 일반 회원은 세션 표시가 없으므로 DB를 보지 않는다
+        if not request.session.get(SESSION_KEY) or not request.user.is_authenticated:
+            return None
+        guest = (LectureGuest.objects.select_related("lecture__program")
+                 .filter(user=request.user).first())
+        if guest is None:
+            return None
+        if request.path.startswith(("/static/", "/media/")):
+            return None
+        url_name = request.resolver_match.url_name if request.resolver_match else None
+        if url_name in ("logout", "lecture_enter"):
+            request.lecture_guest = guest
+            return None
+        if not guest.lecture.is_open():
+            logout(request)
+            if request.method != "GET":
+                return JsonResponse({"error": "특강 이용 시간이 끝났어요."}, status=403)
+            messages.warning(request, "특강 이용 시간이 끝났어요.")
+            return redirect("lecture_enter")
+        request.lecture_guest = guest
+        if _is_allowed(request, url_name, view_kwargs, guest.lecture.program_id):
+            return None
+        if request.method != "GET":
+            return JsonResponse({"error": "특강에서는 사용할 수 없는 기능이에요."}, status=403)
+        return redirect("course_home", program_id=guest.lecture.program_id)
+
+
+# ---------------------------------------------------------------- 학생 입장
+def _client_ip(request):
+    return request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", "")
+
+
+def _enter_guest(lecture, name):
+    """코드와 이름에 해당하는 임시 계정을 찾거나 만든다. 정원이 차면 None."""
+    name_key = normalize(name)
+    with transaction.atomic():
+        lecture = LectureCode.objects.select_for_update().get(pk=lecture.pk)
+        guest = LectureGuest.objects.select_related("user").filter(lecture=lecture, name_key=name_key).first()
+        if guest:
+            guest.last_entered_at = timezone.now()
+            guest.save(update_fields=["last_entered_at"])
+            return guest
+        if lecture.guests.count() >= lecture.max_guests:
+            return None
+        safe = "".join(ch for ch in name_key if ch.isalnum())[:20] or "학생"
+        user = User(username=f"특강{lecture.pk}_{safe}_{secrets.token_hex(3)}", first_name=name[:30])
+        user.set_unusable_password()
+        user._skip_profile = True
+        user.save()
+        UserProfile.objects.create(user=user, user_type="general", real_name=name,
+                                   is_approved=False, onboarding_complete=True)
+        return LectureGuest.objects.create(lecture=lecture, user=user, name=name, name_key=name_key,
+                                           last_entered_at=timezone.now())
+
+
+@never_cache
+def enter(request):
+    error = ""
+    code_text = (request.POST.get("code") or request.GET.get("code") or "").strip()
+    name = " ".join((request.POST.get("name") or "").split())
+    if request.method == "POST":
+        fail_key = f"lecture-fail:{_client_ip(request)}"
+        lecture = LectureCode.objects.filter(code_key=normalize(code_text)).first() if code_text else None
+        if cache.get(fail_key, 0) >= FAIL_LIMIT:
+            error = "잘못 입력한 횟수가 너무 많아요. 10분 뒤에 다시 해 주세요."
+        elif lecture is None or not lecture.is_active:
+            cache.add(fail_key, 0, FAIL_WINDOW)
+            cache.incr(fail_key)
+            error = "입장 코드가 맞지 않아요. 선생님이 알려준 코드를 확인해 주세요."
+        elif timezone.now() < lecture.start_at:
+            start = timezone.localtime(lecture.start_at)
+            error = f"아직 시작 전이에요. {start:%m월 %d일 %H:%M}부터 들어올 수 있어요."
+        elif not lecture.is_open():
+            error = "이용 시간이 끝난 코드예요."
+        elif not 2 <= len(name) <= 30:
+            error = "학번과 이름을 2~30자로 적어 주세요. (예: 20101 홍길동)"
+        else:
+            guest = _enter_guest(lecture, name)
+            if guest is None:
+                error = "이 코드의 정원이 가득 찼어요. 선생님께 알려 주세요."
+            else:
+                login(request, guest.user, backend="django.contrib.auth.backends.ModelBackend")
+                request.session[SESSION_KEY] = True
+                return redirect("course_home", program_id=lecture.program_id)
+    return render(request, "learning_program/lecture_enter.html",
+                  {"error": error, "code": code_text, "name": name})
+
+
+# ---------------------------------------------------------------- 관리자
+def _staff(user):
+    return user.is_staff or user.is_superuser
+
+
+class WindowForm(forms.Form):
+    start_at = forms.DateTimeField(label="시작 일시", widget=forms.DateTimeInput(
+        attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"))
+    end_at = forms.DateTimeField(label="종료 일시", widget=forms.DateTimeInput(
+        attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"))
+
+    def clean(self):
+        data = super().clean()
+        if data.get("start_at") and data.get("end_at") and data["end_at"] <= data["start_at"]:
+            raise forms.ValidationError("종료 일시는 시작 일시보다 뒤여야 해요.")
+        return data
+
+
+class CreateForm(WindowForm):
+    program = forms.ModelChoiceField(label="열어 줄 과정", queryset=LearningProgram.objects.order_by("name"))
+    name = forms.CharField(label="코드 이름", max_length=40, help_text="예: 이리공업고")
+    count = forms.IntegerField(label="코드 개수", min_value=1, max_value=30, initial=1,
+                               help_text="2개 이상이면 '이리공업고 1조, 2조 …'처럼 만들어요.")
+    unit = forms.ChoiceField(label="단위", choices=[("조", "조"), ("반", "반")])
+    max_guests = forms.IntegerField(label="코드당 최대 인원", min_value=1, max_value=500, initial=40)
+    add_random = forms.BooleanField(label="뒤에 임의의 숫자 4자리 붙이기 (추측 방지)", required=False)
+
+    field_order = ["program", "name", "count", "unit", "start_at", "end_at", "max_guests", "add_random"]
+
+    def codes(self):
+        d = self.cleaned_data
+        base = " ".join(d["name"].split())
+        names = [base] if d["count"] == 1 else [f"{base} {i}{d['unit']}" for i in range(1, d["count"] + 1)]
+        if d["add_random"]:
+            names = [f"{n} {secrets.randbelow(9000) + 1000}" for n in names]
+        return names
+
+
+@login_required
+@user_passes_test(_staff)
+def code_list(request):
+    form = CreateForm()
+    window = WindowForm(prefix="bulk")
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "create":
+            form = CreateForm(request.POST)
+            if form.is_valid():
+                d = form.cleaned_data
+                names = form.codes()
+                taken = list(LectureCode.objects.filter(code_key__in=[normalize(n) for n in names])
+                             .values_list("code", flat=True))
+                if taken:
+                    form.add_error("name", "이미 있는 코드예요: " + ", ".join(taken))
+                else:
+                    try:
+                        with transaction.atomic():
+                            for n in names:
+                                LectureCode.objects.create(
+                                    code=n, code_key=normalize(n), program=d["program"],
+                                    start_at=d["start_at"], end_at=d["end_at"], max_guests=d["max_guests"])
+                    except IntegrityError:
+                        form.add_error("name", "같은 코드가 이미 있어요.")
+                    else:
+                        messages.success(request, f"입장 코드 {len(names)}개를 만들었어요.")
+                        return redirect("lecture_code_list")
+        else:
+            ids = [i for i in request.POST.getlist("ids") if i.isdigit()]
+            selected = LectureCode.objects.filter(id__in=ids)
+            if not ids:
+                messages.warning(request, "먼저 코드를 선택해 주세요.")
+                return redirect("lecture_code_list")
+            if action == "window":
+                window = WindowForm(request.POST, prefix="bulk")
+                if window.is_valid():
+                    n = selected.update(**window.cleaned_data)
+                    messages.success(request, f"{n}개 코드의 이용 시간을 바꿨어요.")
+                    return redirect("lecture_code_list")
+            elif action in ("on", "off"):
+                n = selected.update(is_active=action == "on")
+                messages.success(request, f"{n}개 코드를 {'켰어요' if action == 'on' else '껐어요'}.")
+                return redirect("lecture_code_list")
+            elif action == "delete":
+                unused = selected.annotate(n=Count("guests")).filter(n=0).values_list("id", flat=True)
+                n = LectureCode.objects.filter(id__in=list(unused)).delete()[0]
+                skipped = len(ids) - n
+                messages.success(request, f"{n}개를 지웠어요." + (
+                    f" 입장한 학생이 있는 {skipped}개는 남겨 두었어요(끄기를 사용하세요)." if skipped else ""))
+                return redirect("lecture_code_list")
+    codes = (LectureCode.objects.select_related("program").annotate(guest_count=Count("guests"))
+             .order_by("-start_at", "id"))
+    return render(request, "learning_program/lecture_codes.html", {
+        "form": form, "window": window, "codes": codes,
+        "entry_url": request.build_absolute_uri("/lecture/"),
+    })
+
+
+@login_required
+@user_passes_test(_staff)
+def code_detail(request, pk):
+    lecture = get_object_or_404(LectureCode.objects.select_related("program"), pk=pk)
+    total = Item.objects.filter(chapter__program=lecture.program).count()
+    guests = list(lecture.guests.select_related("user").order_by("name"))
+    done = dict(UserProgress.objects.filter(
+        Q(completed=True), user__lecture_guest__lecture=lecture, item__chapter__program=lecture.program,
+    ).values_list("user_id").annotate(n=Count("id")))
+    for g in guests:
+        g.done = done.get(g.user_id, 0)
+    return render(request, "learning_program/lecture_code_detail.html",
+                  {"lecture": lecture, "guests": guests, "total": total})

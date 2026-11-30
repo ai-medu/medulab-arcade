@@ -857,6 +857,9 @@ def require_full_member_page(view_func):
             response = redirect_to_login(request.get_full_path())
         elif user.is_staff or user.is_superuser:
             response = view_func(request, *args, **kwargs)
+        elif getattr(request, 'lecture_guest', None):
+            # 특강 코드 입장 학생: 열 수 있는 과정과 시간은 LectureGuestMiddleware 가 이미 검사했다
+            response = view_func(request, *args, **kwargs)
         else:
             profile = getattr(user, 'profile', None)
             if not profile or not profile.can_learn:

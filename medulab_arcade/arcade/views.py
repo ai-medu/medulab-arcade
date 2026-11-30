@@ -3025,7 +3025,8 @@ def member_list(request):
     user_type = request.GET.get('type', '')
     status = request.GET.get('status', '')
 
-    users = User.objects.all().select_related('profile').prefetch_related(
+    # 특강 코드로 입장한 임시 계정은 회원이 아니므로 뺀다 (특강 입장 코드 화면에서 본다)
+    users = User.objects.filter(lecture_guest__isnull=True).select_related('profile').prefetch_related(
         'child_links__child__profile', 'parent_links__parent__profile', 'socialaccount_set',
     ).order_by('-date_joined')
 

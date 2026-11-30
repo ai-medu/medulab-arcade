@@ -121,6 +121,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'allauth.account.middleware.AccountMiddleware',
     'arcade.middleware.SocialOnboardingMiddleware',
+    'courses.lecture.LectureGuestMiddleware',
 ]
 
 ROOT_URLCONF = 'medulab_arcade.urls'

@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.db import models
 from django.contrib.auth.models import User
 from django.urls import reverse
@@ -458,3 +459,53 @@ class FinderRecommendation(models.Model):
     def __str__(self):
         conditions = ", ".join(filter(None, [self.age, self.experience, self.goal])) or "기본"
         return f"{self.title} ({conditions})"
+
+
+class LectureCode(models.Model):
+    """특강 입장 코드 : 회원가입 없이 정해진 시간에 한 과정만 열어 준다 (courses/lecture.py)"""
+    code = models.CharField('입장 코드', max_length=60)
+    code_key = models.CharField(max_length=60, unique=True, editable=False)
+    program = models.ForeignKey(LearningProgram, on_delete=models.CASCADE, related_name='lecture_codes', verbose_name='과정')
+    start_at = models.DateTimeField('시작 일시')
+    end_at = models.DateTimeField('종료 일시')
+    max_guests = models.PositiveIntegerField('최대 인원', default=40)
+    is_active = models.BooleanField('사용', default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = '특강 입장 코드'
+        verbose_name_plural = '특강 입장 코드'
+
+    def __str__(self):
+        return self.code
+
+    def is_open(self, now=None):
+        now = now or timezone.now()
+        return self.is_active and self.start_at <= now < self.end_at
+
+    @property
+    def status_label(self):
+        if not self.is_active:
+            return '꺼짐'
+        now = timezone.now()
+        if now < self.start_at:
+            return '시작 전'
+        return '입장 가능' if now < self.end_at else '종료'
+
+
+class LectureGuest(models.Model):
+    """코드로 입장한 학생. 비밀번호 없는 임시 계정과 연결된다."""
+    lecture = models.ForeignKey(LectureCode, on_delete=models.PROTECT, related_name='guests')
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='lecture_guest')
+    name = models.CharField('학번·이름', max_length=30)
+    name_key = models.CharField(max_length=30)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_entered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = '특강 입장 학생'
+        verbose_name_plural = '특강 입장 학생'
+        constraints = [models.UniqueConstraint(fields=['lecture', 'name_key'], name='unique_lecture_guest_name')]
+
+    def __str__(self):
+        return f'{self.lecture} - {self.name}'

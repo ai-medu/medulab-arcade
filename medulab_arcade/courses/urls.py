@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import lecture, views
 
 urlpatterns = [
     # 관리자용 - 과정 관리
@@ -83,6 +83,8 @@ urlpatterns = [
 
     # API
     path('api/grade/', views.grade_code, name='grade_code'),
+    path('lecture-codes/', lecture.code_list, name='lecture_code_list'),
+    path('lecture-codes/<int:pk>/', lecture.code_detail, name='lecture_code_detail'),
     path('api/trace/', views.trace_code, name='trace_code'),
     path('api/item/<int:item_id>/exam/submit/', views.submit_exam, name='submit_exam'),
     path('api/item/<int:item_id>/ppt-exam/start/', views.start_ppt_exam, name='start_ppt_exam'),

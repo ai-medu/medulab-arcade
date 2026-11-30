@@ -1,0 +1,99 @@
+{% extends "arcade/base.html" %}
+
+{% block title %}특강 입장 코드 - MEDULAB{% endblock %}
+
+{% block extra_css %}
+<style>
+    .lc { max-width: 1100px; margin: 24px auto 60px; padding: 0 16px; color: var(--text-primary); }
+    .lc h1 { font-size: 24px; margin: 0 0 6px; }
+    .lc-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-top: 16px; }
+    .lc-card h2 { font-size: 17px; margin: 0 0 12px; }
+    .lc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .lc label { display: block; font-size: 13px; font-weight: 800; margin-bottom: 4px; }
+    .lc input:not([type=checkbox]), .lc select { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 9px; border: 1px solid #94a3b8; background: #fff; color: #0f172a; }
+    .lc small { color: var(--text-secondary); display: block; margin-top: 3px; }
+    .lc-btn { border: none; border-radius: 9px; padding: 9px 16px; background: #2563eb; color: #fff; font-weight: 800; cursor: pointer; }
+    .lc-btn.gray { background: #64748b; }
+    .lc-btn.red { background: #dc2626; }
+    .lc-scroll { overflow-x: auto; }
+    .lc table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .lc th, .lc td { border-bottom: 1px solid var(--border); padding: 9px 8px; text-align: left; white-space: nowrap; }
+    .lc td a { color: #2563eb; font-weight: 800; }
+    .lc-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 14px; }
+    .lc-actions div { min-width: 190px; }
+    .lc-msg { background: #dcfce7; color: #166534; border-radius: 10px; padding: 11px 14px; margin-top: 12px; font-weight: 700; }
+    .errorlist { color: #dc2626; padding-left: 16px; margin: 4px 0; font-size: 13px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lc">
+    <h1>🎟️ 특강 입장 코드</h1>
+    <div>학생 입장 주소 : <b>{{ entry_url }}</b> — 학생은 회원가입 없이 코드와 학번·이름만 적으면 돼요.</div>
+    {% for message in messages %}<div class="lc-msg">{{ message }}</div>{% endfor %}
+
+    <div class="lc-card">
+        <h2>새 코드 만들기</h2>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create">
+            {{ form.non_field_errors }}
+            <div class="lc-grid">
+                {% for field in form %}
+                <div>
+                    {% if field.name == "add_random" %}
+                        <label>{{ field }} {{ field.label }}</label>
+                    {% else %}
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                    {% endif %}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    {{ field.errors }}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="lc-actions"><button class="lc-btn" type="submit">코드 만들기</button></div>
+        </form>
+    </div>
+
+    <div class="lc-card">
+        <h2>코드 목록</h2>
+        <form method="post">
+            {% csrf_token %}
+            <div class="lc-scroll">
+                <table>
+                    <thead><tr><th><input type="checkbox" id="lcAll" title="모두 선택"></th><th>코드</th><th>과정</th><th>이용 시간</th><th>상태</th><th>입장 인원</th></tr></thead>
+                    <tbody>
+                    {% for c in codes %}
+                        <tr>
+                            <td><input type="checkbox" name="ids" value="{{ c.id }}"></td>
+                            <td><a href="{% url 'lecture_code_detail' c.id %}">{{ c.code }}</a></td>
+                            <td>{{ c.program.name }}</td>
+                            <td>{{ c.start_at|date:"m/d(D) H:i" }} ~ {{ c.end_at|date:"m/d(D) H:i" }}</td>
+                            <td>{{ c.status_label }}</td>
+                            <td>{{ c.guest_count }} / {{ c.max_guests }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6">아직 만든 코드가 없어요.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {{ window.non_field_errors }}
+            <div class="lc-actions">
+                <div><label>{{ window.start_at.label }}</label>{{ window.start_at }}{{ window.start_at.errors }}</div>
+                <div><label>{{ window.end_at.label }}</label>{{ window.end_at }}{{ window.end_at.errors }}</div>
+                <button class="lc-btn" type="submit" name="action" value="window">선택한 코드 시간 바꾸기</button>
+                <button class="lc-btn gray" type="submit" name="action" value="on">켜기</button>
+                <button class="lc-btn gray" type="submit" name="action" value="off">끄기(바로 차단)</button>
+                <button class="lc-btn red" type="submit" name="action" value="delete" onclick="return confirm('입장한 학생이 없는 선택 코드를 지울까요?')">삭제</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+document.getElementById('lcAll').addEventListener('change', function () {
+    var on = this.checked;
+    document.querySelectorAll('input[name="ids"]').forEach(function (b) { b.checked = on; });
+});
+</script>
+{% endblock %}

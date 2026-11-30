@@ -440,7 +440,7 @@
                 <a href="{% url 'learning_program_delete' program.id %}" class="hero-admin-link delete-link">프로그램 삭제</a>
             </div>
             {% endif %}
-            {% if user.is_authenticated %}
+            {% if user.is_authenticated and not request.lecture_guest %}
             <div class="hero-admin-links">
                 <button type="button" class="hero-admin-link delete-link" onclick="openResetModal()">↺ 처음부터 다시 풀기</button>
             </div>

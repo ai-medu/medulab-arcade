@@ -1042,6 +1042,7 @@
                             <a href="{% url 'badge_list' %}">🏅 배지 관리</a>
                             <a href="{% url 'class_admin_list' %}">🏫 수업 관리</a>
                             <a href="{% url 'special_admin_list' %}">🎤 특강 관리</a>
+                            <a href="{% url 'lecture_code_list' %}">🎟️ 특강 입장 코드</a>
                             <a href="{% url 'tuition_admin_dashboard' %}">💳 납부 관리</a>
                             <a href="{% url 'consult_inquiry_admin_list' %}">💬 상담 문의 관리</a>
                             <a href="{% url 'schedule_admin_list' %}">📅 일정 관리</a>
@@ -1088,6 +1089,14 @@
     {% block content %}{% endblock %}
 
     <!-- 푸터 -->
+    {% if request.lecture_guest %}
+    <form method="post" action="{% url 'logout' %}" style="position:fixed; left:12px; bottom:12px; z-index:9500; display:flex; align-items:center; gap:10px; background:#1e293b; color:#fff; border-radius:999px; padding:7px 8px 7px 16px; font-size:13px; box-shadow:0 6px 20px rgba(0,0,0,.35);">
+        {% csrf_token %}
+        <span>🎟️ {{ request.lecture_guest.name }} · {{ request.lecture_guest.lecture.end_at|date:"m/d H:i" }}까지</span>
+        <button type="submit" style="border:none; border-radius:999px; background:#ef4444; color:#fff; font-weight:800; font-size:12px; padding:5px 12px; cursor:pointer;">나가기</button>
+    </form>
+    {% endif %}
+
     <footer class="footer">
         <div class="footer-biz-info">
             메듀랩 AI로봇코딩 융합학원 · 대표자 {{ ACADEMY_CEO_NAME|default:"-" }} ·
