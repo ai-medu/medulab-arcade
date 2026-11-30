@@ -27,8 +27,9 @@ class LectureCodeTests(TestCase):
             code='이리공업고 1조', code_key='이리공업고1조', program=self.program,
             start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=1), max_guests=2)
 
-    def enter(self, code='이리공업고1조', name='20101 홍길동', client=None):
-        return (client or self.client).post(reverse('lecture_enter'), {'code': code, 'name': name})
+    def enter(self, code='이리공업고1조', name='홍길동', client=None, no='2101'):
+        return (client or self.client).post(reverse('lecture_enter'),
+                                            {'code': code, 'student_no': no, 'name': name})
 
     def test_entry_url_and_page(self):
         self.assertEqual(reverse('lecture_enter'), '/lecture/')
@@ -48,11 +49,19 @@ class LectureCodeTests(TestCase):
     def test_guest_account_has_no_password_and_is_reused(self):
         self.enter()
         self.client.logout()
-        self.enter(name='20101  홍길동')
+        self.enter(no=' 2101 ', name=' 홍길동 ')
         self.assertEqual(LectureGuest.objects.count(), 1)
         guest = LectureGuest.objects.get()
         self.assertFalse(guest.user.has_usable_password())
         self.assertFalse(guest.user.profile.can_learn)
+        self.assertEqual((guest.student_no, guest.student_name), ('2101', '홍길동'))
+
+    def test_student_number_must_be_grade_class_number(self):
+        for no in ('', '211', '21011', '20101', '2001', '2100', '7101', '21a1'):
+            self.assertContains(self.enter(no=no), '숫자 4자리', msg_prefix=no)
+        self.assertEqual(LectureGuest.objects.count(), 0)
+        self.assertContains(self.enter(name='김'), '이름을 2~20자')
+        self.assertEqual(self.enter(no='2636').status_code, 302)
 
     def test_guest_is_blocked_outside_the_program(self):
         self.enter()
@@ -118,7 +127,7 @@ class LectureCodeTests(TestCase):
         self.enter(client=student)
         self.client.post(reverse('lecture_code_list'), {'action': 'delete', 'ids': ids + [self.code.id]})
         self.assertEqual(list(LectureCode.objects.values_list('id', flat=True)), [self.code.id])
-        self.assertContains(self.client.get(reverse('lecture_code_detail', args=[self.code.id])), '20101 홍길동')
+        self.assertContains(self.client.get(reverse('lecture_code_detail', args=[self.code.id])), '<td>2101</td><td>홍길동</td>')
         self.assertNotContains(self.client.get(reverse('member_list')), '특강%d_' % self.code.id)
 
     def test_students_cannot_open_admin_pages(self):

@@ -1,10 +1,11 @@
 """특강 입장 코드 : 회원가입 없이 '코드 + 이름'으로 정해진 시간에 정해진 과정만 학습한다.
 
-- 학생은 /lecture/ 에서 입장한다. 학생마다 비밀번호가 없는 임시 계정이 만들어지고,
-  같은 코드에 같은 이름으로 다시 들어오면 같은 계정(학습 기록)을 이어 쓴다.
+- 학생은 /lecture/ 에서 코드, 학년반번호, 이름을 적고 입장한다. 학생마다 비밀번호가 없는 임시 계정이 만들어지고,
+  같은 코드에 같은 학년반번호와 이름으로 다시 들어오면 같은 계정(학습 기록)을 이어 쓴다.
 - LectureGuestMiddleware 가 임시 계정이 갈 수 있는 화면을 코드의 과정으로 제한하고,
   이용 시간이 끝나거나 코드가 꺼지면 로그아웃시킨다.
 """
+import re
 import secrets
 import unicodedata
 
@@ -28,6 +29,8 @@ from .models import Chapter, Item, LearningProgram, LectureCode, LectureGuest, U
 SESSION_KEY = "lecture_guest"
 FAIL_LIMIT = 100          # 같은 인터넷(IP)에서 10분 동안 틀릴 수 있는 횟수. 학교는 IP를 함께 쓴다.
 FAIL_WINDOW = 600
+# 학년(1자리) + 반(1자리) + 번호(2자리). 예: 2학년 1반 1번 → 2101
+STUDENT_NO = re.compile(r"[1-6][1-9](?!00)[0-9]{2}")
 
 
 def normalize(text):
@@ -120,6 +123,7 @@ def _enter_guest(lecture, name):
 def enter(request):
     error = ""
     code_text = (request.POST.get("code") or request.GET.get("code") or "").strip()
+    student_no = "".join((request.POST.get("student_no") or "").split())
     name = " ".join((request.POST.get("name") or "").split())
     if request.method == "POST":
         fail_key = f"lecture-fail:{_client_ip(request)}"
@@ -135,10 +139,12 @@ def enter(request):
             error = f"아직 시작 전이에요. {start:%m월 %d일 %H:%M}부터 들어올 수 있어요."
         elif not lecture.is_open():
             error = "이용 시간이 끝난 코드예요."
-        elif not 2 <= len(name) <= 30:
-            error = "학번과 이름을 2~30자로 적어 주세요. (예: 20101 홍길동)"
+        elif not STUDENT_NO.fullmatch(student_no):
+            error = "학년반번호를 숫자 4자리로 적어 주세요. (예: 2학년 1반 1번 → 2101)"
+        elif not 2 <= len(name) <= 20:
+            error = "이름을 2~20자로 적어 주세요."
         else:
-            guest = _enter_guest(lecture, name)
+            guest = _enter_guest(lecture, f"{student_no} {name}")
             if guest is None:
                 error = "이 코드의 정원이 가득 찼어요. 선생님께 알려 주세요."
             else:
@@ -146,7 +152,7 @@ def enter(request):
                 request.session[SESSION_KEY] = True
                 return redirect("course_home", program_id=lecture.program_id)
     return render(request, "learning_program/lecture_enter.html",
-                  {"error": error, "code": code_text, "name": name})
+                  {"error": error, "code": code_text, "student_no": student_no, "name": name})
 
 
 # ---------------------------------------------------------------- 관리자

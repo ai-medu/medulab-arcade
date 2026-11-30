@@ -17,12 +17,12 @@
     <h1>{{ lecture.code }}</h1>
     <div>{{ lecture.program.name }} · {{ lecture.start_at|date:"m/d H:i" }} ~ {{ lecture.end_at|date:"m/d H:i" }} · {{ lecture.status_label }} · {{ guests|length }}명 입장</div>
     <table>
-        <thead><tr><th>#</th><th>학번·이름</th><th>마지막 입장</th><th>완료한 학습</th></tr></thead>
+        <thead><tr><th>#</th><th>학년반번호</th><th>이름</th><th>마지막 입장</th><th>완료한 학습</th></tr></thead>
         <tbody>
         {% for g in guests %}
-            <tr><td>{{ forloop.counter }}</td><td>{{ g.name }}</td><td>{{ g.last_entered_at|date:"m/d H:i" }}</td><td>{{ g.done }} / {{ total }}</td></tr>
+            <tr><td>{{ forloop.counter }}</td><td>{{ g.student_no }}</td><td>{{ g.student_name }}</td><td>{{ g.last_entered_at|date:"m/d H:i" }}</td><td>{{ g.done }} / {{ total }}</td></tr>
         {% empty %}
-            <tr><td colspan="4">아직 입장한 학생이 없어요.</td></tr>
+            <tr><td colspan="5">아직 입장한 학생이 없어요.</td></tr>
         {% endfor %}
         </tbody>
     </table>

@@ -509,3 +509,13 @@ class LectureGuest(models.Model):
 
     def __str__(self):
         return f'{self.lecture} - {self.name}'
+
+    @property
+    def student_no(self):
+        """name 은 '2101 홍길동'처럼 학년반번호와 이름을 함께 담는다"""
+        head, sep, _ = self.name.partition(' ')
+        return head if sep and head.isdigit() else ''
+
+    @property
+    def student_name(self):
+        return self.name[len(self.student_no):].strip()
