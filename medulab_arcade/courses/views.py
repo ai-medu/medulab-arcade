@@ -2370,6 +2370,13 @@ def item_page(request, item_id):
         template_name = "learning_program/item_page_aice_exam.html"
 
     chapter_title = item.chapter.title or ""
+    # AIDU와 나란히 놓고 푸는 답안창 (본문에 자체 채점 문항이 있는 모의고사)
+    explain = item.explain_html or ""
+    has_sheet = (template_name == "learning_program/item_page_aice.html"
+                 and "data-qid=" in explain and "jzGradeAll(" in explain)
+    if has_sheet and request.GET.get("sheet") == "1":
+        template_name = "learning_program/item_page_aice_sheet.html"
+
     is_mock_exam = "모의고사" in chapter_title
     exam_minutes = None
     if is_mock_exam:
@@ -2405,6 +2412,7 @@ def item_page(request, item_id):
         "is_mock_exam": is_mock_exam,
         "exam_minutes": exam_minutes,
         "exam": exam_ctx,
+        "has_sheet": has_sheet,
     })
 
 
