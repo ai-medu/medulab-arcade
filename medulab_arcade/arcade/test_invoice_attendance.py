@@ -172,7 +172,7 @@ class DiscountedSessionFeeTests(TestCase):
     def test_deduction_never_exceeds_discounted_fee(self):
         Attendance.objects.filter(user=self.kid).delete()  # 4회 모두 결석
         calc = compute_invoice_amounts(self.klass, self.enrollment, datetime.date(2026, 11, 30))
-        # 4회 결석이어도 맞춤성장반은 2회까지만 차감
+        # 4회 결석이어도 맞춤성장반은 2026년 청구서에서 2회까지만 차감
         self.assertEqual((calc['absence_count'], calc['absence_deduction'], calc['amount']), (4, 67500, 67500))
         self.klass.name = '상한 없는 반'
         calc = compute_invoice_amounts(self.klass, self.enrollment, datetime.date(2026, 11, 30))
@@ -180,7 +180,7 @@ class DiscountedSessionFeeTests(TestCase):
 
 
 class AbsenceLimitTests(TestCase):
-    """결석 차감 상한: 맞춤성장 2회, 집중성장 1회"""
+    """결석 차감 상한: 2027년 1월 청구서부터 맞춤성장·집중성장 1회 (그 전 맞춤성장은 2회)"""
 
     def setUp(self):
         self.staff = User.objects.create_user('boss', password='x', is_staff=True)
@@ -234,3 +234,28 @@ class AbsenceLimitTests(TestCase):
         self.client.post(reverse('tuition_invoice_bulk_action'), {'bulk_action': 'recalc', 'invoice_ids': [inv.id]})
         inv.refresh_from_db()
         self.assertEqual((inv.absence_count, inv.absence_deduction, inv.amount), (count, 50000, 150000))
+
+    def test_matching_class_drops_to_one_from_january_invoice(self):
+        klass, enrollment = self._enroll('AI로봇코딩 맞춤성장 토요반A', 140000)
+        for due, limit in ((datetime.date(2026, 12, 31), 2), (datetime.date(2027, 1, 31), 1), (datetime.date(2027, 3, 31), 1)):
+            calc = compute_invoice_amounts(klass, enrollment, due)
+            self.assertEqual((klass.absence_limit_on(due), calc['absence_deduction']), (limit, 35000 * limit), due)
+        extra = compute_invoice_amounts(klass, enrollment, datetime.date(2027, 1, 31), extra=('결석차감', 0, 3))
+        self.assertEqual(extra['extra_absence_count'], 1)
+
+    def test_previous_month_summary_for_modals(self):
+        klass, enrollment = self._enroll('집중성장 토-오후반')
+        ClassAttendance.objects.create(enrollment=enrollment, date=datetime.date(2026, 10, 17), is_present=True)
+        inv = TuitionInvoice.objects.create(student=enrollment.student, school_class=klass, due_date=self.due, amount=150000,
+                                            base_amount=200000, absence_count=3, absence_deduction=50000)
+        a = self.client.get(reverse('tuition_invoice_attendance_summary', args=[inv.id])).json()['attendance']
+        self.assertEqual((a['month'], a['total'], a['attended'], a['absent']), (10, a['attended'] + a['absent'], 1, a['absent']))
+        self.assertEqual(a['attended_dates'], ['10/17'])
+        self.assertEqual(len(a['absent_dates']), a['absent'])
+        preview = self.client.get(reverse('class_modal_invoice_preview', args=[klass.pk]),
+                                  {'student_id': enrollment.student_id, 'due_date': '2026-11-30'}).json()
+        self.assertEqual(preview['prev_attendance'], a)
+        enrollment.delete()
+        self.assertIsNone(self.client.get(reverse('tuition_invoice_attendance_summary', args=[inv.id])).json()['attendance'])
+        self.client.force_login(inv.student)
+        self.assertEqual(self.client.get(reverse('tuition_invoice_attendance_summary', args=[inv.id])).status_code, 302)

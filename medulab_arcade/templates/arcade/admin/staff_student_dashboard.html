@@ -621,7 +621,9 @@ function openInvoiceEdit(studentId, studentName, btn) {
 }
 function ivLoadInvoice(k) {
     const v = ivInvoices[k]; if (!v) return;
-    ivBase = v.base_amount; ivAbsCount = v.absence_count || 0; ivSessions = v.monthly_sessions || 0; ivLimit = v.absence_limit || 0;
+    ivBase = v.base_amount; ivAbsCount = v.absence_count || 0; ivSessions = v.monthly_sessions || 0; ivLimit = v.absence_limit || 0; ivAtt = null;
+    const asked = ++ivSeq;
+    loadAbsAttendance(v.id).then(function (a) { if (asked === ivSeq) { ivAtt = a; ivRenderAbsCalc(); } });
     document.getElementById('ivDue').value = v.due_date;
     document.getElementById('ivStatus').value = v.status;
     document.getElementById('ivBase').textContent = ivWon(v.base_amount);
@@ -642,7 +644,7 @@ function closeInvoiceModal() {
     ivStudentId = null;
 }
 const IV_TYPES = {{ discount_types_json|safe }};
-let ivBase = 0, ivAbsCount = 0, ivSessions = 0, ivLimit = 0, ivLastAuto = 0, ivRestoreAbs = 0;
+let ivBase = 0, ivAbsCount = 0, ivSessions = 0, ivLimit = 0, ivAtt = null, ivLastAuto = 0, ivRestoreAbs = 0;
 // 기본할인(매달) + 추가할인(이번 달만, 결석차감 포함) 입력기. 바뀔 때마다 청구 금액을 다시 계산한다
 const ivEd = DiscEditor('iv', function () { return IV_TYPES; }, function (r) {
     document.getElementById('ivTotal').textContent = ivWon(r.total);
@@ -668,9 +670,10 @@ function ivAutoAbs() { return Math.min(ivPerSession() * ivDeducted(), Math.max(i
 function ivRenderAbsCalc() {
     const box = document.getElementById('ivAbsCalc');
     document.getElementById('ivAbsInfo').textContent = ivAbsCount ? '· 전월 결석 ' + ivAbsCount + '회' : '· 전월 결석 없음';
-    if (!ivAbsCount) { box.textContent = ''; return; }
     const auto = ivAutoAbs();
-    box.textContent = '1회 ' + ivWon(ivPerSession()) + ' = (수업비 ' + ivWon(ivBase) + ' − 기본할인 ' + ivWon(ivBaseDiscount()) + ') ÷ ' + ivSessions + '회 · 결석 ' + ivAbsCount + '회' + (ivDeducted() < ivAbsCount ? ' 중 ' + ivDeducted() + '회만 차감 (이 반 상한)' : '') + ' = ' + ivWon(auto);
+    renderAbsInfo(box, { attendance: ivAtt, fee: ivBase, discount: ivBaseDiscount(), sessions: ivSessions,
+        count: ivAbsCount, limit: ivLimit, per: ivPerSession(), auto: auto });
+    if (!ivAbsCount) return;
     if (!document.getElementById('ivPre').checked && ivAbsValue() !== auto) {
         const b = document.createElement('button');
         b.type = 'button';
@@ -717,7 +720,7 @@ function ivPreview() {
         .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || '계산하지 못했어요.'); return j; }); })
         .then(function (p) {
             if (seq !== ivSeq) return;
-            ivCalc = p; ivBase = p.base_amount; ivAbsCount = p.absence_count || 0; ivSessions = p.monthly_sessions || 0; ivLimit = p.absence_limit || 0;
+            ivCalc = p; ivBase = p.base_amount; ivAbsCount = p.absence_count || 0; ivSessions = p.monthly_sessions || 0; ivLimit = p.absence_limit || 0; ivAtt = p.prev_attendance;
             document.getElementById('ivBase').textContent = ivWon(p.base_amount);
             ivSetAbs(p.absence_deduction, false);
             ivEd.setCtx(p.base_amount, ivAbsValue(), ivLimit);

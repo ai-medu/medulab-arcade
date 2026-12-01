@@ -3872,6 +3872,7 @@ def _class_modal_payload(school_class):
             'discount_reason': inv.discount_reason, 'discount_amount': inv.discount_amount,
             'absence_count': inv.absence_count, 'absence_deduction': inv.absence_deduction,
             'absence_prededucted': inv.absence_prededucted, 'absence_label': inv.absence_label,
+            'absence_limit': inv.absence_limit,
             'base_amount': inv.base_amount or school_class.tuition_fee,
             'extra_discount_reason': inv.extra_discount_reason, 'extra_discount_amount': inv.extra_discount_amount,
             'extra_absence_count': inv.extra_absence_count,
@@ -4136,7 +4137,7 @@ def class_modal_invoice_save(request, class_id):
                     e_reason, e_amount, e_sessions = extra_req
                     sessions = 0
                     if e_reason in _absence_type_names():
-                        sessions = school_class.deductible_absences(e_sessions)
+                        sessions = school_class.deductible_absences(e_sessions, invoice.due_date)
                         e_amount = sessions * (max(fee_base - invoice.discount_amount, 0) // 4)
                     e_amount = max(0, min(e_amount, room))
                     invoice.extra_discount_amount = e_amount
@@ -4210,7 +4211,8 @@ def class_modal_invoice_preview(request, class_id):
     calc = compute_invoice_amounts(school_class, enrollment, due_date, discount_override=override, extra=extra_req)
     calc['ok'] = True
     calc['monthly_sessions'] = school_class.monthly_sessions
-    calc['absence_limit'] = school_class.absence_limit
+    calc['absence_limit'] = school_class.absence_limit_on(due_date)
+    calc['prev_attendance'] = prev_month_attendance(school_class, enrollment, due_date)
     return JsonResponse(calc)
 
 
@@ -4291,6 +4293,30 @@ def _presence_for_dates(enrollment, dates):
     return {d: d in made_up or (saved[d] if d in saved else d in self_checkins) for d in dates}
 
 
+def prev_month_attendance(school_class, enrollment, due_date):
+    """청구서의 결석 차감 근거: 전월 정규 수업일(공휴일·휴원일 제외) 중 출석/결석한 날."""
+    last_day = due_date.replace(day=1) - timedelta(days=1)
+    scheduled = _billable_session_dates(school_class, last_day.year, last_day.month)
+    presence = _presence_for_dates(enrollment, scheduled)
+    absent = [d for d in scheduled if not presence[d]]
+    attended = [d for d in scheduled if presence[d]]
+    label = lambda d: f'{d.month}/{d.day}'
+    return {
+        'month': last_day.month, 'total': len(scheduled), 'attended': len(attended), 'absent': len(absent),
+        'attended_dates': [label(d) for d in attended], 'absent_dates': [label(d) for d in absent],
+    }
+
+
+@login_required
+@user_passes_test(staff_check)
+def tuition_invoice_attendance_summary(request, invoice_id):
+    """결제금액 수정 창에 보여 줄 전월 출석 요약(JSON). 수업 배정이 지워졌으면 attendance 는 null."""
+    invoice = get_object_or_404(TuitionInvoice.objects.select_related('school_class'), pk=invoice_id)
+    enrollment = ClassEnrollment.objects.filter(school_class=invoice.school_class, student_id=invoice.student_id).first()
+    attendance = prev_month_attendance(invoice.school_class, enrollment, invoice.due_date) if enrollment else None
+    return JsonResponse({'ok': True, 'attendance': attendance})
+
+
 def compute_invoice_amounts(school_class, enrollment, due_date, discount_override=None, extra=None):
     """한 학생의 청구 금액 계산 — 일괄 생성(납부관리/수업관리)과 직접 생성이 모두 이 함수를 쓴다.
     ① 전월 결석(출석 기록) 횟수 × 회당 단가를 차감 — 차감 횟수는 반 종류별 상한까지 (SchoolClass.absence_limit)
@@ -4299,11 +4325,7 @@ def compute_invoice_amounts(school_class, enrollment, due_date, discount_overrid
        사유가 '결석차감' 유형이면 금액 = 결석 횟수 × (기본할인 적용된 수업비 ÷ 4)
     모두 0원 미만으로는 내려가지 않는다."""
     fee = school_class.tuition_fee
-    period_start = due_date.replace(day=1)
-    prev_month_last_day = period_start - timedelta(days=1)
-    prev_month_start = prev_month_last_day.replace(day=1)
-    scheduled = _billable_session_dates(school_class, prev_month_start.year, prev_month_start.month)
-    absence_count = sum(1 for present in _presence_for_dates(enrollment, scheduled).values() if not present)
+    absence_count = prev_month_attendance(school_class, enrollment, due_date)['absent']
     # 기본할인을 먼저 정하고, 결석 1회 차감액은 '할인된 수업비 ÷ 월 출석 횟수'로 계산한다
     # (수업비 140,000 - 기본할인 5,000 = 135,000 ÷ 4회 = 결석 1회 33,750원)
     if discount_override is not None:
@@ -4313,7 +4335,7 @@ def compute_invoice_amounts(school_class, enrollment, due_date, discount_overrid
     else:
         discount = min(enrollment.discount_amount or 0, fee)
         reason = enrollment.discount_reason
-    deducted = school_class.deductible_absences(absence_count)  # 반 종류별 상한 (맞춤성장 2회, 집중성장 1회)
+    deducted = school_class.deductible_absences(absence_count, due_date)  # 반 종류별 상한
     deduction = min(school_class.per_session_fee_after(discount) * deducted, fee - discount)
 
     extra_reason, extra_amount, extra_sessions = '', 0, 0
@@ -4321,7 +4343,7 @@ def compute_invoice_amounts(school_class, enrollment, due_date, discount_overrid
         e_reason, e_amount, e_sessions = extra
         e_reason = (e_reason or '').strip()[:50]
         if e_reason in _absence_type_names():
-            extra_sessions = school_class.deductible_absences(max(int(e_sessions or 1), 1))
+            extra_sessions = school_class.deductible_absences(max(int(e_sessions or 1), 1), due_date)
             per_session = max(fee - discount, 0) // 4          # 할인된 수업비 ÷ 4 = 1회 수업비
             e_amount = extra_sessions * per_session
         room = fee - deduction - discount
@@ -5121,7 +5143,7 @@ def _apply_invoice_breakdown(invoice, data):
         e_reason, e_amount, e_sessions = extra_req
         e_reason = (e_reason or '').strip()[:50]
         if e_reason in _absence_type_names():
-            extra_sessions = invoice.school_class.deductible_absences(e_sessions)
+            extra_sessions = invoice.school_class.deductible_absences(e_sessions, invoice.due_date)
             e_amount = extra_sessions * (max(fee_base - discount, 0) // 4)
         extra_amount = max(0, min(int(e_amount or 0), fee_base - deduction - discount))
         if extra_amount:
@@ -7517,7 +7539,7 @@ def _render_staff_student_dashboard(request):
             'amount': inv.amount, 'base_amount': inv.base_amount or inv.amount,
             'absence_count': inv.absence_count, 'absence_deduction': inv.absence_deduction,
             'absence_prededucted': inv.absence_prededucted, 'monthly_sessions': inv.school_class.monthly_sessions,
-            'absence_limit': inv.school_class.absence_limit,
+            'absence_limit': inv.absence_limit,
             'discount_reason': inv.discount_reason, 'discount_amount': inv.discount_amount,
             'extra_discount_reason': inv.extra_discount_reason, 'extra_discount_amount': inv.extra_discount_amount,
             'extra_absence_count': inv.extra_absence_count,

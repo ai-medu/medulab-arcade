@@ -1,3 +1,4 @@
+import datetime
 import os
 import secrets
 import shutil
@@ -544,17 +545,25 @@ class SchoolClass(models.Model):
         return max(self.tuition_fee - max(int(discount or 0), 0), 0) // self.monthly_sessions
 
     # 한 달 결석분에서 차감해 주는 최대 횟수: (수업명에 들어 있는 말, 횟수). 해당하지 않는 반은 제한이 없다.
-    #  집중성장은 수업 시간이 긴 만큼 수업비를 많이 낮춘 반이라 1회까지만 차감한다.
-    ABSENCE_LIMITS = (('맞춤성장', 2), ('집중성장', 1))
+    #  결석은 보강이 우선이고(보강은 결석한 달 안에서만), 보강하지 못한 결석만 이 횟수까지 차감한다.
+    ABSENCE_LIMITS = (('맞춤성장', 1), ('집중성장', 1))
+    # 2027년 1월 청구서(납부 기한 기준)부터 위 횟수를 적용한다. 그 전 청구서에는 예전 횟수를 쓴다.
+    ABSENCE_RULE_START = datetime.date(2027, 1, 1)
+    ABSENCE_LIMITS_BEFORE = (('맞춤성장', 2), ('집중성장', 1))
+
+    def absence_limit_on(self, due_date):
+        """납부 기한이 due_date 인 청구서의 결석 차감 최대 횟수. 제한이 없으면 None."""
+        rules = self.ABSENCE_LIMITS if due_date >= self.ABSENCE_RULE_START else self.ABSENCE_LIMITS_BEFORE
+        return next((limit for keyword, limit in rules if keyword in self.name), None)
 
     @property
     def absence_limit(self):
-        """결석 차감 최대 횟수. 제한이 없으면 None."""
-        return next((limit for keyword, limit in self.ABSENCE_LIMITS if keyword in self.name), None)
+        """오늘 만드는 청구서에 적용되는 상한."""
+        return self.absence_limit_on(timezone.localdate())
 
-    def deductible_absences(self, count):
+    def deductible_absences(self, count, due_date):
         """결석 count 회 중 수업비에서 차감하는 횟수."""
-        limit = self.absence_limit
+        limit = self.absence_limit_on(due_date)
         return count if limit is None else min(count, limit)
 
 
@@ -664,11 +673,15 @@ class TuitionInvoice(models.Model):
         return f'{self.due_date.year}년 {self.due_date.month}월'
 
     @property
+    def absence_limit(self):
+        return self.school_class.absence_limit_on(self.due_date)
+
+    @property
     def absence_label(self):
         """청구서에 보이는 결석 설명. 상한 때문에 일부만 차감했으면 몇 회를 차감했는지 함께 알린다.
         (상한이 없던 때에 더 많이 차감한 예전 청구서는 결석 횟수만 보여 준다)"""
         klass = self.school_class
-        limit = klass.absence_limit
+        limit = self.absence_limit
         if limit is not None and self.absence_count > limit and self.absence_deduction and klass.monthly_sessions:
             fee = max((self.base_amount or klass.tuition_fee) - self.discount_amount, 0)
             if self.absence_deduction <= fee // klass.monthly_sessions * limit:

@@ -266,6 +266,7 @@ urlpatterns = [
     # 납부 관리 (관리자 전용)
     path('admin-services/tuition/', views.tuition_admin_dashboard, name='tuition_admin_dashboard'),
     path('admin-services/tuition/<int:invoice_id>/attendance/', views.tuition_invoice_attendance_detail, name='tuition_invoice_attendance_detail'),
+    path('admin-services/tuition/<int:invoice_id>/attendance-summary/', views.tuition_invoice_attendance_summary, name='tuition_invoice_attendance_summary'),
     path('admin-services/tuition/<int:invoice_id>/edit/', views.tuition_invoice_edit, name='tuition_invoice_edit'),
     path('admin-services/tuition/<int:invoice_id>/delete/', views.tuition_invoice_delete, name='tuition_invoice_delete'),
     path('admin-services/tuition/<int:invoice_id>/cancel-info/', views.tuition_invoice_cancel_info, name='tuition_invoice_cancel_info'),

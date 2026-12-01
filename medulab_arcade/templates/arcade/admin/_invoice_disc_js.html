@@ -13,8 +13,71 @@
 .dsc-in[readonly] { opacity:.75; }
 .dsc-hint { font-size:12px; margin-top:6px; color: var(--text-muted); min-height:0; }
 .dsc-hint:empty { display:none; }
+.abs-info { display:flex; flex-direction:column; gap:8px; font-size:12.5px; line-height:1.5; color:var(--text-secondary, #555); text-align:left; }
+.abs-att { padding:9px 11px; border-radius:9px; background:rgba(59,130,246,0.09); }
+.abs-att .head { font-weight:800; margin-bottom:6px; }
+.abs-chips { display:flex; gap:6px; flex-wrap:wrap; }
+.abs-chips span { padding:2px 10px; border-radius:999px; font-weight:800; background:rgba(148,163,184,0.18); }
+.abs-chips .ok { background:rgba(16,185,129,0.18); color:#059669; }
+.abs-chips .no { background:rgba(239,68,68,0.16); color:#dc2626; }
+.abs-dates { margin-top:6px; font-size:12px; }
+.abs-rows { padding:4px 11px; border-radius:9px; border:1px solid var(--border); }
+.abs-row { display:flex; gap:10px; padding:6px 0; border-top:1px dashed var(--border); }
+.abs-row:first-child { border-top:0; }
+.abs-row .k { flex:0 0 72px; font-weight:700; color:var(--text-muted); }
+.abs-row .v { flex:1; min-width:0; }
+.abs-row .v small { display:block; font-size:11.5px; color:var(--text-muted); }
+.abs-row.total .v { font-weight:900; font-size:14px; color:#d97706; }
+.abs-warn { color:#d97706; font-weight:700; }
 </style>
 <script>
+/* 전월 결석 차감 설명: 전월 수업·출석·결석 → 1회 수업비 → 차감 횟수 → 차감액.
+   o = { attendance, fee, discount, sessions, count(청구서의 결석 횟수), limit, per, auto } */
+if (!window.renderAbsInfo) {
+window.renderAbsInfo = function (box, o) {
+    var won = function (n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; };
+    function node(parent, cls, text, tag) {
+        var el = document.createElement(tag || 'div');
+        if (cls) el.className = cls;
+        if (text !== undefined) el.textContent = text;
+        parent.appendChild(el);
+        return el;
+    }
+    box.textContent = '';
+    var wrap = node(box, 'abs-info'), a = o.attendance;
+    if (a) {
+        var att = node(wrap, 'abs-att');
+        node(att, 'head', a.month + '월 수업 출석 현황');
+        var chips = node(att, 'abs-chips');
+        node(chips, '', '수업 ' + a.total + '회', 'span');
+        node(chips, 'ok', '출석 ' + a.attended + '회', 'span');
+        node(chips, 'no', '결석 ' + a.absent + '회', 'span');
+        if (a.attended_dates.length) node(att, 'abs-dates', '출석: ' + a.attended_dates.join(', '));
+        if (a.absent_dates.length) node(att, 'abs-dates', '결석: ' + a.absent_dates.join(', '));
+        if (o.count !== null && o.count !== undefined && a.absent !== o.count) {
+            node(att, 'abs-dates abs-warn', '청구서에는 결석 ' + o.count + '회로 기록돼 있어요. 출석부가 바뀌었다면 목록에서 "다시 계산"을 눌러 주세요.');
+        }
+    }
+    if (!o.count) return;
+    var rows = node(wrap, 'abs-rows');
+    function row(key, value, sub, cls) {
+        var r = node(rows, 'abs-row' + (cls ? ' ' + cls : ''));
+        node(r, 'k', key, 'span');
+        var v = node(r, 'v', value, 'span');
+        if (sub) node(v, '', sub, 'small');
+    }
+    var times = o.limit ? Math.min(o.count, o.limit) : o.count;
+    row('1회 수업비', won(o.per), '(수업비 ' + won(o.fee) + ' − 기본할인 ' + won(o.discount) + ') ÷ 월 ' + o.sessions + '회');
+    row('차감 횟수', times + '회', '결석 ' + o.count + '회' + (o.limit ? ' · 이 반은 최대 ' + o.limit + '회' : ''));
+    row('차감액', won(o.auto), won(o.per) + ' × ' + times + '회', 'total');
+};
+// 이미 만든 청구서의 전월 출석 요약을 불러온다 (실패하면 요약 없이 계산만 보여 준다)
+window.loadAbsAttendance = function (invoiceId) {
+    return fetch('/admin-services/tuition/' + invoiceId + '/attendance-summary/', { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { return j.attendance || null; })
+        .catch(function () { return null; });
+};
+}
 /* 청구서 할인 입력기: 기본할인(매달) + 추가할인(이번 달만, '결석차감'은 결석 횟수 × 1회 수업비) */
 if (!window.DiscEditor) {
 window.DiscEditor = function (p, getTypes, onChange) {
