@@ -1,5 +1,5 @@
 from django.urls import path, re_path
-from . import views, special_lecture, meducode, meducode_tts, meducode_settings, meducode_examples, absence_report, admin_messages, admin_notify, aice_info
+from . import views, special_lecture, meducode, meducode_tts, meducode_settings, meducode_examples, absence_report, absence_policy, admin_messages, admin_notify, aice_info
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -283,6 +283,8 @@ urlpatterns = [
     path('pay/<str:token>/all/', views.tuition_pay_public_all, name='tuition_pay_public_all'),
     path('pay/<str:token>/all/verify/<int:batch_id>/', views.tuition_pay_public_all_verify, name='tuition_pay_public_all_verify'),
     path('pay/<str:token>/verify/', views.tuition_pay_public_verify, name='tuition_pay_public_verify'),
+    path('pay/<str:token>/consent/', views.tuition_pay_public_consent, name='tuition_pay_public_consent'),
+    path('tuition/policy-consent/', absence_policy.consent, name='tuition_policy_consent'),
     path('tuition/batch/checkout/', views.tuition_batch_checkout, name='tuition_batch_checkout'),
     path('tuition/batch/<int:batch_id>/verify/', views.tuition_batch_verify, name='tuition_batch_verify'),
     path('tuition/webhook/', views.tuition_webhook, name='tuition_webhook'),

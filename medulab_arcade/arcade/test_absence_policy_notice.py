@@ -4,7 +4,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .models import ClassEnrollment, ParentChildLink, SchoolClass, TuitionInvoice
+from .models import AbsencePolicyConsent, ClassEnrollment, ParentChildLink, SchoolClass, TuitionInvoice
 
 TITLE = '결석·보강 안내'
 
@@ -63,3 +63,59 @@ class AbsencePolicyNoticeTests(TestCase):
     def test_other_classes_have_no_notice(self):
         res = self.pay_page(self.invoice('AI로봇코딩 융합성장 월수반', datetime.date(2026, 12, 31)))
         self.assertNotContains(res, TITLE)
+
+class AbsencePolicyConsentTests(TestCase):
+    setUp = AbsencePolicyNoticeTests.setUp
+    invoice = AbsencePolicyNoticeTests.invoice
+    pay_page = AbsencePolicyNoticeTests.pay_page
+
+    def agree_by_link(self, invoice):
+        return self.client.post(reverse('tuition_pay_public_consent', args=[invoice.pay_token]))
+
+    def test_unchecked_until_agreed_then_stays_checked_on_later_invoices(self):
+        first = self.invoice('AI로봇코딩 맞춤성장 토요반A', datetime.date(2026, 12, 31))
+        res = self.pay_page(first)
+        self.assertContains(res, '<input type="checkbox" id="absenceAgree">')
+        self.assertContains(res, 'var agreed = false')
+        self.assertEqual(self.agree_by_link(first).status_code, 200)
+        self.assertEqual(self.agree_by_link(first).status_code, 200)   # 두 번 눌러도 기록은 하나
+        self.assertEqual(AbsencePolicyConsent.objects.count(), 1)
+        later = TuitionInvoice.objects.create(student=self.kid, school_class=first.school_class, amount=140000,
+                                              due_date=datetime.date(2027, 1, 31))
+        later.ensure_pay_token()
+        TuitionInvoice.objects.filter(pk=first.pk).update(status=TuitionInvoice.STATUS_PAID)
+        res = self.pay_page(later)
+        self.assertContains(res, 'id="absenceAgree" checked disabled')
+        self.assertContains(res, 'var agreed = true')
+
+    def test_another_class_kind_or_new_version_asks_again(self):
+        self.agree_by_link(self.invoice('AI로봇코딩 맞춤성장 토요반A', datetime.date(2026, 11, 30)))
+        intensive = self.invoice('AI로봇코딩 집중성장 토-오후반', datetime.date(2026, 12, 31))
+        self.assertContains(self.pay_page(intensive), 'var agreed = false')   # 이전 미납과 합쳐진 화면
+        self.agree_by_link(intensive)
+        self.assertContains(self.pay_page(intensive), 'var agreed = true')
+        self.assertEqual(AbsencePolicyConsent.objects.count(), 2)
+        AbsencePolicyConsent.objects.update(version=AbsencePolicyConsent.VERSION - 1)
+        self.assertContains(self.pay_page(intensive), 'var agreed = false')
+
+    def test_logged_in_parent_can_agree_only_for_own_child(self):
+        mine = self.invoice('AI로봇코딩 맞춤성장 토요반A', datetime.date(2026, 12, 31))
+        parent = User.objects.create_user('mom', password='x')
+        stranger = User.objects.create_user('other', password='x')
+        ParentChildLink.objects.create(parent=parent, child=self.kid)
+        url = reverse('tuition_policy_consent')
+        self.assertEqual(self.client.post(url, {'invoice': mine.id}).status_code, 302)
+        self.client.force_login(stranger)
+        self.assertEqual(self.client.post(url, {'invoice': mine.id}).status_code, 404)
+        self.assertFalse(AbsencePolicyConsent.objects.exists())
+        self.client.force_login(parent)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url, {'invoice': mine.id}).status_code, 200)
+        self.assertEqual(AbsencePolicyConsent.objects.get().agreed_by, parent)
+
+    def test_wrong_link_records_nothing_and_other_classes_need_no_consent(self):
+        self.assertEqual(self.client.post(reverse('tuition_pay_public_consent', args=['nope'])).status_code, 404)
+        other = self.invoice('AI로봇코딩 융합성장 월수반', datetime.date(2026, 12, 31))
+        self.assertNotContains(self.pay_page(other), 'absenceAgree')
+        self.agree_by_link(other)
+        self.assertFalse(AbsencePolicyConsent.objects.exists())

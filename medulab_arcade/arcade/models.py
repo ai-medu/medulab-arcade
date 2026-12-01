@@ -586,6 +586,30 @@ class ClassEnrollment(models.Model):
         return f'{self.student.username} - {self.school_class.name}'
 
 
+class AbsencePolicyConsent(models.Model):
+    """학원비 결제 화면의 결석·보강 안내에 동의한 기록. 한 번 동의하면 같은 반 종류·같은 안내(version)에는 다시 묻지 않는다."""
+    VERSION = 1   # 안내 내용(규칙)이 바뀌어 다시 동의를 받아야 하면 올린다
+    KIND_MATCHING = 'matching'
+    KIND_INTENSIVE = 'intensive'
+    KIND_CHOICES = [(KIND_MATCHING, '맞춤성장반'), (KIND_INTENSIVE, '집중성장반')]
+
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='absence_policy_consents', verbose_name='학생')
+    class_kind = models.CharField('반 종류', max_length=12, choices=KIND_CHOICES)
+    version = models.PositiveIntegerField('안내 버전', default=VERSION)
+    agreed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                  verbose_name='동의한 계정', help_text='로그인 없이 결제 링크에서 동의했으면 비어 있습니다.')
+    agreed_at = models.DateTimeField('동의 일시', auto_now_add=True)
+
+    class Meta:
+        verbose_name = '결석·보강 안내 동의'
+        verbose_name_plural = '결석·보강 안내 동의'
+        unique_together = ('student', 'class_kind', 'version')
+        ordering = ['-agreed_at']
+
+    def __str__(self):
+        return f'{self.student.username} - {self.get_class_kind_display()}'
+
+
 class ClassDiscountType(models.Model):
     """수업 배정 시 고르는 할인 사유 (관리자가 추가/수정/삭제). amount 가 0이면 금액을 직접 입력받는 유형."""
     name = models.CharField('할인 사유', max_length=30, unique=True)

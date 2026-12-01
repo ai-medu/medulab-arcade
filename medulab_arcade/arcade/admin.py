@@ -210,3 +210,13 @@ class NotificationLogAdmin(admin.ModelAdmin):
     list_filter = ('kind', 'status')
     search_fields = ('student__username', 'phone')
     date_hierarchy = 'created_at'
+
+
+from .models import AbsencePolicyConsent
+
+
+@admin.register(AbsencePolicyConsent)
+class AbsencePolicyConsentAdmin(admin.ModelAdmin):
+    list_display = ('student', 'class_kind', 'version', 'agreed_at', 'agreed_by')
+    list_filter = ('class_kind', 'version')
+    search_fields = ('student__username', 'student__profile__real_name')

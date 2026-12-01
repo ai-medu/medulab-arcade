@@ -31,6 +31,7 @@ from .makeup import (MAKEUP_NO, SAME_MONTH_MESSAGE, cancel_planned, day_label, m
                      set_makeup, sync_request_text)
 from .parent_notify import notify_attendance
 from .tuition_alerts import notify_canceled, notify_paid
+from . import absence_policy
 from .models import ClassDiscountType, Badge, Project, Category, Like, Bookmark, Tag, UserProfile, EmailChangeRequest, SignupEmailVerification, ScheduleAttachment, ScheduleEvent, Notice, Award, Certification, CertInfo, CompetitionType, Contest, SchoolClass, ClassEnrollment, ParentChildLink, TuitionInvoice, ClassAttendance, TuitionBatchPayment, InstagramConfig, InstagramPost, InstagramUploadDraft, InstagramUploadDraftItem, FutureCareerSave, ContentFinderSubmission, ContentIdeaThumbnailSubmission, MugCupSubmission, AIPromptCardOrder, ContentFinderDraft, ContentIdeaFinderDraft, ContentPlanDraft, ChannelBrandingDraft
 from .forms import AdminOnboardingForm, apply_signup_extras, normalize_children_info, ProjectUploadForm, SignUpForm, AdminUserForm, AdminUserProfileForm, BadgeForm, ScheduleEventForm, TimetableForm, UserProfileUpdateForm, MedulabParentUpgradeForm, SocialOnboardingForm, SchoolClassForm
 from .holiday_utils import ensure_holidays
@@ -5412,6 +5413,15 @@ def tuition_pay_public_all_verify(request, token, batch_id):
     invoice = _public_pay_invoice_or_404(token)
     batch = get_object_or_404(TuitionBatchPayment, pk=batch_id, payer__isnull=True, invoices=invoice)
     return _verify_batch_payment(batch)
+
+
+@require_POST
+def tuition_pay_public_consent(request, token):
+    """로그인 없는 결제 링크에서의 결석·보강 안내 동의. 그 링크 화면에 보이는 청구서에 대해서만 기록한다."""
+    invoice = _public_pay_invoice_or_404(token)
+    absence_policy.record_consent(_public_pay_batch_invoices(invoice),
+                                  request.user if request.user.is_authenticated else None)
+    return JsonResponse({'ok': True})
 
 
 @require_POST
