@@ -1,0 +1,11 @@
+{% for video in videos %}
+<button type="button" class="yt-item" data-video-id="{{ video.video_id }}" data-title="{{ video.title }}" data-short="{{ video.is_short|yesno:'1,' }}">
+    <span class="yt-thumb">
+        <img src="https://i.ytimg.com/vi/{{ video.video_id }}/hqdefault.jpg" loading="lazy" alt="">
+        <span class="yt-play" aria-hidden="true">▶</span>
+        {% if video.is_short %}<span class="yt-badge">쇼츠</span>{% endif %}
+    </span>
+    <span class="yt-name">{{ video.title }}</span>
+    {% if video.published_at %}<span class="yt-date">{{ video.published_at|date:"Y.m.d" }}</span>{% endif %}
+</button>
+{% endfor %}

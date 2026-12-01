@@ -1,6 +1,6 @@
 {% extends 'arcade/base.html' %}
 
-{% block title %}학원 갤러리 - 메듀랩{% endblock %}
+{% block title %}메듀랩 갤러리 - 메듀랩{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -67,7 +67,7 @@
 {% block content %}
 <div class="gal-wrap">
     <div class="gal-header">
-        <h1 class="gal-title">📸 학원 갤러리</h1>
+        <h1 class="gal-title">📸 메듀랩 갤러리</h1>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             {% if user.is_staff %}
             <a href="{% url 'instagram_ai_upload_start' %}" class="gal-follow">🤖 인스타 업로드</a>

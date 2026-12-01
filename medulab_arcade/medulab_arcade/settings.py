@@ -251,3 +251,7 @@ SOCIALACCOUNT_PROVIDERS = {
         'SCOPE': ['profile_nickname', 'account_email', 'name', 'birthday', 'birthyear', 'phone_number', 'shipping_address'],
     },
 }
+
+# 메듀랩 유튜브 화면(/youtube/)에 보여 줄 채널
+MEDULAB_YOUTUBE_URL = 'https://www.youtube.com/@ai_medulab'
+MEDULAB_YOUTUBE_CHANNEL_ID = 'UCLLxkMMAtGiuQXdPwyOkXdw'

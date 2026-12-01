@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin
+from .models import YoutubeVideo
 from django.utils import timezone
 from .models import NotificationLog, Badge, Bookmark, Category, Like, Project, ScheduleAttachment, ScheduleEvent, UserBadge, UserProfile, Notice, Award, Certification, CertInfo, CompetitionType, NavItem
 
@@ -220,3 +221,10 @@ class AbsencePolicyConsentAdmin(admin.ModelAdmin):
     list_display = ('student', 'class_kind', 'version', 'agreed_at', 'agreed_by')
     list_filter = ('class_kind', 'version')
     search_fields = ('student__username', 'student__profile__real_name')
+
+
+@admin.register(YoutubeVideo)
+class YoutubeVideoAdmin(admin.ModelAdmin):
+    list_display = ('title', 'is_short', 'published_at', 'is_excluded')
+    list_filter = ('is_short', 'is_excluded')
+    search_fields = ('title', 'video_id')

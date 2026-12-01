@@ -1511,6 +1511,36 @@ class InstagramPost(models.Model):
         return f'{self.media_id} ({self.posted_at})'
 
 
+class YoutubeVideo(models.Model):
+    """동기화해 온 메듀랩 유튜브 채널 영상 목록"""
+    video_id = models.CharField('영상 ID', max_length=20, unique=True)
+    title = models.CharField('제목', max_length=200, blank=True, default='')
+    is_short = models.BooleanField('쇼츠', default=False)
+    published_at = models.DateTimeField('게시일시', null=True, blank=True)
+    sort_order = models.IntegerField('순서(클수록 최신)', default=0)
+    is_excluded = models.BooleanField('목록에서 제외', default=False)
+    synced_at = models.DateTimeField('동기화 시각', auto_now=True)
+
+    class Meta:
+        ordering = ['-sort_order', '-published_at', '-id']
+        verbose_name = '유튜브 영상'
+        verbose_name_plural = '유튜브 영상'
+
+    def __str__(self):
+        return self.title or self.video_id
+
+
+class YoutubeSyncState(models.Model):
+    """유튜브 동기화 상태 (싱글턴, pk=1)"""
+    last_attempted_at = models.DateTimeField('마지막 동기화 시도 시각', null=True, blank=True)
+    last_synced_at = models.DateTimeField('마지막 동기화 시각', null=True, blank=True)
+    last_sync_error = models.CharField('마지막 동기화 오류', max_length=300, blank=True, default='')
+
+    class Meta:
+        verbose_name = '유튜브 동기화 상태'
+        verbose_name_plural = '유튜브 동기화 상태'
+
+
 def _instagram_upload_original_path(instance, filename):
     return f'instagram_uploads/originals/{instance.draft_id}/{filename}'
 

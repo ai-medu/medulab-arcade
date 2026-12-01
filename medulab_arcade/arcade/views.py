@@ -6298,7 +6298,7 @@ def _instagram_gallery_page(page_number, tag=None):
 
 
 def instagram_gallery(request):
-    """학원 인스타그램 갤러리 - 그래프 API로 동기화한 게시물을 보여줌"""
+    """메듀랩 갤러리 - 그래프 API로 동기화한 게시물을 보여줌"""
     from .instagram_sync import sync_posts
 
     config = InstagramConfig.objects.first()
@@ -6365,7 +6365,7 @@ def instagram_post_set_category(request, media_id):
 @user_passes_test(staff_check)
 @require_POST
 def instagram_post_toggle_exclude(request, media_id):
-    """관리자가 게시물을 학원 갤러리 노출에서 제외/포함 토글 (고정 게시물 등)"""
+    """관리자가 게시물을 메듀랩 갤러리 노출에서 제외/포함 토글 (고정 게시물 등)"""
     post = get_object_or_404(InstagramPost, media_id=media_id)
     post.is_excluded = not post.is_excluded
     post.save(update_fields=['is_excluded'])
@@ -6376,7 +6376,7 @@ def instagram_post_toggle_exclude(request, media_id):
 @user_passes_test(staff_check)
 @require_POST
 def instagram_gallery_sync(request):
-    """학원 갤러리 화면에서 관리자가 바로 누르는 수동 동기화"""
+    """메듀랩 갤러리 화면에서 관리자가 바로 누르는 수동 동기화"""
     from .instagram_sync import sync_posts
 
     result = sync_posts()

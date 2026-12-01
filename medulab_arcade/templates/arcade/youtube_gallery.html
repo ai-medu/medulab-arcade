@@ -1,0 +1,199 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}메듀랩 유튜브 - 메듀랩{% endblock %}
+
+{% block extra_css %}
+<style>
+.yt-wrap { max-width: 1300px; margin: 40px auto; padding: 0 20px; }
+.yt-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 16px; flex-wrap: wrap; }
+.yt-title { color: #fff; font-size: 28px; font-weight: 800; margin: 0; }
+.yt-sub { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
+.yt-filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.yt-filter-btn { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text-secondary); padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.yt-filter-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+.yt-filter-btn.active { background: #e11d1d; border-color: transparent; color: #fff; }
+.yt-channel { background: #e11d1d; color: #fff; padding: 8px 18px; border-radius: 999px; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap; }
+.yt-sync-btn { background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.15); padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.yt-sync-btn:disabled { opacity: 0.6; cursor: default; }
+.yt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 14px; align-items: start; }
+@media (max-width: 1000px) { .yt-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 700px) { .yt-grid { grid-template-columns: repeat(2, 1fr); gap: 16px 10px; } }
+@media (max-width: 440px) { .yt-grid { grid-template-columns: 1fr; } .yt-grid.shorts { grid-template-columns: repeat(2, 1fr); } }
+.yt-item { display: flex; flex-direction: column; gap: 6px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; min-width: 0; font-family: inherit; }
+.yt-thumb { position: relative; display: block; width: 100%; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); }
+.yt-grid.shorts .yt-thumb { aspect-ratio: 9/16; }
+.yt-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; }
+.yt-item:hover .yt-thumb img { transform: scale(1.06); }
+.yt-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 46px; height: 32px; border-radius: 9px; background: rgba(0,0,0,0.65); color: #fff; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+.yt-item:hover .yt-play { background: #e11d1d; }
+.yt-badge { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.65); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+.yt-name { color: var(--text-primary); font-size: 14px; font-weight: 700; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+.yt-date { color: var(--text-muted); font-size: 12px; }
+.yt-empty { text-align: center; padding: 100px 20px; color: var(--text-muted); }
+.yt-more-wrap { display: flex; justify-content: center; margin-top: 28px; }
+.yt-more-btn { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: #fff; padding: 12px 32px; border-radius: 999px; font-weight: 700; font-size: 14px; cursor: pointer; }
+.yt-more-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* 재생 창 */
+.yt-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 3000; align-items: center; justify-content: center; padding: 16px; }
+.yt-modal.show { display: flex; }
+.yt-modal-box { width: min(960px, 100%, calc((100vh - 190px) * 16 / 9)); min-width: min(300px, 100%); display: flex; flex-direction: column; }
+.yt-modal-box.short { width: min(100%, calc((100vh - 190px) * 9 / 16)); }
+.yt-modal-topbar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.yt-modal-close { background: rgba(255,255,255,0.12); border: none; color: #fff; font-size: 20px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; line-height: 1; }
+.yt-player { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; }
+.yt-modal-box.short .yt-player { aspect-ratio: 9/16; }
+.yt-player iframe { width: 100%; height: 100%; border: 0; display: block; }
+.yt-modal-title { color: #fff; font-size: 14px; font-weight: 700; line-height: 1.5; margin-top: 12px; word-break: keep-all; overflow-wrap: anywhere; }
+.yt-modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.yt-action { display: inline-flex; align-items: center; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 12px; font-weight: 700; text-decoration: none; padding: 0 14px; height: 36px; border-radius: 999px; white-space: nowrap; cursor: pointer; font-family: inherit; }
+.yt-action:hover { background: rgba(255,255,255,0.16); color: #fff; }
+.yt-toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: rgba(0,0,0,0.9); border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 13px; padding: 10px 20px; border-radius: 999px; z-index: 3100; opacity: 0; pointer-events: none; transition: opacity .2s; white-space: nowrap; }
+.yt-toast.show { opacity: 1; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="yt-wrap">
+    <div class="yt-header">
+        <h1 class="yt-title">▶️ 메듀랩 유튜브</h1>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            {% if user.is_staff %}
+            <form method="post" action="{% url 'youtube_gallery_sync' %}" id="ytSyncForm">
+                {% csrf_token %}
+                <button type="submit" class="yt-sync-btn">🔄 동기화</button>
+            </form>
+            {% endif %}
+            <a href="{{ channel_url }}" target="_blank" rel="noopener noreferrer" class="yt-channel">YouTube 채널 보기 →</a>
+        </div>
+    </div>
+    <div class="yt-sub">메듀랩 유튜브 채널의 영상을 모아 보여드려요.</div>
+
+    <div class="yt-filter-bar">
+        {% for code, label in tabs %}
+        <a href="{% url 'youtube_gallery' %}{% if code %}?tag={{ code }}{% endif %}" class="yt-filter-btn {% if code == current_tag %}active{% endif %}">{{ label }}</a>
+        {% endfor %}
+    </div>
+
+    {% if videos %}
+    <div class="yt-grid {% if current_tag == 'shorts' %}shorts{% endif %}" id="ytGrid" data-tag="{{ current_tag }}">
+        {% include 'arcade/_youtube_items.html' %}
+    </div>
+    {% if page_obj.has_next %}
+    <div class="yt-more-wrap">
+        <button type="button" class="yt-more-btn" id="ytMoreBtn" data-next-page="{{ page_obj.next_page_number }}">더보기</button>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="yt-empty">표시할 영상이 없습니다.</div>
+    {% endif %}
+</div>
+
+<div class="yt-modal" id="ytModal" role="dialog" aria-modal="true" aria-labelledby="ytModalTitle">
+    <div class="yt-modal-box" id="ytModalBox">
+        <div class="yt-modal-topbar"><button type="button" class="yt-modal-close" id="ytClose" aria-label="닫기">✕</button></div>
+        <div class="yt-player" id="ytPlayer"></div>
+        <div class="yt-modal-title" id="ytModalTitle"></div>
+        <div class="yt-modal-actions">
+            <a href="#" target="_blank" rel="noopener noreferrer" class="yt-action" id="ytLink">▶ 유튜브에서 보기</a>
+            <button type="button" class="yt-action" id="ytShare">🔗 공유</button>
+            {% if user.is_staff %}
+            <button type="button" class="yt-action" id="ytExclude">🚫 목록에서 제외</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+<div class="yt-toast" id="ytToast" role="status"></div>
+
+<script>
+(function () {
+    var grid = document.getElementById('ytGrid');
+    var modal = document.getElementById('ytModal'), box = document.getElementById('ytModalBox');
+    var player = document.getElementById('ytPlayer'), titleEl = document.getElementById('ytModalTitle');
+    var link = document.getElementById('ytLink'), toast = document.getElementById('ytToast');
+    var current = null, toastTimer = null;
+    var csrf = function () { return (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || ''; };
+
+    function showToast(text) {
+        toast.textContent = text;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 3000);
+    }
+    function open(item) {
+        var id = item.dataset.videoId, short = item.dataset.short === '1';
+        current = { id: id, title: item.dataset.title, el: item,
+                    url: short ? 'https://www.youtube.com/shorts/' + id : 'https://www.youtube.com/watch?v=' + id };
+        box.classList.toggle('short', short);
+        var frame = document.createElement('iframe');
+        frame.title = current.title;
+        frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        frame.allowFullscreen = true;
+        // 보내는 곳 정보가 없으면 유튜브 플레이어가 재생을 거부한다(오류 153)
+        frame.referrerPolicy = 'strict-origin-when-cross-origin';
+        frame.src = 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
+        player.replaceChildren(frame);
+        titleEl.textContent = current.title;
+        link.href = current.url;
+        modal.classList.add('show');
+        document.body.style.overflow = 'hidden';
+    }
+    function close() {
+        modal.classList.remove('show');
+        player.replaceChildren();
+        document.body.style.overflow = '';
+        current = null;
+    }
+
+    if (grid) grid.addEventListener('click', function (e) {
+        var item = e.target.closest('.yt-item');
+        if (item) open(item);
+    });
+    document.getElementById('ytClose').addEventListener('click', close);
+    modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && current) close(); });
+
+    document.getElementById('ytShare').addEventListener('click', function () {
+        if (!current) return;
+        if (navigator.share) { navigator.share({ title: current.title, url: current.url }).catch(function () {}); return; }
+        var url = current.url;
+        navigator.clipboard.writeText(url)
+            .then(function () { showToast('링크가 복사되었습니다'); })
+            .catch(function () { window.prompt('아래 링크를 복사하세요', url); });
+    });
+
+    var exclude = document.getElementById('ytExclude');
+    if (exclude) exclude.addEventListener('click', function () {
+        if (!current || !window.confirm('이 영상을 메듀랩 유튜브 목록에서 숨길까요?\n(유튜브 채널에서는 지워지지 않아요)')) return;
+        var video = current;
+        fetch('/youtube/video/' + video.id + '/exclude/', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrf() } })
+            .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+            .then(function () { video.el.remove(); close(); showToast('목록에서 제외했습니다'); })
+            .catch(function () { showToast('변경에 실패했습니다'); });
+    });
+
+    var syncForm = document.getElementById('ytSyncForm');
+    if (syncForm) syncForm.addEventListener('submit', function () {
+        var button = syncForm.querySelector('button');
+        button.disabled = true;
+        button.textContent = '⏳ 동기화 중...';
+    });
+
+    var more = document.getElementById('ytMoreBtn');
+    if (more) more.addEventListener('click', function () {
+        more.disabled = true;
+        more.textContent = '불러오는 중...';
+        fetch('{% url "youtube_gallery_more" %}?page=' + more.dataset.nextPage + '&tag=' + encodeURIComponent(grid.dataset.tag))
+            .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+            .then(function (data) {
+                grid.insertAdjacentHTML('beforeend', data.html);
+                if (!data.has_next) { more.remove(); return; }
+                more.dataset.nextPage = data.next_page;
+                more.disabled = false;
+                more.textContent = '더보기';
+            })
+            .catch(function () { more.disabled = false; more.textContent = '더보기 (실패, 다시 시도)'; });
+    });
+})();
+</script>
+{% endblock %}

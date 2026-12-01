@@ -1,5 +1,6 @@
 from django.urls import path, re_path
 from . import views, special_lecture, meducode, meducode_tts, meducode_settings, meducode_examples, absence_report, absence_policy, admin_messages, admin_notify, aice_info
+from . import youtube_views
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -87,6 +88,10 @@ urlpatterns = [
     path('schedule/', views.schedule_view, name='schedule'),
     path('schedule/timetable/', views.timetable_view, name='timetable'),
     path('gallery/', views.instagram_gallery, name='instagram_gallery'),
+    path('youtube/', youtube_views.youtube_gallery, name='youtube_gallery'),
+    path('youtube/more/', youtube_views.youtube_gallery_more, name='youtube_gallery_more'),
+    path('youtube/sync/', youtube_views.youtube_gallery_sync, name='youtube_gallery_sync'),
+    path('youtube/video/<str:video_id>/exclude/', youtube_views.youtube_video_toggle_exclude, name='youtube_video_toggle_exclude'),
     path('gallery/more/', views.instagram_gallery_more, name='instagram_gallery_more'),
     path('gallery/post/<str:media_id>/category/', views.instagram_post_set_category, name='instagram_post_set_category'),
     path('gallery/post/<str:media_id>/exclude/', views.instagram_post_toggle_exclude, name='instagram_post_toggle_exclude'),
