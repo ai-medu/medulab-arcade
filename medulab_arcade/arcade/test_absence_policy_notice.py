@@ -71,6 +71,15 @@ class DecemberLineTests(TestCase):
     pay_page = AbsencePolicyNoticeTests.pay_page
     LINE = '2026년 12월 청구서까지는 결석 1회 차감이 적용돼요'
 
+    def test_matching_class_line_only_on_december_invoices(self):
+        line = '2026년 12월 청구서까지는 결석 최대 2회 차감이 적용돼요'
+        cases = (('AI로봇코딩 맞춤성장 토요반A', datetime.date(2026, 12, 31), 1),
+                 ('AI로봇코딩 맞춤성장 토요반B', datetime.date(2027, 1, 31), 0),
+                 ('AI로봇코딩 집중성장 화요반', datetime.date(2026, 12, 31), 0))
+        for number, (name, due, count) in enumerate(cases):
+            self.kid = User.objects.create_user(f'matching{number}', password='x')
+            self.assertContains(self.pay_page(self.invoice(name, due)), line, count=count)
+
     def test_only_on_december_invoices_of_intensive_class(self):
         cases = (('AI로봇코딩 집중성장 토-오후반', datetime.date(2026, 12, 31), 1),
                  ('AI로봇코딩 집중성장 화요반', datetime.date(2027, 1, 31), 0),

@@ -28,6 +28,9 @@
         {% if matching %}
         <dt>수강중인 수업 : AI로봇코딩 맞춤성장반</dt>
         <dd>결석하면 <strong>보강이 우선</strong>이에요. 보강하지 못한 경우에만 다음 달 수업비에서 <strong>최대 1회 차감</strong>돼요.</dd>
+        {% if matching_december %}
+        <dd class="until">※ 2026년 12월 청구서까지는 결석 최대 2회 차감이 적용돼요. 최대 1회 기준은 2027년 1월 수업비부터예요.</dd>
+        {% endif %}
         {% endif %}
         {% if intensive %}
         <dt>수강중인 수업 : AI로봇코딩 집중성장반</dt>
