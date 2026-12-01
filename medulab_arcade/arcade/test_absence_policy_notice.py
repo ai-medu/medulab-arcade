@@ -1,7 +1,7 @@
 import datetime
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import ClassEnrollment, ParentChildLink, SchoolClass, TuitionInvoice
@@ -27,14 +27,21 @@ class AbsencePolicyNoticeTests(TestCase):
         res = self.pay_page(self.invoice('AI로봇코딩 집중성장 토-오후반', datetime.date(2026, 12, 31)))
         self.assertContains(res, TITLE)
         self.assertContains(res, '결석에 따른 수업비 차감은 없어요')
-        self.assertContains(res, '2027년 1월 수업비부터 바뀌어요')
+        self.assertContains(res, '수강중인 수업 : AI로봇코딩 집중성장반')
+        self.assertNotContains(res, '수업비부터 바뀌어요')
         self.assertNotContains(res, '최대 1회 차감')
 
-    def test_after_the_change_it_is_shown_as_current_rule(self):
+    @override_settings(PORTONE_STORE_ID='store-test')
+    def test_notice_comes_below_the_payment_buttons(self):
+        for name, due in (('AI로봇코딩 맞춤성장 토요반A', datetime.date(2026, 12, 31)),):
+            html = self.pay_page(self.invoice(name, due)).content.decode()
+            self.assertLess(html.index('data-method="TRANSFER"'), html.index(TITLE + '</h2>'))
+
+    def test_matching_class_rule_is_highlighted(self):
         res = self.pay_page(self.invoice('AI로봇코딩 맞춤성장 토요반A', datetime.date(2027, 1, 31)))
-        self.assertContains(res, '최대 1회 차감')
-        self.assertNotContains(res, '수업비부터 바뀌어요')
-        self.assertNotContains(res, '<dt>집중성장반</dt>')
+        for words in ('보강이 우선', '최대 1회 차감', '결석한 달 안'):
+            self.assertContains(res, f'<strong>{words}</strong>')
+        self.assertNotContains(res, '집중성장반</dt>')
 
     def test_batch_payment_shows_both_rules(self):
         self.invoice('AI로봇코딩 맞춤성장 토요반A', datetime.date(2026, 11, 30))
@@ -49,8 +56,8 @@ class AbsencePolicyNoticeTests(TestCase):
         pages.append(self.client.get(reverse('tuition_batch_checkout')))
         for res in pages:
             self.assertTemplateUsed(res, 'arcade/tuition_batch_checkout.html')
-            self.assertContains(res, '<dt>맞춤성장반</dt>')
-            self.assertContains(res, '<dt>집중성장반</dt>')
+            self.assertContains(res, '<dt>수강중인 수업 : AI로봇코딩 맞춤성장반</dt>')
+            self.assertContains(res, '<dt>수강중인 수업 : AI로봇코딩 집중성장반</dt>')
             self.assertContains(res, TITLE + '</h2>', count=1)
 
     def test_other_classes_have_no_notice(self):

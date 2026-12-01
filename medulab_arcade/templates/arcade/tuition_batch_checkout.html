@@ -70,8 +70,6 @@
         <div class="invoice-row total"><span>총 결제 금액</span><span>{{ total_amount|intcomma }}원</span></div>
     </div>
 
-    {% absence_policy invoices %}
-
     {% if not portone_store_id %}
     <div class="pay-status info" style="display:block;">결제 연동 설정이 아직 완료되지 않았습니다. 관리자에게 문의해 주세요.</div>
     {% else %}
@@ -84,6 +82,8 @@
     </div>
     <div id="payStatus" class="pay-status"></div>
     {% endif %}
+
+    {% absence_policy invoices %}
 
     <p style="margin-top:20px; font-size:12px; line-height:1.6; color:var(--text-muted);">
         결제는 전자지급결제대행사(PG) <b>KG이니시스</b>(포트원 연동)를 통해 처리되며, 카드 정보는 메듀랩에 저장되지 않습니다.
