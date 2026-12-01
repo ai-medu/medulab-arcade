@@ -59,6 +59,12 @@
         margin-bottom: 8px;
         white-space: pre-line;
     }
+    .item-wrap { display: flex; flex-direction: column; gap: 8px; }
+    .item-wrap > .item-card { flex: 1; }
+    .item-card.hidden-item { border-style: dashed; border-color: #f59e0b; }
+    .hidden-mark { display: inline-block; margin: 0 0 12px 6px; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px; background: rgba(245, 158, 11, 0.18); color: #d97706; }
+    .hide-btn { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .hide-btn:hover { border-color: #f59e0b; color: #d97706; }
     .robot-thumb { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; border-radius: 12px; margin-bottom: 14px; display: block; }
     .robot-name { font-size: 21px; font-weight: 800; color: #fff; margin-bottom: 6px; }
     .robot-topic { font-size: 14px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px; }
@@ -141,16 +147,24 @@
                 </div>
             </a>
             {% else %}
-            <a href="{% url 'item_page' card.item.id %}" class="item-card">
+            {% if can_hide %}<div class="item-wrap">{% endif %}
+            <a href="{% url 'item_page' card.item.id %}" class="item-card{% if card.item.is_hidden %} hidden-item{% endif %}">
                 <div class="item-badge {{ card.item.item_type }}">
                     {{ card.item.get_item_type_display }}
-                </div>
+                </div>{% if card.item.is_hidden %}<span class="hidden-mark">🔒 비공개</span>{% endif %}
                 <div class="item-title">{{ card.item.card_title }}</div>
                 <div class="item-key">{{ card.item.key }}</div>
                 <div class="status-icon {% if card.is_completed %}completed{% endif %}">
                     {% if card.is_completed %}✓{% else %}?{% endif %}
                 </div>
             </a>
+            {% if can_hide %}
+                <form method="post" action="{% url 'item_toggle_visibility' card.item.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="hide-btn">{% if card.item.is_hidden %}👁 공개하기{% else %}🔒 비공개로 하기{% endif %}</button>
+                </form>
+            </div>
+            {% endif %}
             {% endif %}
         {% empty %}
         <div class="empty">섹션에 포함된 내용이 없습니다.</div>

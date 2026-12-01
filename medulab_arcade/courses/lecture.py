@@ -256,10 +256,11 @@ def code_list(request):
 @user_passes_test(_staff)
 def code_detail(request, pk):
     lecture = get_object_or_404(LectureCode.objects.select_related("program"), pk=pk)
-    total = Item.objects.filter(chapter__program=lecture.program).count()
+    total = Item.objects.filter(chapter__program=lecture.program, is_hidden=False).count()
     guests = list(lecture.guests.select_related("user").order_by("name"))
     done = dict(UserProgress.objects.filter(
         Q(completed=True), user__lecture_guest__lecture=lecture, item__chapter__program=lecture.program,
+        item__is_hidden=False,
     ).values_list("user_id").annotate(n=Count("id")))
     for g in guests:
         g.done = done.get(g.user_id, 0)

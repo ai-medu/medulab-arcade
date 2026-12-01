@@ -122,6 +122,7 @@ MIDDLEWARE = [
     'allauth.account.middleware.AccountMiddleware',
     'arcade.middleware.SocialOnboardingMiddleware',
     'courses.lecture.LectureGuestMiddleware',
+    'courses.hidden_items.HiddenItemMiddleware',
 ]
 
 ROOT_URLCONF = 'medulab_arcade.urls'

@@ -205,12 +205,13 @@ def get_program_completion_badge(program):
 
 def get_completed_program_ids(user):
     completed = LearningProgram.objects.annotate(
-        total_items=Count('chapters__items', distinct=True),
+        total_items=Count('chapters__items', filter=Q(chapters__items__is_hidden=False), distinct=True),
         completed_items=Count(
             'chapters__items__user_progress',
             filter=Q(
                 chapters__items__user_progress__user=user,
                 chapters__items__user_progress__completed=True,
+                chapters__items__is_hidden=False,
             ),
             distinct=True,
         ),

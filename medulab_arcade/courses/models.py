@@ -107,6 +107,7 @@ class Item(models.Model):
     due_date = models.DateTimeField("제출 기한", blank=True, null=True)
     robot_data = models.JSONField("로봇 수업 데이터", blank=True, null=True, help_text="채우면 이론·문제 → 로봇 제작 → 코딩 → 미션 화면으로 열립니다.")
     mission_data = models.JSONField("코딩 미션 데이터", blank=True, null=True, help_text="채우면 메듀코드 블록코딩 미션 화면으로 열립니다.")
+    is_hidden = models.BooleanField("비공개", default=False, help_text="켜면 관리자에게만 보입니다.")
     exam_data = models.TextField("모의평가 시험 데이터(JSON)", blank=True, null=True, help_text="AICE 모의평가 시험 화면용 문항 데이터. 비워두면 일반 항목으로 표시됩니다.")
     viz_data = models.JSONField("코드 실행 애니메이션 데이터", blank=True, null=True, help_text="단계별 코드 실행 시각화용 steps 배열. 비워두면 애니메이션 버튼이 표시되지 않습니다.")
 
