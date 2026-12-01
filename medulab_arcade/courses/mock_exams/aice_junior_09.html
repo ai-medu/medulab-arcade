@@ -1,0 +1,127 @@
+<style>
+.jz-card{background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin:14px 0;}
+.jz-quiz-title{font-weight:700;color:#fff;margin-bottom:10px;font-size:16px;}
+.jz-quiz-title ul{margin:8px 0 0 0;padding-left:20px;color:#e5e7eb;font-size:15px;line-height:1.7;font-weight:400;}
+.jz-opt{display:block;width:100%;text-align:left;background:rgba(255,255,255,0.04);border:1px solid var(--border);color:#e5e7eb;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:15.5px;cursor:pointer;transition:.15s;}
+.jz-opt:hover{background:rgba(255,255,255,0.08);}
+.jz-opt.selected{border-color:#00b4ff;background:rgba(0,180,255,0.14);}
+.jz-opt.correct-reveal{border-color:#00ffb4 !important;background:rgba(0,255,180,0.16) !important;}
+.jz-opt.wrong-reveal{border-color:#ef4444 !important;background:rgba(239,68,68,0.14) !important;}
+.jz-num-input{flex:1;min-width:140px;padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.05);color:#fff;font-size:15.5px;outline:none;}
+.jz-num-input.correct{border-color:#00ffb4;}
+.jz-num-input.wrong{border-color:#ef4444;}
+.jz-grade-mark{margin-top:10px;font-weight:700;font-size:15.5px;}
+.jz-answer-box{font-size:14.5px;color:var(--text-secondary);margin-top:8px;}
+table.jz-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px;}
+table.jz-table th, table.jz-table td{border:1px solid var(--border);padding:8px 10px;text-align:left;color:#e5e7eb;}
+table.jz-table th{background:rgba(255,255,255,0.06);color:#fff;}
+.jz-grade-btn{display:block;width:100%;border:none;border-radius:10px;padding:14px 20px;background:var(--accent-green);color:#03140e;font-weight:800;font-size:16px;cursor:pointer;margin-top:18px;}
+.jz-grade-btn:disabled{opacity:0.6;cursor:default;}
+.jz-score-summary{display:none;margin-top:14px;text-align:center;font-size:16px;font-weight:700;color:var(--text-primary,#1f1b3d);}
+.jz-badge{display:inline-block;margin-top:10px;padding:8px 18px;border-radius:999px;font-weight:800;font-size:15px;}
+.jz-badge-pass{background:rgba(0,255,180,0.18);color:#00ffb4;border:1px solid rgba(0,255,180,0.5);}
+.jz-badge-fail{background:rgba(239,68,68,0.18);color:#f87171;border:1px solid rgba(239,68,68,0.5);}
+</style><div style="margin:0 0 16px;"><a href="/media/item_attachments/movie_audience.csv" download style="display:inline-flex;align-items:center;gap:8px;background:rgba(0,180,255,0.12);border:1px solid rgba(0,180,255,0.35);color:#00b4ff;border-radius:10px;padding:10px 16px;font-weight:700;text-decoration:none;font-size:14px;">📥 문제 데이터 다운로드 (movie_audience.csv)</a></div><div class="jz-card" style="background:rgba(94,234,212,0.06);border-color:rgba(94,234,212,0.3);">📝 <strong>영화 관객 수 예측 실전 대비 모의고사</strong> 유형이에요. 문항 수 13문항 · 권장 60분 · 문제정의 1 · 기초정보 3 · 시각화 4 · 가공 1 · 학습 2 · 활용 2로 구성돼요(비공식 연습용, 가상 데이터). 1~9번은 AIDU ez에서 직접 확인하면 답이 정확히 나오고, 10~13번은 학습할 때마다 결과가 달라 일정 범위의 답을 정답으로 인정해요.</div><h3>문제 상황</h3><div class="jz-card"><strong style="color:#fff;">주제</strong>: 영화 관객 수 예측 (회귀)<br><strong style="color:#fff;">배경</strong>: 영화 배급사가 영화의 특성과 개봉 초기 관객 수로 누적 관객 수를 미리 예측하려고 해요.<br><strong style="color:#fff;">데이터</strong>: movie_audience.csv (12,000행, 11열, 데이터셋은 이미 로딩되어 있다고 가정)<br><strong style="color:#fff;">타겟변수</strong>: 누적 관객 수(total_audience)</div><p>데이터의 칼럼은 이런 것들이 있어요.</p><table class="jz-table"><tr><th>칼럼</th><th>뜻</th><th>칼럼</th><th>뜻</th></tr><tr><td>movie_id</td><td>영화 번호</td><td>distributor</td><td>배급사</td></tr><tr><td>movie_name</td><td>영화명</td><td>runtime</td><td>상영 시간(분)</td></tr><tr><td>genre</td><td>장르</td><td>elapsed_year</td><td>경과 연도(기준 2026년)</td></tr><tr><td>period</td><td>개봉 시기</td><td>opening_audience</td><td>개봉 초기 관객 수(만 명)</td></tr><tr><td>rating</td><td>관람 등급(범주형)</td><td>total_audience</td><td>누적 관객 수(만 명)</td></tr><tr><td>screens</td><td>스크린 수</td><td></td><td></td></tr></table><h3>직접 풀어보기</h3><p style="color:var(--text-secondary);font-size:15px;">모든 문제를 푼 뒤 맨 아래 <strong>채점하기</strong> 버튼을 눌러 정답과 해설을 확인하세요. <b>앞 문항에서 가공한 데이터는 [가공 데이터 저장]으로, 학습한 모델은 [모델 저장]으로 반드시 저장해야 다음 문항에 이어서 쓸 수 있어요.</b></p><div id="jzMock9"><div class="jz-card" data-qid="q1" data-qtype="mcq" data-correct="3"><div class="jz-quiz-title">[문제1] 문제 정의 · 6점<br>이 과제에서 예측하려는 종속변수(Output)는 무엇인지 고르시오.</div><div><button type="button" class="jz-opt" data-idx="0" onclick="jzSelectOpt(this)">genre</button><button type="button" class="jz-opt" data-idx="1" onclick="jzSelectOpt(this)">screens</button><button type="button" class="jz-opt" data-idx="2" onclick="jzSelectOpt(this)">opening_audience</button><button type="button" class="jz-opt" data-idx="3" onclick="jzSelectOpt(this)">total_audience</button></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 정답은 <strong>④ total_audience</strong>예요. 과제의 목표가 "누적 관객 수 예측"이니, 예측하려는 total_audience가 종속변수예요. 값이 숫자라서 회귀 문제예요.</div></div><div class="jz-card" data-qid="q2" data-qtype="mcq" data-correct="3"><div class="jz-quiz-title">[문제2] 기초정보 ① · 6점<br>다음 중 데이터 유형이 <b>다른</b> 변수를 고르시오. [데이터 분석/기초정보분석] 메뉴를 활용하시오.</div><div><button type="button" class="jz-opt" data-idx="0" onclick="jzSelectOpt(this)">movie_id</button><button type="button" class="jz-opt" data-idx="1" onclick="jzSelectOpt(this)">distributor</button><button type="button" class="jz-opt" data-idx="2" onclick="jzSelectOpt(this)">period</button><button type="button" class="jz-opt" data-idx="3" onclick="jzSelectOpt(this)">runtime</button></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 정답은 <strong>④ runtime</strong>이에요. runtime(상영시간)은 숫자(수치형)이고, movie_id·distributor·period는 글자(문자·범주형)예요.</div></div><div class="jz-card" data-qid="q3" data-qtype="mcq" data-correct="1"><div class="jz-quiz-title">[문제3] 기초정보 ② · 6점<br>결측치(빈칸)가 있는 변수를 고르시오. [데이터 분석/기초정보분석] 메뉴를 활용하시오.</div><div><button type="button" class="jz-opt" data-idx="0" onclick="jzSelectOpt(this)">rating</button><button type="button" class="jz-opt" data-idx="1" onclick="jzSelectOpt(this)">genre</button><button type="button" class="jz-opt" data-idx="2" onclick="jzSelectOpt(this)">period</button><button type="button" class="jz-opt" data-idx="3" onclick="jzSelectOpt(this)">screens</button></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 정답은 <strong>② genre</strong>예요. 기초정보를 분석하면 genre에만 결측치가 120개 있어요.</div></div><div class="jz-card" data-qid="q4" data-qtype="num" data-answer="337.94" data-tol="0.005"><div class="jz-quiz-title">[문제4] 기초정보 ③ · 6점<br>screens(스크린 수)의 표준편차(std)를 반올림하여 소수점 둘째 자리까지 작성하시오. [데이터 분석/기초정보분석] 메뉴를 활용하시오.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><input type="text" class="jz-num-input" placeholder="숫자 입력"></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 정답은 <strong>337.94</strong>예요. [기초정보분석]에서 screens만 체크하고 [분석하기]를 누르면 std = 337.943…이 나와요(표본 표준편차).</div></div><div class="jz-card" data-qid="q5" data-qtype="mcq" data-correct="3"><div class="jz-quiz-title">[문제5] 시각화 ① · 6점<br>total_audience와 <b>양의</b> 상관관계(피어슨 상관계수)가 가장 큰 설명변수를 고르시오. [데이터 분석/시각화 분석] 메뉴를 활용하시오.</div><div><button type="button" class="jz-opt" data-idx="0" onclick="jzSelectOpt(this)">runtime</button><button type="button" class="jz-opt" data-idx="1" onclick="jzSelectOpt(this)">elapsed_year</button><button type="button" class="jz-opt" data-idx="2" onclick="jzSelectOpt(this)">screens</button><button type="button" class="jz-opt" data-idx="3" onclick="jzSelectOpt(this)">opening_audience</button></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 정답은 <strong>④ opening_audience</strong>예요. 히트맵에서 opening_audience가 0.95로 가장 커요. screens는 0.51, runtime은 0.00, elapsed_year는 −0.13이에요.</div></div><div class="jz-card" data-qid="q6" data-qtype="mcq" data-correct="3"><div class="jz-quiz-title">[문제6] 시각화 ② · 8점<br>개봉 시기(period)별 total_audience의 중앙값(median)이 가장 높은 시기를 고르시오. [데이터 분석/시각화 분석]의 박스차트를 활용하시오. (X: period, Y: total_audience)</div><div><button type="button" class="jz-opt" data-idx="0" onclick="jzSelectOpt(this)">1990s</button><button type="button" class="jz-opt" data-idx="1" onclick="jzSelectOpt(this)">2000s</button><button type="button" class="jz-opt" data-idx="2" onclick="jzSelectOpt(this)">2010s</button><button type="button" class="jz-opt" data-idx="3" onclick="jzSelectOpt(this)">2020s</button></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 정답은 <strong>④ 2020s</strong>예요. 중앙값이 2020s는 68.87이고, 1990s 56.82, 2000s 56.64, 2010s 56.58이에요.</div></div><div class="jz-card" data-qid="q7" data-qtype="num" data-answer="16" data-tol="0"><div class="jz-quiz-title">[문제7] 시각화 ③ · 8점<br>경과연도(elapsed_year)의 IQR(Q3 − Q1)을 구하시오. [데이터 분석/시각화 분석] 메뉴를 활용하시오.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><input type="text" class="jz-num-input" placeholder="숫자 입력"></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 정답은 <strong>16</strong>이에요. 박스차트에서 Q1 = 5, Q3 = 21이라서 IQR = 21 − 5 = 16이에요.</div></div><div class="jz-card" data-qid="q8" data-qtype="num" data-answer="140" data-tol="0"><div class="jz-quiz-title">[문제8] 시각화 ④ · 8점<br>경과연도(elapsed_year)가 10이고 장르(genre)가 <b>드라마</b>인 영화의 개수를 구하시오. [데이터 분석/시각화 분석]의 분포차트(히스토그램)를 활용하시오. (X: elapsed_year, Hue: genre)</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><input type="text" class="jz-num-input" placeholder="숫자 입력"></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 정답은 <strong>140</strong>이에요. X=elapsed_year, Hue=genre로 히스토그램을 그리고 범례에서 드라마만 남긴 뒤, 10인 막대의 개수를 읽어요.</div></div><div class="jz-card" data-qid="q9" data-qtype="mcq" data-correct="2"><div class="jz-quiz-title">[문제9] 데이터 가공 · 8점<br>결측치를 다음 가이드에 따라 처리한 후, 장르(genre)의 결측치를 대체하는 값을 고르시오. [데이터 가공] 메뉴를 활용하시오.<ul><li>종속변수를 제외한 변수에 결측치가 있으면 처리하시오.<ul><li>수치형 변수는 <b>중앙값(median)</b>으로 대체하시오.</li><li>범주형 변수는 <b>최빈값(most_frequent)</b>으로 대체하시오.</li></ul></li><li>수행 후 [가공 데이터 저장]을 클릭하여 처리한 데이터(genre_IM 포함)를 저장하시오.</li></ul></div><div><button type="button" class="jz-opt" data-idx="0" onclick="jzSelectOpt(this)">코미디</button><button type="button" class="jz-opt" data-idx="1" onclick="jzSelectOpt(this)">액션</button><button type="button" class="jz-opt" data-idx="2" onclick="jzSelectOpt(this)">드라마</button><button type="button" class="jz-opt" data-idx="3" onclick="jzSelectOpt(this)">스릴러</button></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 정답은 <strong>③ 드라마</strong>예요. 가장 많이 나온 값(최빈값)인 드라마(4,013개)로 결측치 120개를 채우고, genre_IM 컬럼이 생겨요.</div></div><div class="jz-card" data-qid="q10" data-qtype="range" data-min="1" data-max="400"><div class="jz-quiz-title">[문제10] AI 모델 학습 ① · 8점<br>다음 가이드에 따라 딥러닝 회귀 모델을 학습하고, 평가 결과의 <b>MSE</b>를 반올림하여 소수점 넷째 자리까지 작성하시오. [AI 모델 학습] 메뉴를 활용하시오.<ul><li>작업 데이터: 문제 9에서 저장한 가공 데이터를 선택하시오.</li><li>Input 칼럼: movie_id, movie_name, 원본 genre는 제외하고 genre_IM과 나머지 설명변수를 사용하시오. rating은 범주형으로 설정하시오.</li><li>Output 칼럼: total_audience (데이터 유형 Numerical, 모델 유형 regressor)</li><li>범주형 데이터는 학습 전에 인코더를 <b>sparse</b>로 바꾸시오.</li><li>칼럼 Parameter: FC 레이어 수 1, FC 레이어 크기 50, 드롭아웃 0, 활성함수 relu, 출력 활성함수 linear</li><li>학습 Parameter: Epochs 30, Batch Size 128, Early Stop 5, Optimizer adam, Learning Rate 0.001, 나머지는 기본 설정</li><li>학습 후 오른쪽 상단의 [모델 저장]으로 모델을 저장하시오.</li></ul></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><input type="text" class="jz-num-input" placeholder="숫자 입력"></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 MSE는 데이터 분할과 학습 방식에 따라 크게 달라져서 <strong>정해진 하나의 정답이 없어요</strong>. 1 ~ 400 사이면 정답으로 처리해요. 모두 평균값으로만 맞히면 약 866이 나오니, 그보다 훨씬 작아야 잘 배운 모델이에요. 선생님과 설정·결과 화면을 확인해 보세요.</div></div><div class="jz-card" data-qid="q11" data-qtype="pick" data-allowed="genre|distributor|runtime|rating" data-count="3"><div class="jz-quiz-title">[문제11] AI 모델 활용 ① · 10점<br>문제 10의 모델에서 <b>변수 영향도</b>를 분석했을 때, 입력변수 8개 중 <b>상위 5개에 포함되지 않는 변수 3개</b>를 쓰시오. (동률이면 화면에 표시된 순서를 따르시오.) [AI 모델 활용] 메뉴를 활용하시오.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><input type="text" class="jz-num-input" placeholder="예: 변수명1, 변수명2, 변수명3"></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 영향도 그래프에서 <strong>6~8위</strong> 변수 3개를 쓰면 돼요. opening_audience, screens, period, elapsed_year는 늘 위쪽이고, 아래쪽 순서는 학습할 때마다 바뀌어요. 그래서 <strong>genre_IM · distributor · runtime · rating 중 3개</strong>를 쓰면 정답으로 처리해요. 내 화면의 순위와 꼭 비교해 보세요.</div></div><div class="jz-card" data-qid="q12" data-qtype="range" data-min="52" data-max="72"><div class="jz-quiz-title">[문제12] AI 모델 활용 ② · 10점<br>문제 10의 모델로 다음 조건인 영화의 누적 관객 수(total_audience)를 예측하여, 반올림해 소수점 둘째 자리까지 작성하시오. [AI 모델 활용]의 시뮬레이션을 활용하시오.<ul><li>genre_IM = 액션, period = 2010s, rating = 12</li><li>screens = 550, distributor = Star</li><li>runtime = 120, elapsed_year = 10, opening_audience = 12.5</li></ul></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><input type="text" class="jz-num-input" placeholder="숫자 입력"></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 예측값은 모델마다 조금씩 달라요. 보통 <strong>55 ~ 66 안팎</strong>(만 명)이 나오고, 52 ~ 72 사이면 정답으로 처리해요.</div></div><div class="jz-card" data-qid="q13" data-qtype="range" data-min="1" data-max="700"><div class="jz-quiz-title">[문제13] AI 모델 학습 ② · 10점<br>문제 10과 같은 데이터 분할·Input·Output 설정에서 <b>FC 레이어 크기 128, Epochs 10</b>으로 바꾸어 다시 학습하고, 평가 MSE를 반올림하여 소수점 넷째 자리까지 작성하시오. 그리고 문제 10의 모델과 비교해 보시오. [AI 모델 학습] 메뉴를 활용하시오.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><input type="text" class="jz-num-input" placeholder="숫자 입력"></div><div class="jz-grade-mark" style="display:none;"></div><div class="jz-answer-box" style="display:none;">💡 이 값도 학습할 때마다 달라서 1 ~ 700 사이면 정답으로 처리해요. <strong>MSE가 더 작은 모델이 더 좋은 모델</strong>이에요. 설정을 바꾼다고 항상 좋아지지는 않아요. Epochs를 줄이면 덜 배워서 MSE가 커질 수 있어요.</div></div></div><div id="jzMock9Foot"><button type="button" id="jzMock9SummaryBtn" class="jz-grade-btn" onclick="jzGradeAll('jzMock9Summary', 13, 'jzMock9')">📝 채점하기</button><div id="jzMock9Summary" class="jz-score-summary"></div></div><script>
+function jzSelectOpt(btn){
+  var card = btn.closest('.jz-card');
+  if (card.dataset.graded === 'true') return;
+  card.querySelectorAll('.jz-opt').forEach(function(b){ b.classList.remove('selected'); });
+  btn.classList.add('selected');
+}
+function jzGradeAll(summaryId, total, groupId){
+  var scope = groupId ? document.getElementById(groupId) : document;
+  var cards = scope.querySelectorAll('.jz-card[data-qid]');
+  var correctCount = 0;
+  var totalPoints = 0;
+  var earnedPoints = 0;
+  cards.forEach(function(card){
+    card.dataset.graded = 'true';
+    var mark = card.querySelector('.jz-grade-mark');
+    var answerBox = card.querySelector('.jz-answer-box');
+    var isCorrect = false;
+    if (card.dataset.qtype === 'mcq') {
+      var opts = card.querySelectorAll('.jz-opt');
+      var selected = card.querySelector('.jz-opt.selected');
+      var correctIdx = card.dataset.correct;
+      opts.forEach(function(b){
+        b.disabled = true;
+        if (b.dataset.idx === correctIdx) b.classList.add('correct-reveal');
+      });
+      if (selected) {
+        isCorrect = selected.dataset.idx === correctIdx;
+        if (!isCorrect) selected.classList.add('wrong-reveal');
+      }
+    } else if (card.dataset.qtype === 'text') {
+      var tinput = card.querySelector('.jz-num-input');
+      tinput.disabled = true;
+      var norm = (tinput.value || '').toLowerCase().replace(/[,\s%]/g, '');
+      var needGroups = (card.dataset.answer || '').split('|');
+      isCorrect = needGroups.some(function(group){
+        var tokens = group.split('+');
+        return tokens.every(function(t){ return norm.indexOf(t.toLowerCase()) >= 0; });
+      });
+      tinput.classList.add(isCorrect ? 'correct' : 'wrong');
+    } else if (card.dataset.qtype === 'gt') {
+      var ginput = card.querySelector('.jz-num-input');
+      ginput.disabled = true;
+      var threshold = parseFloat(card.dataset.answer);
+      var gv = parseFloat((ginput.value || '').replace(/,/g, '').replace(/[^0-9.\-]/g, ''));
+      isCorrect = !isNaN(gv) && gv > threshold && gv <= 1;
+      ginput.classList.add(isCorrect ? 'correct' : 'wrong');
+    } else if (card.dataset.qtype === 'pick') {
+      var pinput = card.querySelector('.jz-num-input');
+      pinput.disabled = true;
+      var words = (pinput.value || '').toLowerCase().replace(/_im/g, '').split(/[^a-z_]+/).filter(Boolean);
+      var allowed = card.dataset.allowed.split('|');
+      var unique = words.filter(function(w, i){ return words.indexOf(w) === i; });
+      isCorrect = words.length === parseInt(card.dataset.count, 10) && unique.length === words.length &&
+        words.every(function(w){ return allowed.indexOf(w) >= 0; });
+      pinput.classList.add(isCorrect ? 'correct' : 'wrong');
+    } else if (card.dataset.qtype === 'range') {
+      var rinput = card.querySelector('.jz-num-input');
+      rinput.disabled = true;
+      var rv = parseFloat((rinput.value || '').replace(/,/g, '').replace(/[^0-9.\-]/g, ''));
+      isCorrect = !isNaN(rv) && rv >= parseFloat(card.dataset.min) && rv <= parseFloat(card.dataset.max);
+      rinput.classList.add(isCorrect ? 'correct' : 'wrong');
+    } else {
+      var input = card.querySelector('.jz-num-input');
+      input.disabled = true;
+      var answer = parseFloat(card.dataset.answer);
+      var tol = parseFloat(card.dataset.tol || '0');
+      var v = parseFloat((input.value || '').replace(/,/g, '').replace(/[^0-9.\-]/g, ''));
+      isCorrect = !isNaN(v) && Math.abs(v - answer) <= tol;
+      input.classList.add(isCorrect ? 'correct' : 'wrong');
+    }
+    var jzPtsMatch = (card.querySelector('.jz-quiz-title').textContent || '').match(/\xb7\s*(\d+)\s*\uc810/);
+    var jzPts = jzPtsMatch ? parseInt(jzPtsMatch[1], 10) : (100 / total);
+    totalPoints += jzPts;
+    if (isCorrect) { correctCount++; earnedPoints += jzPts; }
+    mark.style.display = 'block';
+    mark.textContent = isCorrect ? '✅ 정답입니다!' : '❌ 오답이에요';
+    mark.style.color = isCorrect ? '#00ffb4' : '#f87171';
+    answerBox.style.display = 'block';
+  });
+  var summary = document.getElementById(summaryId);
+  if (summary) {
+    var score = totalPoints > 0 ? Math.round(earnedPoints / totalPoints * 100) : Math.round(correctCount / total * 100);
+    var passed = score >= 80;
+    summary.style.display = 'block';
+    summary.innerHTML =
+      '🎯 ' + total + '문제 중 <strong>' + correctCount + '개</strong> 정답 · 점수 <strong>' + score + '점</strong> / 100점' +
+      '<br><span class="jz-badge ' + (passed ? 'jz-badge-pass' : 'jz-badge-fail') + '">' +
+      (passed ? '✅ 합격 (80점 이상)' : '❌ 불합격 (80점 미만)') +
+      '</span>';
+  }
+  var panel = document.getElementById('aicePanel');
+  var csrf = document.querySelector('#aiceCsrfForm [name=csrfmiddlewaretoken]');
+  if (panel && csrf) {
+    fetch('/courses/api/grade/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrf.value },
+      body: 'item_id=' + encodeURIComponent(panel.dataset.itemId) + '&selected_option=OK'
+    }).catch(function(){});
+  }
+  var btn = document.getElementById(summaryId + 'Btn');
+  if (btn) { btn.disabled = true; btn.textContent = '채점 완료'; }
+}
+</script>

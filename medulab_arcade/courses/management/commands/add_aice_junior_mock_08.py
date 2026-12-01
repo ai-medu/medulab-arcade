@@ -17,6 +17,8 @@ HTML = Path(__file__).resolve().parents[2] / 'mock_exams' / 'aice_junior_08.html
 
 class Command(BaseCommand):
     help = 'AICE Junior 모의고사 8회를 추가한다'
+    key, title, html = KEY, TITLE, HTML
+    new_item_hidden = False
 
     def add_arguments(self, parser):
         parser.add_argument('--chapter', type=int, default=146)
@@ -25,16 +27,16 @@ class Command(BaseCommand):
         chapter = Chapter.objects.filter(id=options['chapter'], title='모의고사').first()
         if not chapter:
             raise CommandError('모의고사 챕터를 찾지 못했습니다.')
-        item = Item.objects.filter(chapter=chapter, key=KEY).first()
+        item = Item.objects.filter(chapter=chapter, key=self.key).first()
         created = item is None
         if created:
             last = chapter.items.order_by('-number').values_list('number', flat=True).first() or 0
-            item = Item(chapter=chapter, key=KEY, number=last + 1)
-        item.title = TITLE
+            item = Item(chapter=chapter, key=self.key, number=last + 1, is_hidden=self.new_item_hidden)
+        item.title = self.title
         item.item_type = 'objective'
         item.requires_coding = False
         item.answer_code = 'OK'
-        item.explain_html = HTML.read_text(encoding='utf-8')
+        item.explain_html = self.html.read_text(encoding='utf-8')
         item.save()
         chapter.content = DESCRIPTION
         chapter.save(update_fields=['content'])

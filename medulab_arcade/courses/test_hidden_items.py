@@ -119,6 +119,19 @@ class AudienceTests(MockExamBase):
         self.assertContains(res, '👥 메듀랩 학생 공개')
 
 
+class Mock09CommandTests(MockExamBase):
+    def test_new_exam_is_private_and_rerun_keeps_setting(self):
+        run = lambda: call_command('add_aice_junior_mock_09', chapter=self.chapter.id, stdout=__import__('io').StringIO())
+        run()
+        item = Item.objects.get(key='junior_07_mock09')
+        self.assertEqual((item.number, item.is_hidden, item.explain_html.count('data-qid=')), (3, True, 13))
+        Item.objects.filter(id=item.id).update(is_hidden=False)
+        run()
+        item.refresh_from_db()
+        self.assertFalse(item.is_hidden)
+        self.assertIn('movie_audience.csv', item.explain_html)
+
+
 class Mock08CommandTests(MockExamBase):
     def test_adds_exam_once_and_shortens_description(self):
         for _ in range(2):
