@@ -107,7 +107,24 @@ class Item(models.Model):
     due_date = models.DateTimeField("제출 기한", blank=True, null=True)
     robot_data = models.JSONField("로봇 수업 데이터", blank=True, null=True, help_text="채우면 이론·문제 → 로봇 제작 → 코딩 → 미션 화면으로 열립니다.")
     mission_data = models.JSONField("코딩 미션 데이터", blank=True, null=True, help_text="채우면 메듀코드 블록코딩 미션 화면으로 열립니다.")
+    AUDIENCES = (("medulab_member", "메듀랩 학생"), ("medulab_parent", "메듀랩 학부모"),
+                 ("teacher", "강사회원"), ("medulab_staff", "메듀랩스텝"))
     is_hidden = models.BooleanField("비공개", default=False, help_text="켜면 관리자에게만 보입니다.")
+    # ",medulab_member,teacher," 처럼 앞뒤에 쉼표를 붙여 저장한다. 비어 있으면 전체 공개
+    audience = models.CharField("공개 대상", max_length=200, blank=True, default="")
+
+    @property
+    def audience_codes(self):
+        return [code for code in self.audience.split(",") if code]
+
+    @property
+    def visibility_label(self):
+        """전체 공개면 빈 문자열"""
+        if self.is_hidden:
+            return "🔒 비공개"
+        names = [name for code, name in self.AUDIENCES if code in self.audience_codes]
+        return "👥 " + "·".join(names) + " 공개" if names else ""
+
     exam_data = models.TextField("모의평가 시험 데이터(JSON)", blank=True, null=True, help_text="AICE 모의평가 시험 화면용 문항 데이터. 비워두면 일반 항목으로 표시됩니다.")
     viz_data = models.JSONField("코드 실행 애니메이션 데이터", blank=True, null=True, help_text="단계별 코드 실행 시각화용 steps 배열. 비워두면 애니메이션 버튼이 표시되지 않습니다.")
 

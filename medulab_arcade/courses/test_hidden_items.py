@@ -52,19 +52,71 @@ class HiddenItemTests(MockExamBase):
         self.assertContains(res, '비밀')
         self.assertContains(res, '🔒 비공개</span>', count=1)
         self.assertEqual(self.client.get(reverse('item_page', args=[self.secret.id])).status_code, 200)
-        url = reverse('item_toggle_visibility', args=[self.open.id])
-        self.assertRedirects(self.client.post(url), page)
-        self.open.refresh_from_db()
-        self.assertTrue(self.open.is_hidden)
-        self.client.post(url)
-        self.open.refresh_from_db()
-        self.assertFalse(self.open.is_hidden)
+        url = reverse('item_set_visibility', args=[self.open.id])
+        for data, expected in (
+                ({'mode': 'some', 'audience': ['teacher', 'medulab_member', 'nonsense']}, (False, ',medulab_member,teacher,')),
+                ({'mode': 'hidden'}, (True, ',medulab_member,teacher,')),
+                ({'mode': 'some'}, (True, ',medulab_member,teacher,')),   # 아무것도 안 고르면 그대로
+                ({'mode': 'all'}, (False, ''))):
+            self.assertRedirects(self.client.post(url, data), page)
+            self.open.refresh_from_db()
+            self.assertEqual((self.open.is_hidden, self.open.audience), expected)
 
     def test_student_cannot_toggle(self):
         self.client.force_login(self.student)
-        self.client.post(reverse('item_toggle_visibility', args=[self.open.id]))
+        self.client.post(reverse('item_set_visibility', args=[self.open.id]), {'mode': 'hidden'})
         self.open.refresh_from_db()
         self.assertFalse(self.open.is_hidden)
+
+
+class AudienceTests(MockExamBase):
+    def setUp(self):
+        super().setUp()
+        self.open.audience = ',medulab_member,'
+        self.open.save()
+        self.teacher = User.objects.create_user('teach', password='x')
+        self.teacher.profile.user_type = 'teacher'
+        self.teacher.profile.is_approved = True
+        self.teacher.profile.onboarding_complete = True
+        self.teacher.profile.save()
+
+    def status(self, user):
+        if user:
+            self.client.force_login(user)
+        else:
+            self.client.logout()
+        listed = '모의고사 1회' in self.client.get(reverse('chapter_detail', args=[self.chapter.id])).content.decode()
+        opened = self.client.get(reverse('item_page', args=[self.open.id])).status_code
+        return listed, opened
+
+    def test_only_chosen_member_types_see_it(self):
+        self.assertEqual(self.status(self.student), (True, 200))
+        self.assertEqual(self.status(self.teacher), (False, 404))
+        self.assertEqual(self.status(None), (False, 404))
+        self.assertEqual(self.status(self.boss), (True, 200))
+        self.open.audience = ',medulab_member,teacher,'
+        self.open.save()
+        self.assertEqual(self.status(self.teacher), (True, 200))
+
+    def test_unapproved_member_does_not_see_it(self):
+        self.student.profile.is_approved = False
+        self.student.profile.save()
+        self.assertEqual(self.status(self.student), (False, 404))
+
+    def test_progress_and_completion_follow_audience(self):
+        UserProgress.objects.create(user=self.teacher, item=self.open, completed=True)
+        self.assertNotIn(self.program.id, get_completed_program_ids(self.teacher))
+        UserProgress.objects.create(user=self.student, item=self.open, completed=True)
+        self.client.force_login(self.student)
+        res = self.client.get(reverse('course_home', args=[self.program.id]))
+        self.assertEqual(res.context['chapters'][0].progress, 100)
+        self.assertIn(self.program.id, get_completed_program_ids(self.student))
+        self.assertEqual(self.client.get(reverse('student_course_list')).status_code, 200)
+
+    def test_admin_badge(self):
+        self.client.force_login(self.boss)
+        res = self.client.get(reverse('chapter_detail', args=[self.chapter.id]))
+        self.assertContains(res, '👥 메듀랩 학생 공개')
 
 
 class Mock08CommandTests(MockExamBase):

@@ -65,6 +65,20 @@
     .hidden-mark { display: inline-block; margin: 0 0 12px 6px; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px; background: rgba(245, 158, 11, 0.18); color: #d97706; }
     .hide-btn { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
     .hide-btn:hover { border-color: #f59e0b; color: #d97706; }
+    .vis-modal { display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, 0.6); align-items: center; justify-content: center; padding: 20px; }
+    .vis-modal.show { display: flex; }
+    .vis-box { width: 100%; max-width: 380px; max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 22px 20px 18px; border-radius: 18px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); }
+    .vis-box h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: var(--text-primary); }
+    .vis-name { margin: 0 0 14px; font-size: 13px; color: var(--text-muted); }
+    .vis-opt { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; margin-bottom: 8px; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; font-size: 15px; font-weight: 700; }
+    .vis-opt input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: #2563eb; }
+    .vis-opt small { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+    .vis-types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -2px 0 10px; padding: 0 0 0 12px; }
+    .vis-types .vis-opt { margin: 0; padding: 9px 10px; font-size: 14px; }
+    .vis-types.off { opacity: 0.45; }
+    .vis-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .vis-actions button { flex: 1; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-weight: 800; font-size: 14px; cursor: pointer; font-family: inherit; }
+    .vis-actions button[type="submit"] { border-color: #2563eb; background: #2563eb; color: #fff; }
     .robot-thumb { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; border-radius: 12px; margin-bottom: 14px; display: block; }
     .robot-name { font-size: 21px; font-weight: 800; color: #fff; margin-bottom: 6px; }
     .robot-topic { font-size: 14px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px; }
@@ -148,10 +162,10 @@
             </a>
             {% else %}
             {% if can_hide %}<div class="item-wrap">{% endif %}
-            <a href="{% url 'item_page' card.item.id %}" class="item-card{% if card.item.is_hidden %} hidden-item{% endif %}">
+            <a href="{% url 'item_page' card.item.id %}" class="item-card{% if can_hide and card.item.visibility_label %} hidden-item{% endif %}">
                 <div class="item-badge {{ card.item.item_type }}">
                     {{ card.item.get_item_type_display }}
-                </div>{% if card.item.is_hidden %}<span class="hidden-mark">🔒 비공개</span>{% endif %}
+                </div>{% if can_hide and card.item.visibility_label %}<span class="hidden-mark">{{ card.item.visibility_label }}</span>{% endif %}
                 <div class="item-title">{{ card.item.card_title }}</div>
                 <div class="item-key">{{ card.item.key }}</div>
                 <div class="status-icon {% if card.is_completed %}completed{% endif %}">
@@ -159,10 +173,9 @@
                 </div>
             </a>
             {% if can_hide %}
-                <form method="post" action="{% url 'item_toggle_visibility' card.item.id %}">
-                    {% csrf_token %}
-                    <button type="submit" class="hide-btn">{% if card.item.is_hidden %}👁 공개하기{% else %}🔒 비공개로 하기{% endif %}</button>
-                </form>
+                <button type="button" class="hide-btn" data-url="{% url 'item_set_visibility' card.item.id %}"
+                        data-title="{{ card.item.title }}" data-hidden="{{ card.item.is_hidden|yesno:'1,' }}"
+                        data-audience="{{ card.item.audience }}">{% if card.item.is_hidden %}👁 공개하기{% else %}⚙️ 공개 설정{% endif %}</button>
             </div>
             {% endif %}
             {% endif %}
@@ -170,5 +183,51 @@
         <div class="empty">섹션에 포함된 내용이 없습니다.</div>
         {% endfor %}
     </div>
+    {% if can_hide %}
+    <div class="vis-modal" id="visModal" role="dialog" aria-modal="true" aria-labelledby="visTitle">
+        <form method="post" class="vis-box" id="visForm">
+            {% csrf_token %}
+            <h3 id="visTitle">누구에게 공개할까요?</h3>
+            <p class="vis-name" id="visName"></p>
+            <label class="vis-opt"><input type="radio" name="mode" value="all"><span>🌐 전체 공개<small>목록은 누구나 보고, 문제는 지금처럼 정회원·강사가 풀 수 있어요.</small></span></label>
+            <label class="vis-opt"><input type="radio" name="mode" value="some"><span>👥 선택한 회원에게만<small>아래에서 체크한 회원에게만 보여요.</small></span></label>
+            <div class="vis-types" id="visTypes">
+                {% for code, name in audiences %}
+                <label class="vis-opt"><input type="checkbox" name="audience" value="{{ code }}"><span>{{ name }}</span></label>
+                {% endfor %}
+            </div>
+            <label class="vis-opt"><input type="radio" name="mode" value="hidden"><span>🔒 비공개<small>관리자만 볼 수 있어요.</small></span></label>
+            <div class="vis-actions">
+                <button type="button" id="visCancel">취소</button>
+                <button type="submit">저장</button>
+            </div>
+        </form>
+    </div>
+    <script>
+    (function () {
+        var modal = document.getElementById('visModal'), form = document.getElementById('visForm');
+        var types = document.getElementById('visTypes');
+        function sync() { types.classList.toggle('off', form.elements.mode.value !== 'some'); }
+        document.querySelectorAll('.hide-btn').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var codes = button.dataset.audience.split(',').filter(Boolean);
+                form.action = button.dataset.url;
+                document.getElementById('visName').textContent = button.dataset.title;
+                form.querySelectorAll('[name="audience"]').forEach(function (c) { c.checked = codes.indexOf(c.value) >= 0; });
+                // 비공개 항목에서 '공개하기'를 누르면 이전에 골랐던 대상(없으면 전체 공개)이 선택된 채로 연다
+                form.elements.mode.value = codes.length ? 'some' : 'all';
+                sync();
+                modal.classList.add('show');
+            });
+        });
+        // 회원 유형을 체크하면 '선택한 회원에게만'으로 바꿔 준다
+        types.addEventListener('change', function () { form.elements.mode.value = 'some'; sync(); });
+        form.addEventListener('change', sync);
+        document.getElementById('visCancel').addEventListener('click', function () { modal.classList.remove('show'); });
+        modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('show'); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') modal.classList.remove('show'); });
+    })();
+    </script>
+    {% endif %}
 </main>
 {% endblock %}

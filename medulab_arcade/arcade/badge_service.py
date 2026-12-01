@@ -204,14 +204,16 @@ def get_program_completion_badge(program):
 
 
 def get_completed_program_ids(user):
+    from courses.hidden_items import open_to
+
+    shown = open_to(user, 'chapters__items__')   # 이 회원에게 공개된 항목만 다 풀면 수료
     completed = LearningProgram.objects.annotate(
-        total_items=Count('chapters__items', filter=Q(chapters__items__is_hidden=False), distinct=True),
+        total_items=Count('chapters__items', filter=shown, distinct=True),
         completed_items=Count(
             'chapters__items__user_progress',
-            filter=Q(
+            filter=shown & Q(
                 chapters__items__user_progress__user=user,
                 chapters__items__user_progress__completed=True,
-                chapters__items__is_hidden=False,
             ),
             distinct=True,
         ),

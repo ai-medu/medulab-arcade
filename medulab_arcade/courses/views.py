@@ -39,7 +39,7 @@ from arcade.badge_service import (
     get_recent_user_badges,
 )
 from django.db.models import Prefetch
-from .hidden_items import can_see_hidden
+from .hidden_items import can_see_hidden, open_to, visible_items
 from .models import (
     AnswerZipImportBatch,
     FinderQuestion,
@@ -1556,15 +1556,14 @@ def student_course_list(request):
             for row in UserProgress.objects.filter(
                 user=viewing_user,
                 item__chapter__program__is_active=True,
-                item__is_hidden=False,
-            ).values("item__chapter__program_id").annotate(
+            ).filter(open_to(viewing_user, "item__")).values("item__chapter__program_id").annotate(
                 completed_items=Count("id", filter=Q(completed=True)),
                 recent_learning_at=Max("updated_at"),
             )
         }
         total_items_by_program = {
             row["chapter__program_id"]: row["total_items"]
-            for row in Item.objects.filter(chapter__program__is_active=True, is_hidden=False)
+            for row in Item.objects.filter(open_to(viewing_user), chapter__program__is_active=True)
             .values("chapter__program_id")
             .annotate(total_items=Count("id"))
         }
@@ -2087,12 +2086,12 @@ def course_home(request, program_id):
         recent_badges = []
 
     for ch in chapters:
-        total_items = Item.objects.filter(chapter=ch, is_hidden=False).count()
+        total_items = Item.objects.filter(open_to(request.user), chapter=ch).count()
         if request.user.is_authenticated:
             completed_items = UserProgress.objects.filter(
+                open_to(request.user, "item__"),
                 user=request.user,
                 item__chapter=ch,
-                item__is_hidden=False,
                 completed=True
             ).count()
         else:
@@ -2136,9 +2135,7 @@ def reset_program_progress(request, program_id):
 
 def course_curriculum_preview(request, program_id):
     program = get_object_or_404(LearningProgram, id=program_id)
-    shown = Item.objects.order_by("number")
-    if not can_see_hidden(request.user):
-        shown = shown.filter(is_hidden=False)
+    shown = visible_items(Item.objects.order_by("number"), request.user)
     chapters = list(Chapter.objects.filter(program=program).order_by("number")
                     .prefetch_related(Prefetch('items', queryset=shown)))
 
@@ -2193,9 +2190,7 @@ def exam_card_title(title):
 def chapter_detail(request, chapter_id):
     chapter = get_object_or_404(Chapter, id=chapter_id)
     items = Item.objects.filter(chapter=chapter).order_by("number")
-    if not can_see_hidden(request.user):
-        items = items.filter(is_hidden=False)
-    items = list(items)
+    items = list(visible_items(items, request.user))
 
     if request.user.is_authenticated:
         progress_map = {p.item_id: p.completed for p in UserProgress.objects.filter(user=request.user, item__in=items)}
@@ -2246,19 +2241,32 @@ def chapter_detail(request, chapter_id):
         "card_list": card_list,
         "program": chapter.program,
         "can_hide": can_see_hidden(request.user) and "모의고사" in chapter.title,
+        "audiences": Item.AUDIENCES,
     })
 
 # --- 항목 비공개 전환 (관리자) ---
 @login_required
 @user_passes_test(is_admin)
 @require_POST
-def item_toggle_visibility(request, item_id):
+def item_set_visibility(request, item_id):
     item = get_object_or_404(Item, id=item_id)
-    item.is_hidden = not item.is_hidden
-    item.save(update_fields=["is_hidden"])
-    state = "비공개로 바꿨어요. 관리자에게만 보입니다." if item.is_hidden else "다시 공개했어요."
-    messages.success(request, f"'{item.title}' 항목을 {state}")
-    return redirect("chapter_detail", chapter_id=item.chapter_id)
+    back = redirect("chapter_detail", chapter_id=item.chapter_id)
+    mode = request.POST.get("mode")
+    chosen = request.POST.getlist("audience")
+    codes = [code for code, _ in Item.AUDIENCES if code in chosen]
+    if mode == "hidden":
+        item.is_hidden = True   # 고른 대상은 남겨 두어, 다시 공개할 때 그대로 보이게 한다
+    elif mode == "all":
+        item.is_hidden, item.audience = False, ""
+    elif mode == "some" and codes:
+        item.is_hidden, item.audience = False, f",{','.join(codes)},"
+    else:
+        messages.warning(request, "공개할 회원 유형을 하나 이상 체크해 주세요.")
+        return back
+    item.save(update_fields=["is_hidden", "audience"])
+    state = item.visibility_label or "🌐 전체 공개"
+    messages.success(request, f"'{item.title}' 공개 설정을 바꿨어요: {state}")
+    return back
 
 
 # --- 로봇 수업: 조립서 그림 · 문제 채점 · 미션 ---
@@ -2308,9 +2316,7 @@ def item_page(request, item_id):
     
     # 이전/다음 이동 로직 (챕터 내 또는 전체 과정 내)
     all_items = Item.objects.filter(chapter__program=program).order_by('chapter__number', 'number')
-    if not can_see_hidden(request.user):
-        all_items = all_items.filter(is_hidden=False)
-    all_items = list(all_items)
+    all_items = list(visible_items(all_items, request.user))
     try:
         current_idx = all_items.index(item)
         prev_item = all_items[current_idx - 1] if current_idx > 0 else None
@@ -3809,8 +3815,7 @@ def student_homework_list(request):
 
     for assignment in assignments:
         items = assignment.linked_items.all()
-        if not can_see_hidden(request.user):
-            items = items.filter(is_hidden=False)
+        items = visible_items(items, request.user)
         if items.exists():
             if request.user.is_staff or request.user.is_superuser:
                 completed_count = 0
