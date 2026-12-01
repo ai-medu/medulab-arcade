@@ -180,7 +180,7 @@ class DiscountedSessionFeeTests(TestCase):
 
 
 class AbsenceLimitTests(TestCase):
-    """결석 차감 상한: 2027년 1월 청구서부터 맞춤성장·집중성장 1회 (그 전 맞춤성장은 2회)"""
+    """결석 차감 상한: 2027년 1월 청구서부터 맞춤성장 1회·집중성장 0회 (그 전에는 2회·1회)"""
 
     def setUp(self):
         self.staff = User.objects.create_user('boss', password='x', is_staff=True)
@@ -259,3 +259,22 @@ class AbsenceLimitTests(TestCase):
         self.assertIsNone(self.client.get(reverse('tuition_invoice_attendance_summary', args=[inv.id])).json()['attendance'])
         self.client.force_login(inv.student)
         self.assertEqual(self.client.get(reverse('tuition_invoice_attendance_summary', args=[inv.id])).status_code, 302)
+
+    def test_intensive_class_has_no_deduction_from_january_invoice(self):
+        klass, enrollment = self._enroll('AI로봇코딩 집중성장 토-오후반')
+        jan = datetime.date(2027, 1, 31)
+        self.assertEqual((klass.absence_limit_on(datetime.date(2026, 12, 31)), klass.absence_limit_on(jan)), (1, 0))
+        calc = compute_invoice_amounts(klass, enrollment, jan, extra=('결석차감', 0, 2))
+        self.assertGreater(calc['absence_count'], 0)   # 결석 횟수는 기록한다
+        self.assertEqual((calc['absence_deduction'], calc['extra_discount_amount'], calc['extra_absence_count'], calc['amount']),
+                         (0, 0, 0, 200000))
+        preview = self.client.get(reverse('class_modal_invoice_preview', args=[klass.pk]),
+                                  {'student_id': enrollment.student_id, 'due_date': '2027-01-31'}).json()
+        self.assertEqual(preview['absence_limit'], 0)   # null(제한 없음)과 구별해 보낸다
+        inv = TuitionInvoice.objects.create(student=enrollment.student, school_class=klass, due_date=jan, amount=150000,
+                                            base_amount=200000, absence_count=2, absence_deduction=50000)
+        page = self.client.get(reverse('tuition_admin_dashboard'), {'year': 2027, 'month': 1})
+        self.assertContains(page, 'data-limit="0"')
+        self.client.post(reverse('tuition_invoice_bulk_action'), {'bulk_action': 'recalc', 'invoice_ids': [inv.id]})
+        inv.refresh_from_db()
+        self.assertEqual((inv.absence_deduction, inv.amount), (0, 200000))

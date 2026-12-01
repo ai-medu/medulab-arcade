@@ -111,7 +111,7 @@
     // 차감하는 결석 횟수: 반 종류별 상한까지
     function deducted() {
         if (!current) return 0;
-        return current.limit ? Math.min(current.absCount, current.limit) : current.absCount;
+        return current.limit === null ? current.absCount : Math.min(current.absCount, current.limit);
     }
     function renderAbsCalc() {
         var box = $('amAbsCalc');
@@ -157,7 +157,7 @@
     window.openAmountModal = function (btn) {
         var d = btn.dataset;
         current = {
-            id: d.id, base: +d.base, amount: +d.amount, absCount: +d.absenceCount, sessions: +d.sessions, limit: +d.limit
+            id: d.id, base: +d.base, amount: +d.amount, absCount: +d.absenceCount, sessions: +d.sessions, limit: d.limit === '' ? null : +d.limit
         };
         var stored = +d.absence;
         var pre = d.prededucted === '1';

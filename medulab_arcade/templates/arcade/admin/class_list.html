@@ -616,7 +616,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 학생/납부 기한을 고르면 서버가 전월 결석 차감 + 학생 할인을 계산해 금액을 채운다 (납부관리의 일괄 생성과 같은 계산)
     var previewSeq = 0;
-    var cmBase = 0, cmAbsCount = 0, cmSessions = 0, cmLimit = 0, cmAtt = null, cmLastAuto = 0, cmRestoreAbs = 0;
+    var cmBase = 0, cmAbsCount = 0, cmSessions = 0, cmLimit = null, cmAtt = null, cmLastAuto = 0, cmRestoreAbs = 0;
     var cmEd = DiscEditor('cm', function () { return data ? data.discount_types : []; }, function (r) {
         $('cmInvAmount').value = r.total;
     });
@@ -634,8 +634,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function cmBaseDiscount() { return Math.max(0, Math.min(parseInt($('cmBaseAmt').value, 10) || 0, cmBase)); }
     function cmPerSession() { return cmSessions ? Math.floor(Math.max(cmBase - cmBaseDiscount(), 0) / cmSessions) : 0; }
-    // 차감하는 결석 횟수: 반 종류별 상한까지 (cmLimit 0 = 제한 없음)
-    function cmDeducted() { return cmLimit ? Math.min(cmAbsCount, cmLimit) : cmAbsCount; }
+    // 차감하는 결석 횟수: 반 종류별 상한까지 (cmLimit null = 제한 없음, 0 = 차감 없음)
+    function cmDeducted() { return cmLimit === null ? cmAbsCount : Math.min(cmAbsCount, cmLimit); }
     function cmAutoAbs() { return Math.min(cmPerSession() * cmDeducted(), Math.max(cmBase - cmBaseDiscount(), 0)); }
     function cmRenderAbsCalc() {
         var box = $('cmAbsCalc');
@@ -690,7 +690,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var seq = ++previewSeq;
         api(base('modal-invoice/preview/') + '?student_id=' + encodeURIComponent(sid) + '&due_date=' + encodeURIComponent(due)).then(function (p) {
             if (seq !== previewSeq || editingId) return;
-            cmBase = p.base_amount; cmAbsCount = p.absence_count || 0; cmSessions = p.monthly_sessions || 0; cmLimit = p.absence_limit || 0; cmAtt = p.prev_attendance;
+            cmBase = p.base_amount; cmAbsCount = p.absence_count || 0; cmSessions = p.monthly_sessions || 0; cmLimit = p.absence_limit; cmAtt = p.prev_attendance;
             cmSetAbs(p.absence_deduction, false);
             cmEd.setCtx(p.base_amount, cmAbsValue(), cmLimit);
             cmEd.fill(p.discount_reason, p.discount_amount, '', 0, 1);   // 학생의 기본할인을 채우고 추가할인은 비운다
@@ -706,7 +706,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $('cmInvStudent').disabled = false;
         $('cmInvSaveBtn').textContent = '생성';
         $('cmInvCancelBtn').style.display = 'none';
-        cmBase = data ? data.class.tuition_fee : 0; cmAbsCount = 0; cmSessions = data ? data.class.monthly_sessions : 0; cmLimit = data ? data.class.absence_limit || 0 : 0; cmAtt = null;
+        cmBase = data ? data.class.tuition_fee : 0; cmAbsCount = 0; cmSessions = data ? data.class.monthly_sessions : 0; cmLimit = data ? data.class.absence_limit : null; cmAtt = null;
         cmLastAuto = 0; cmRestoreAbs = 0;
         cmSetAbs(0, false); cmRenderAbsCalc();
         cmEd.setCtx(cmBase, 0, cmLimit);
@@ -717,7 +717,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!v) return;
         editingId = id;
         $('cmInvStudent').value = v.student_id; $('cmInvStudent').disabled = true;
-        cmBase = v.base_amount; cmAbsCount = v.absence_count || 0; cmSessions = data.class.monthly_sessions || 0; cmLimit = v.absence_limit || 0; cmAtt = null;
+        cmBase = v.base_amount; cmAbsCount = v.absence_count || 0; cmSessions = data.class.monthly_sessions || 0; cmLimit = v.absence_limit; cmAtt = null;
         loadAbsAttendance(id).then(function (a) { if (editingId === id) { cmAtt = a; cmRenderAbsCalc(); } });
         cmSetAbs(v.absence_prededucted ? 0 : v.absence_deduction, !!v.absence_prededucted);
         cmEd.setCtx(cmBase, cmAbsValue(), cmLimit);

@@ -545,8 +545,9 @@ class SchoolClass(models.Model):
         return max(self.tuition_fee - max(int(discount or 0), 0), 0) // self.monthly_sessions
 
     # 한 달 결석분에서 차감해 주는 최대 횟수: (수업명에 들어 있는 말, 횟수). 해당하지 않는 반은 제한이 없다.
-    #  결석은 보강이 우선이고(보강은 결석한 달 안에서만), 보강하지 못한 결석만 이 횟수까지 차감한다.
-    ABSENCE_LIMITS = (('맞춤성장', 1), ('집중성장', 1))
+    #  맞춤성장: 보강이 우선이고(결석한 달 안에서만), 보강하지 못한 결석만 1회까지 차감한다.
+    #  집중성장: 수업비를 많이 낮춘 반이라 보강은 해 주되 차감하지 않는다 (0회).
+    ABSENCE_LIMITS = (('맞춤성장', 1), ('집중성장', 0))
     # 2027년 1월 청구서(납부 기한 기준)부터 위 횟수를 적용한다. 그 전 청구서에는 예전 횟수를 쓴다.
     ABSENCE_RULE_START = datetime.date(2027, 1, 1)
     ABSENCE_LIMITS_BEFORE = (('맞춤성장', 2), ('집중성장', 1))
