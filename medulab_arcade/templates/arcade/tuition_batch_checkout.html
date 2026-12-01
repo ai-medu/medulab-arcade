@@ -1,5 +1,5 @@
 {% extends 'arcade/base.html' %}
-{% load humanize %}
+{% load humanize tuition_policy %}
 
 {% block title %}학원비 일괄 결제 - 메듀랩{% endblock %}
 
@@ -69,6 +69,8 @@
         {% endfor %}
         <div class="invoice-row total"><span>총 결제 금액</span><span>{{ total_amount|intcomma }}원</span></div>
     </div>
+
+    {% absence_policy invoices %}
 
     {% if not portone_store_id %}
     <div class="pay-status info" style="display:block;">결제 연동 설정이 아직 완료되지 않았습니다. 관리자에게 문의해 주세요.</div>

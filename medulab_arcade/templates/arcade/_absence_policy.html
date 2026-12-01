@@ -1,0 +1,28 @@
+{% if matching or intensive %}
+<style>
+.absence-policy { margin:0 0 20px; padding:18px 20px; border-radius:16px; border:1px solid rgba(245,158,11,0.55); background:rgba(245,158,11,0.08); color:var(--text-primary); font-size:14px; line-height:1.75; word-break:keep-all; }
+.absence-policy h2 { margin:0 0 6px; font-size:16px; font-weight:900; color:var(--text-primary); }
+.absence-policy .when { margin:0 0 10px; font-size:13px; font-weight:700; color:#d97706; }
+.absence-policy dl { margin:0; }
+.absence-policy dt { margin-top:8px; font-weight:800; }
+.absence-policy dd { margin:0; color:var(--text-secondary); }
+</style>
+<section class="absence-policy" aria-label="결석·보강 안내">
+    <h2>📌 결석·보강 안내</h2>
+    {% if upcoming %}
+    <p class="when">{{ start|date:"Y년 n월" }} 수업비부터 바뀌어요 (12월 결석분부터 적용). 이번 청구 금액에는 적용되지 않아요.</p>
+    {% endif %}
+    <dl>
+        {% if matching %}
+        <dt>맞춤성장반</dt>
+        <dd>결석하면 보강이 우선이에요. 보강하지 못한 경우에만 다음 달 수업비에서 최대 1회 차감돼요.</dd>
+        {% endif %}
+        {% if intensive %}
+        <dt>집중성장반</dt>
+        <dd>결석하면 보강을 받을 수 있어요. 할인 적용 과정이라 결석에 따른 수업비 차감은 없어요.</dd>
+        {% endif %}
+        <dt>보강</dt>
+        <dd>결석한 달 안에서만 가능하며, 다음 달로 넘어가지 않아요. 수업에 빠지게 되면 미리 알려 주세요.</dd>
+    </dl>
+</section>
+{% endif %}

@@ -1,5 +1,5 @@
 {% extends 'arcade/base.html' %}
-{% load humanize %}
+{% load humanize tuition_policy %}
 
 {% block title %}학원비 결제 - 메듀랩{% endblock %}
 
@@ -56,6 +56,8 @@
             </div>
         </div>
     </div>
+
+    {% absence_policy invoice %}
 
     {% if invoice.status == 'paid' %}
     <div class="pay-status success" style="display:block;">이미 납부가 완료된 청구서입니다. 감사합니다.</div>
