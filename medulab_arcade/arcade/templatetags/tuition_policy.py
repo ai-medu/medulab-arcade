@@ -18,6 +18,9 @@ def absence_policy(context, invoices):
     return {
         'matching': 'matching' in kinds,
         'intensive': 'intensive' in kinds,
+        # 새 기준 직전 달(2026년 12월) 집중성장 청구서는 아직 1회 차감이라, 아래 금액과 어긋나 보이지 않게 알린다
+        'intensive_december': any((invoice.due_date.year, invoice.due_date.month) == (2026, 12)
+                                  and '집중성장' in invoice.school_class.name for invoice in invoices),
         'agreed': bool(needed) and policy.has_agreed(needed),
         'invoice_ids': [invoice.id for invoice in invoices],
         'consent_url': reverse('tuition_pay_public_consent', args=[token]) if token else reverse('tuition_policy_consent'),

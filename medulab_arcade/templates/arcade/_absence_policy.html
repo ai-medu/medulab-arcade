@@ -3,6 +3,8 @@
 .absence-policy { margin:20px 0 0; padding:18px 20px; border-radius:16px; border:1px solid rgba(245,158,11,0.55); background:rgba(245,158,11,0.08); color:var(--text-primary); font-size:14px; line-height:1.75; word-break:keep-all; }
 .absence-policy h2 { margin:0 0 6px; font-size:16px; font-weight:900; color:var(--text-primary); }
 .absence-policy strong { font-weight:900; color:#dc2626; }
+.absence-policy dd.why { margin-top:4px; font-size:13px; }
+.absence-policy dd.until { margin-top:4px; font-size:13px; font-weight:800; color:#d97706; }
 .absence-policy dl { margin:0; }
 .absence-policy dt { margin-top:8px; font-weight:800; }
 .absence-policy dd { margin:0; color:var(--text-secondary); }
@@ -29,7 +31,11 @@
         {% endif %}
         {% if intensive %}
         <dt>수강중인 수업 : AI로봇코딩 집중성장반</dt>
-        <dd>결석하면 보강을 받을 수 있어요. 할인 적용 과정이라 결석에 따른 수업비 차감은 없어요.</dd>
+        <dd>결석하면 보강을 받을 수 있어요. 결석에 따른 수업비 <strong>차감은 없어요</strong>.</dd>
+        <dd class="why">💡 맞춤성장반보다 수업 시간이 2배인 과정을 크게 할인한 수업료로 운영하기 때문이에요.</dd>
+        {% if intensive_december %}
+        <dd class="until">※ 2026년 12월 청구서까지는 결석 1회 차감이 적용돼요. 차감 없는 기준은 2027년 1월 수업비부터예요.</dd>
+        {% endif %}
         {% endif %}
         <dt>보강</dt>
         <dd><strong>결석한 달 안</strong>에서만 가능하며, 다음 달로 넘어가지 않아요. 수업에 빠지게 되면 미리 알려 주세요.</dd>

@@ -26,7 +26,8 @@ class AbsencePolicyNoticeTests(TestCase):
     def test_payment_link_shows_rule_of_that_class_only(self):
         res = self.pay_page(self.invoice('AI로봇코딩 집중성장 토-오후반', datetime.date(2026, 12, 31)))
         self.assertContains(res, TITLE)
-        self.assertContains(res, '결석에 따른 수업비 차감은 없어요')
+        self.assertContains(res, '<strong>차감은 없어요</strong>')
+        self.assertContains(res, '수업 시간이 2배인 과정')
         self.assertContains(res, '수강중인 수업 : AI로봇코딩 집중성장반')
         self.assertNotContains(res, '수업비부터 바뀌어요')
         self.assertNotContains(res, '최대 1회 차감')
@@ -63,6 +64,21 @@ class AbsencePolicyNoticeTests(TestCase):
     def test_other_classes_have_no_notice(self):
         res = self.pay_page(self.invoice('AI로봇코딩 융합성장 월수반', datetime.date(2026, 12, 31)))
         self.assertNotContains(res, TITLE)
+
+class DecemberLineTests(TestCase):
+    setUp = AbsencePolicyNoticeTests.setUp
+    invoice = AbsencePolicyNoticeTests.invoice
+    pay_page = AbsencePolicyNoticeTests.pay_page
+    LINE = '2026년 12월 청구서까지는 결석 1회 차감이 적용돼요'
+
+    def test_only_on_december_invoices_of_intensive_class(self):
+        cases = (('AI로봇코딩 집중성장 토-오후반', datetime.date(2026, 12, 31), 1),
+                 ('AI로봇코딩 집중성장 화요반', datetime.date(2027, 1, 31), 0),
+                 ('AI로봇코딩 맞춤성장 토요반A', datetime.date(2026, 12, 31), 0))
+        for name, due, count in cases:
+            self.kid = User.objects.create_user(f'kid{due.month}{count}{len(name)}', password='x')
+            self.assertContains(self.pay_page(self.invoice(name, due)), self.LINE, count=count)
+
 
 class AbsencePolicyConsentTests(TestCase):
     setUp = AbsencePolicyNoticeTests.setUp
