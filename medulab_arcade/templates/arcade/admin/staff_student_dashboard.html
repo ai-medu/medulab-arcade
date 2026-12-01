@@ -621,12 +621,12 @@ function openInvoiceEdit(studentId, studentName, btn) {
 }
 function ivLoadInvoice(k) {
     const v = ivInvoices[k]; if (!v) return;
-    ivBase = v.base_amount; ivAbsCount = v.absence_count || 0; ivSessions = v.monthly_sessions || 0;
+    ivBase = v.base_amount; ivAbsCount = v.absence_count || 0; ivSessions = v.monthly_sessions || 0; ivLimit = v.absence_limit || 0;
     document.getElementById('ivDue').value = v.due_date;
     document.getElementById('ivStatus').value = v.status;
     document.getElementById('ivBase').textContent = ivWon(v.base_amount);
     ivSetAbs(v.absence_prededucted ? 0 : v.absence_deduction, !!v.absence_prededucted);
-    ivEd.setCtx(v.base_amount, ivAbsValue());
+    ivEd.setCtx(v.base_amount, ivAbsValue(), ivLimit);
     ivEd.fill(v.discount_reason, v.discount_amount, v.extra_discount_reason, v.extra_discount_amount, v.extra_absence_count || 1, true);
     ivLastAuto = ivAutoAbs();     // 저장된 차감액이 이 계산값과 같으면 '자동' 상태로 보고, 기본할인을 바꿀 때 따라 바꾼다
     ivRestoreAbs = v.absence_deduction > 0 ? v.absence_deduction : ivLastAuto;
@@ -642,7 +642,7 @@ function closeInvoiceModal() {
     ivStudentId = null;
 }
 const IV_TYPES = {{ discount_types_json|safe }};
-let ivBase = 0, ivAbsCount = 0, ivSessions = 0, ivLastAuto = 0, ivRestoreAbs = 0;
+let ivBase = 0, ivAbsCount = 0, ivSessions = 0, ivLimit = 0, ivLastAuto = 0, ivRestoreAbs = 0;
 // 기본할인(매달) + 추가할인(이번 달만, 결석차감 포함) 입력기. 바뀔 때마다 청구 금액을 다시 계산한다
 const ivEd = DiscEditor('iv', function () { return IV_TYPES; }, function (r) {
     document.getElementById('ivTotal').textContent = ivWon(r.total);
@@ -662,13 +662,15 @@ function ivSetAbs(value, pre) {
 }
 function ivBaseDiscount() { return Math.max(0, Math.min(parseInt(document.getElementById('ivBaseAmt').value, 10) || 0, ivBase)); }
 function ivPerSession() { return ivSessions ? Math.floor(Math.max(ivBase - ivBaseDiscount(), 0) / ivSessions) : 0; }
-function ivAutoAbs() { return Math.min(ivPerSession() * ivAbsCount, Math.max(ivBase - ivBaseDiscount(), 0)); }
+// 차감하는 결석 횟수: 반 종류별 상한까지 (ivLimit 0 = 제한 없음)
+function ivDeducted() { return ivLimit ? Math.min(ivAbsCount, ivLimit) : ivAbsCount; }
+function ivAutoAbs() { return Math.min(ivPerSession() * ivDeducted(), Math.max(ivBase - ivBaseDiscount(), 0)); }
 function ivRenderAbsCalc() {
     const box = document.getElementById('ivAbsCalc');
     document.getElementById('ivAbsInfo').textContent = ivAbsCount ? '· 전월 결석 ' + ivAbsCount + '회' : '· 전월 결석 없음';
     if (!ivAbsCount) { box.textContent = ''; return; }
     const auto = ivAutoAbs();
-    box.textContent = '1회 ' + ivWon(ivPerSession()) + ' = (수업비 ' + ivWon(ivBase) + ' − 기본할인 ' + ivWon(ivBaseDiscount()) + ') ÷ ' + ivSessions + '회 · 결석 ' + ivAbsCount + '회 = ' + ivWon(auto);
+    box.textContent = '1회 ' + ivWon(ivPerSession()) + ' = (수업비 ' + ivWon(ivBase) + ' − 기본할인 ' + ivWon(ivBaseDiscount()) + ') ÷ ' + ivSessions + '회 · 결석 ' + ivAbsCount + '회' + (ivDeducted() < ivAbsCount ? ' 중 ' + ivDeducted() + '회만 차감 (이 반 상한)' : '') + ' = ' + ivWon(auto);
     if (!document.getElementById('ivPre').checked && ivAbsValue() !== auto) {
         const b = document.createElement('button');
         b.type = 'button';
@@ -715,10 +717,10 @@ function ivPreview() {
         .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || '계산하지 못했어요.'); return j; }); })
         .then(function (p) {
             if (seq !== ivSeq) return;
-            ivCalc = p; ivBase = p.base_amount; ivAbsCount = p.absence_count || 0; ivSessions = p.monthly_sessions || 0;
+            ivCalc = p; ivBase = p.base_amount; ivAbsCount = p.absence_count || 0; ivSessions = p.monthly_sessions || 0; ivLimit = p.absence_limit || 0;
             document.getElementById('ivBase').textContent = ivWon(p.base_amount);
             ivSetAbs(p.absence_deduction, false);
-            ivEd.setCtx(p.base_amount, ivAbsValue());
+            ivEd.setCtx(p.base_amount, ivAbsValue(), ivLimit);
             // 학생에게 정해진 기본할인을 채우고, 추가할인은 비운다
             ivEd.fill(p.discount_reason, p.discount_amount, '', 0, 1);
             ivLastAuto = p.absence_deduction; ivRestoreAbs = p.absence_deduction;

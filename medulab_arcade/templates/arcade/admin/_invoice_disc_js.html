@@ -18,7 +18,7 @@
 /* 청구서 할인 입력기: 기본할인(매달) + 추가할인(이번 달만, '결석차감'은 결석 횟수 × 1회 수업비) */
 if (!window.DiscEditor) {
 window.DiscEditor = function (p, getTypes, onChange) {
-    var ctx = { fee: 0, abs: 0 };
+    var ctx = { fee: 0, abs: 0, limit: 0 };   // limit: 결석 차감 최대 횟수 (0 = 제한 없음)
     function el(id) { return document.getElementById(p + id); }
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function won(n) { return Number(n).toLocaleString('ko-KR') + '원'; }
@@ -39,7 +39,7 @@ window.DiscEditor = function (p, getTypes, onChange) {
     function baseValue() { return Math.max(0, Math.min(parseInt(el('BaseAmt').value, 10) || 0, room())); }
     function perSession() { return Math.floor(Math.max(ctx.fee - baseValue(), 0) / 4); }
     function extraIsAbsence() { var t = typeOf(el('ExtraSel').value); return !!(t && t.is_absence); }
-    function extraSessions() { return Math.max(1, Math.min(parseInt(el('ExtraSessions').value, 10) || 1, 31)); }
+    function extraSessions() { return Math.max(1, Math.min(parseInt(el('ExtraSessions').value, 10) || 1, ctx.limit || 31)); }
     function extraValue() {
         var v = extraIsAbsence() ? extraSessions() * perSession() : (parseInt(el('ExtraAmt').value, 10) || 0);
         return Math.max(0, Math.min(v, Math.max(room() - baseValue(), 0)));
@@ -47,11 +47,13 @@ window.DiscEditor = function (p, getTypes, onChange) {
     function refresh(silent) {
         var abs = extraIsAbsence();
         el('ExtraSessWrap').style.display = abs ? '' : 'none';
+        el('ExtraSessions').max = ctx.limit || 31;
+        if (abs && ctx.limit && (parseInt(el('ExtraSessions').value, 10) || 0) > ctx.limit) el('ExtraSessions').value = ctx.limit;
         el('ExtraAmt').readOnly = abs;
         if (abs) { el('ExtraAmt').value = extraSessions() * perSession(); }
         el('ExtraCustom').style.display = el('ExtraSel').value === '__custom' ? '' : 'none';
         el('BaseCustom').style.display = el('BaseSel').value === '__custom' ? '' : 'none';
-        el('ExtraHint').textContent = abs ? '1회 수업비 ' + won(perSession()) + ' (할인된 수업비 ' + won(Math.max(ctx.fee - baseValue(), 0)) + ' ÷ 4) × ' + extraSessions() + '회 = ' + won(extraValue()) : '';
+        el('ExtraHint').textContent = abs ? '1회 수업비 ' + won(perSession()) + ' (할인된 수업비 ' + won(Math.max(ctx.fee - baseValue(), 0)) + ' ÷ 4) × ' + extraSessions() + '회 = ' + won(extraValue()) + (ctx.limit ? ' · 이 반은 최대 ' + ctx.limit + '회' : '') : '';
         var res = { base: baseValue(), extra: extraValue(), total: ctx.fee - ctx.abs - baseValue() - extraValue() };
         if (!silent && onChange) onChange(res);
         return res;
@@ -79,7 +81,7 @@ window.DiscEditor = function (p, getTypes, onChange) {
     }
     bind();
     return {
-        setCtx: function (fee, abs) { ctx.fee = Number(fee) || 0; ctx.abs = Number(abs) || 0; },
+        setCtx: function (fee, abs, limit) { ctx.fee = Number(fee) || 0; ctx.abs = Number(abs) || 0; if (limit !== undefined) ctx.limit = Number(limit) || 0; },
         // 값 채우기. silent=true 면 금액 재계산 알림(onChange)을 보내지 않는다 (저장된 금액을 그대로 보여 줄 때)
         fill: function (baseReason, baseAmount, extraReason, extraAmount, extraSessions, silent) {
             var bk = keyOf(baseReason, false), ek = keyOf(extraReason, true);

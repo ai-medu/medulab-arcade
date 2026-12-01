@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Attendance, ClassAttendance, ClassEnrollment, ScheduleEvent, SchoolClass, TuitionInvoice
+from .models import Attendance, ClassAttendance, ClassDiscountType, ClassEnrollment, ScheduleEvent, SchoolClass, TuitionInvoice
 from .views import compute_invoice_amounts, _presence_for_dates
 
 
@@ -172,4 +172,65 @@ class DiscountedSessionFeeTests(TestCase):
     def test_deduction_never_exceeds_discounted_fee(self):
         Attendance.objects.filter(user=self.kid).delete()  # 4회 모두 결석
         calc = compute_invoice_amounts(self.klass, self.enrollment, datetime.date(2026, 11, 30))
+        # 4회 결석이어도 맞춤성장반은 2회까지만 차감
+        self.assertEqual((calc['absence_count'], calc['absence_deduction'], calc['amount']), (4, 67500, 67500))
+        self.klass.name = '상한 없는 반'
+        calc = compute_invoice_amounts(self.klass, self.enrollment, datetime.date(2026, 11, 30))
         self.assertEqual((calc['absence_count'], calc['absence_deduction'], calc['amount']), (4, 135000, 0))
+
+
+class AbsenceLimitTests(TestCase):
+    """결석 차감 상한: 맞춤성장 2회, 집중성장 1회"""
+
+    def setUp(self):
+        self.staff = User.objects.create_user('boss', password='x', is_staff=True)
+        self.client.force_login(self.staff)
+        ClassDiscountType.objects.update_or_create(name='결석차감', defaults={'is_absence': True})
+        self.due = datetime.date(2026, 11, 30)   # 10월 토요일 3·10·17·24·31, 출석 기록이 없으면 모두 결석
+
+    def _enroll(self, name, fee=200000):
+        klass = SchoolClass.objects.create(name=name, tuition_fee=fee, monthly_sessions=4, days_of_week='6')
+        kid = User.objects.create_user(f'kid{klass.pk}', password='x')
+        return klass, ClassEnrollment.objects.create(school_class=klass, student=kid)
+
+    def test_limit_depends_on_class_type(self):
+        for name, limit, deducted in (('AI로봇코딩 맞춤성장 토요반A', 2, 100000), ('AI로봇코딩 집중성장 토-오후반', 1, 50000),
+                                      ('AI로봇코딩 융합성장 월수반', None, 200000)):
+            klass, enrollment = self._enroll(name)
+            calc = compute_invoice_amounts(klass, enrollment, self.due)
+            self.assertEqual(klass.absence_limit, limit, name)
+            self.assertGreater(calc['absence_count'], 2, name)   # 결석 횟수는 실제대로 기록
+            self.assertEqual(calc['absence_deduction'], deducted, name)
+
+    def test_fewer_absences_than_limit_are_all_deducted(self):
+        klass, enrollment = self._enroll('맞춤성장 토요반', 140000)
+        for day in (3, 10, 17, 24):
+            ClassAttendance.objects.create(enrollment=enrollment, date=datetime.date(2026, 10, day), is_present=True)
+        ClassAttendance.objects.create(enrollment=enrollment, date=datetime.date(2026, 10, 31), is_present=False)
+        calc = compute_invoice_amounts(klass, enrollment, self.due)
+        self.assertEqual((calc['absence_count'], calc['absence_deduction']), (1, 35000))
+
+    def test_extra_absence_discount_is_capped_too(self):
+        klass, enrollment = self._enroll('집중성장 토-오후반')
+        calc = compute_invoice_amounts(klass, enrollment, self.due, extra=('결석차감', 0, 3))
+        self.assertEqual((calc['extra_absence_count'], calc['extra_discount_amount'], calc['amount']), (1, 50000, 100000))
+
+    def test_screens_get_the_limit_and_label(self):
+        klass, enrollment = self._enroll('집중성장 토-오후반')
+        preview = self.client.get(reverse('class_modal_invoice_preview', args=[klass.pk]),
+                                  {'student_id': enrollment.student_id, 'due_date': '2026-11-30'}).json()
+        self.assertEqual((preview['absence_limit'], preview['absence_deduction']), (1, 50000))
+        inv = TuitionInvoice.objects.create(student=enrollment.student, school_class=klass, due_date=self.due, amount=150000,
+                                            base_amount=200000, absence_count=3, absence_deduction=50000)
+        self.assertEqual(inv.absence_label, '결석 3회 중 1회 차감')
+        inv.absence_deduction = 150000   # 상한이 없던 때의 청구서는 횟수만
+        self.assertEqual(inv.absence_label, '결석 3회')
+
+    def test_recalc_applies_limit_to_unpaid_invoice(self):
+        klass, enrollment = self._enroll('집중성장 토-오후반')
+        count = compute_invoice_amounts(klass, enrollment, self.due)['absence_count']
+        inv = TuitionInvoice.objects.create(student=enrollment.student, school_class=klass, due_date=self.due,
+                                            amount=100000, base_amount=200000, absence_count=2, absence_deduction=100000)
+        self.client.post(reverse('tuition_invoice_bulk_action'), {'bulk_action': 'recalc', 'invoice_ids': [inv.id]})
+        inv.refresh_from_db()
+        self.assertEqual((inv.absence_count, inv.absence_deduction, inv.amount), (count, 50000, 150000))

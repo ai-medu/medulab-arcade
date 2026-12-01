@@ -151,9 +151,9 @@
             .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || '계산하지 못했어요.'); return j; }); })
             .then(function (p) {
                 if (mine !== seq) return;
-                editor.setCtx(p.base_amount, p.absence_deduction);
+                editor.setCtx(p.base_amount, p.absence_deduction, p.absence_limit);
                 $('siBase').textContent = won(p.base_amount);
-                $('siAbs').textContent = p.absence_deduction ? '결석 ' + p.absence_count + '회 · −' + won(p.absence_deduction) : '-';
+                $('siAbs').textContent = p.absence_deduction ? '결석 ' + p.absence_count + '회' + (p.absence_limit && p.absence_count > p.absence_limit ? ' 중 ' + p.absence_limit + '회 차감' : '') + ' · −' + won(p.absence_deduction) : '-';
                 editor.fill(p.discount_reason, p.discount_amount, '', 0, 1);
                 $('siSave').disabled = false;
                 say('');

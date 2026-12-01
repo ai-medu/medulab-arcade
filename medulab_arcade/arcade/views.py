@@ -3871,7 +3871,7 @@ def _class_modal_payload(school_class):
             'period': inv.billing_period_label,
             'discount_reason': inv.discount_reason, 'discount_amount': inv.discount_amount,
             'absence_count': inv.absence_count, 'absence_deduction': inv.absence_deduction,
-            'absence_prededucted': inv.absence_prededucted,
+            'absence_prededucted': inv.absence_prededucted, 'absence_label': inv.absence_label,
             'base_amount': inv.base_amount or school_class.tuition_fee,
             'extra_discount_reason': inv.extra_discount_reason, 'extra_discount_amount': inv.extra_discount_amount,
             'extra_absence_count': inv.extra_absence_count,
@@ -3882,7 +3882,7 @@ def _class_modal_payload(school_class):
         'ok': True,
         'discount_types': _discount_types_payload(),
         'class': {'id': school_class.id, 'name': school_class.name, 'tuition_fee': school_class.tuition_fee,
-                  'monthly_sessions': school_class.monthly_sessions},
+                  'monthly_sessions': school_class.monthly_sessions, 'absence_limit': school_class.absence_limit},
         'enrollments': enrollments,
         'invoices': invoices,
         'default_due_date': _month_due_date().strftime('%Y-%m-%d'),
@@ -4136,7 +4136,7 @@ def class_modal_invoice_save(request, class_id):
                     e_reason, e_amount, e_sessions = extra_req
                     sessions = 0
                     if e_reason in _absence_type_names():
-                        sessions = e_sessions
+                        sessions = school_class.deductible_absences(e_sessions)
                         e_amount = sessions * (max(fee_base - invoice.discount_amount, 0) // 4)
                     e_amount = max(0, min(e_amount, room))
                     invoice.extra_discount_amount = e_amount
@@ -4210,6 +4210,7 @@ def class_modal_invoice_preview(request, class_id):
     calc = compute_invoice_amounts(school_class, enrollment, due_date, discount_override=override, extra=extra_req)
     calc['ok'] = True
     calc['monthly_sessions'] = school_class.monthly_sessions
+    calc['absence_limit'] = school_class.absence_limit
     return JsonResponse(calc)
 
 
@@ -4292,7 +4293,7 @@ def _presence_for_dates(enrollment, dates):
 
 def compute_invoice_amounts(school_class, enrollment, due_date, discount_override=None, extra=None):
     """한 학생의 청구 금액 계산 — 일괄 생성(납부관리/수업관리)과 직접 생성이 모두 이 함수를 쓴다.
-    ① 전월 결석(출석 기록) 횟수 × 회당 단가를 차감
+    ① 전월 결석(출석 기록) 횟수 × 회당 단가를 차감 — 차감 횟수는 반 종류별 상한까지 (SchoolClass.absence_limit)
     ② 기본할인(배정 시 정한 할인, 매달 적용)을 차감   — discount_override=(사유, 금액) 으로 바꿔서 계산 가능
     ③ 추가할인(이번 달만)을 차감                         — extra=(사유, 금액, 결석횟수)
        사유가 '결석차감' 유형이면 금액 = 결석 횟수 × (기본할인 적용된 수업비 ÷ 4)
@@ -4312,14 +4313,15 @@ def compute_invoice_amounts(school_class, enrollment, due_date, discount_overrid
     else:
         discount = min(enrollment.discount_amount or 0, fee)
         reason = enrollment.discount_reason
-    deduction = min(school_class.per_session_fee_after(discount) * absence_count, fee - discount)
+    deducted = school_class.deductible_absences(absence_count)  # 반 종류별 상한 (맞춤성장 2회, 집중성장 1회)
+    deduction = min(school_class.per_session_fee_after(discount) * deducted, fee - discount)
 
     extra_reason, extra_amount, extra_sessions = '', 0, 0
     if extra is not None:
         e_reason, e_amount, e_sessions = extra
         e_reason = (e_reason or '').strip()[:50]
         if e_reason in _absence_type_names():
-            extra_sessions = max(int(e_sessions or 1), 1)
+            extra_sessions = school_class.deductible_absences(max(int(e_sessions or 1), 1))
             per_session = max(fee - discount, 0) // 4          # 할인된 수업비 ÷ 4 = 1회 수업비
             e_amount = extra_sessions * per_session
         room = fee - deduction - discount
@@ -5119,7 +5121,7 @@ def _apply_invoice_breakdown(invoice, data):
         e_reason, e_amount, e_sessions = extra_req
         e_reason = (e_reason or '').strip()[:50]
         if e_reason in _absence_type_names():
-            extra_sessions = e_sessions
+            extra_sessions = invoice.school_class.deductible_absences(e_sessions)
             e_amount = extra_sessions * (max(fee_base - discount, 0) // 4)
         extra_amount = max(0, min(int(e_amount or 0), fee_base - deduction - discount))
         if extra_amount:
@@ -7515,6 +7517,7 @@ def _render_staff_student_dashboard(request):
             'amount': inv.amount, 'base_amount': inv.base_amount or inv.amount,
             'absence_count': inv.absence_count, 'absence_deduction': inv.absence_deduction,
             'absence_prededucted': inv.absence_prededucted, 'monthly_sessions': inv.school_class.monthly_sessions,
+            'absence_limit': inv.school_class.absence_limit,
             'discount_reason': inv.discount_reason, 'discount_amount': inv.discount_amount,
             'extra_discount_reason': inv.extra_discount_reason, 'extra_discount_amount': inv.extra_discount_amount,
             'extra_absence_count': inv.extra_absence_count,

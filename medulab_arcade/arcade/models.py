@@ -543,6 +543,20 @@ class SchoolClass(models.Model):
             return 0
         return max(self.tuition_fee - max(int(discount or 0), 0), 0) // self.monthly_sessions
 
+    # 한 달 결석분에서 차감해 주는 최대 횟수: (수업명에 들어 있는 말, 횟수). 해당하지 않는 반은 제한이 없다.
+    #  집중성장은 수업 시간이 긴 만큼 수업비를 많이 낮춘 반이라 1회까지만 차감한다.
+    ABSENCE_LIMITS = (('맞춤성장', 2), ('집중성장', 1))
+
+    @property
+    def absence_limit(self):
+        """결석 차감 최대 횟수. 제한이 없으면 None."""
+        return next((limit for keyword, limit in self.ABSENCE_LIMITS if keyword in self.name), None)
+
+    def deductible_absences(self, count):
+        """결석 count 회 중 수업비에서 차감하는 횟수."""
+        limit = self.absence_limit
+        return count if limit is None else min(count, limit)
+
 
 class ClassEnrollment(models.Model):
     school_class = models.ForeignKey(SchoolClass, on_delete=models.CASCADE, related_name='enrollments', verbose_name='수업')
@@ -648,6 +662,18 @@ class TuitionInvoice(models.Model):
     @property
     def billing_period_label(self):
         return f'{self.due_date.year}년 {self.due_date.month}월'
+
+    @property
+    def absence_label(self):
+        """청구서에 보이는 결석 설명. 상한 때문에 일부만 차감했으면 몇 회를 차감했는지 함께 알린다.
+        (상한이 없던 때에 더 많이 차감한 예전 청구서는 결석 횟수만 보여 준다)"""
+        klass = self.school_class
+        limit = klass.absence_limit
+        if limit is not None and self.absence_count > limit and self.absence_deduction and klass.monthly_sessions:
+            fee = max((self.base_amount or klass.tuition_fee) - self.discount_amount, 0)
+            if self.absence_deduction <= fee // klass.monthly_sessions * limit:
+                return f'결석 {self.absence_count}회 중 {limit}회 차감'
+        return f'결석 {self.absence_count}회'
 
     @property
     def attended_count(self):

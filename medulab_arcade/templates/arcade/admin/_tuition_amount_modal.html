@@ -106,13 +106,18 @@
         return current && current.sessions ? Math.floor(Math.max(current.base - baseDiscount(), 0) / current.sessions) : 0;
     }
     function autoAbs() {
-        return Math.min(perSession() * current.absCount, Math.max(current.base - baseDiscount(), 0));
+        return Math.min(perSession() * deducted(), Math.max(current.base - baseDiscount(), 0));
+    }
+    // 차감하는 결석 횟수: 반 종류별 상한까지
+    function deducted() {
+        if (!current) return 0;
+        return current.limit ? Math.min(current.absCount, current.limit) : current.absCount;
     }
     function renderAbsCalc() {
         var box = $('amAbsCalc');
         if (!current || !current.absCount) { box.textContent = ''; return; }
         var auto = autoAbs();
-        var text = '1회 ' + won(perSession()) + ' = (수업비 ' + won(current.base) + ' − 기본할인 ' + won(baseDiscount()) + ') ÷ ' + current.sessions + '회 · 결석 ' + current.absCount + '회 = ' + won(auto);
+        var text = '1회 ' + won(perSession()) + ' = (수업비 ' + won(current.base) + ' − 기본할인 ' + won(baseDiscount()) + ') ÷ ' + current.sessions + '회 · 결석 ' + current.absCount + '회' + (deducted() < current.absCount ? ' 중 ' + deducted() + '회만 차감 (이 반 상한)' : '') + ' = ' + won(auto);
         box.textContent = text;
         if (!$('amPre').checked && absValue() !== auto) {
             var b = document.createElement('button');
@@ -151,7 +156,7 @@
     window.openAmountModal = function (btn) {
         var d = btn.dataset;
         current = {
-            id: d.id, base: +d.base, amount: +d.amount, absCount: +d.absenceCount, sessions: +d.sessions
+            id: d.id, base: +d.base, amount: +d.amount, absCount: +d.absenceCount, sessions: +d.sessions, limit: +d.limit
         };
         var stored = +d.absence;
         var pre = d.prededucted === '1';
@@ -161,7 +166,7 @@
         $('amPre').checked = pre;
         $('amAbs').value = pre ? 0 : stored;
         $('amAbs').disabled = pre;
-        editor.setCtx(current.base, absValue());
+        editor.setCtx(current.base, absValue(), current.limit);
         editor.fill(d.discountReason, +d.discount, d.extraReason, +d.extra, +d.extraSessions || 1, true);  // 저장된 금액을 그대로 보여 준다
         lastAuto = autoAbs();   // 저장된 차감액이 이 계산값과 같으면 '자동' 상태로 보고, 기본할인을 바꿀 때 따라 바꾼다
         restoreAbs = stored > 0 ? stored : lastAuto;

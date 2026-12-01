@@ -163,7 +163,7 @@ label.fl { display:flex; align-items:center; gap:6px; color:var(--text-muted); m
                     <button type="button" class="preset-btn" data-sessions="8">월 8회 (주 2회 수업)</button>
                 </div>
                 {{ form.monthly_sessions }}
-                <span style="font-size:12px; color:var(--text-muted); display:block; margin-top:6px;">수업비 ÷ 이 횟수 = 결석 1회당 차감액으로 계산됩니다.</span>
+                <span style="font-size:12px; color:var(--text-muted); display:block; margin-top:6px;">수업비 ÷ 이 횟수 = 결석 1회당 차감액으로 계산됩니다. 결석 차감은 한 달에 맞춤성장반 최대 2회, 집중성장반 최대 1회예요.</span>
             </div>
 
             <div class="fgroup">
@@ -261,7 +261,7 @@ label.fl { display:flex; align-items:center; gap:6px; color:var(--text-muted); m
                     <td>
                         {{ inv.amount|intcomma }}원
                         {% if inv.absence_count %}
-                        <div style="font-size:11px; color:#fbbf24; margin-top:2px;">결석 {{ inv.absence_count }}회 -{{ inv.absence_deduction|intcomma }}원</div>
+                        <div style="font-size:11px; color:#fbbf24; margin-top:2px;">{{ inv.absence_label }} -{{ inv.absence_deduction|intcomma }}원</div>
                         {% endif %}
                     </td>
                     <td>{{ inv.due_date|date:"Y.m.d" }}</td>
