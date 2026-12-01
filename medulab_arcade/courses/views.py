@@ -2176,6 +2176,11 @@ def course_curriculum_preview(request, program_id):
         "completed_item_ids": completed_item_ids,
     })
 
+def exam_card_title(title):
+    """목록 카드에서 '모의고사 1회' 다음에 줄을 바꿔 주제를 보여 준다. (제목 입력란은 줄바꿈을 저장하지 못한다)"""
+    return re.sub(r'^(\s*모의고사\s*\d+\s*회)\s*(?=\S)', r'\1\n', title or '')
+
+
 # --- (5) 챕터 상세 (항목 목록) ---
 def chapter_detail(request, chapter_id):
     chapter = get_object_or_404(Chapter, id=chapter_id)
@@ -2187,6 +2192,7 @@ def chapter_detail(request, chapter_id):
         progress_map = {}
     for item in items:
         item.is_completed = progress_map.get(item.id, False)
+        item.card_title = exam_card_title(item.title)
     if request.user.is_authenticated and any(item.mission_data for item in items):
         mission_views.attach_stars(items, UserProgress.objects.filter(user=request.user, item__in=items))
 

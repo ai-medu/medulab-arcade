@@ -145,7 +145,7 @@
                 <div class="item-badge {{ card.item.item_type }}">
                     {{ card.item.get_item_type_display }}
                 </div>
-                <div class="item-title">{{ card.item.title }}</div>
+                <div class="item-title">{{ card.item.card_title }}</div>
                 <div class="item-key">{{ card.item.key }}</div>
                 <div class="status-icon {% if card.is_completed %}completed{% endif %}">
                     {% if card.is_completed %}✓{% else %}?{% endif %}
