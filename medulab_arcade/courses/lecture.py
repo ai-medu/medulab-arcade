@@ -218,9 +218,10 @@ class CreateForm(WindowForm):
     unit = forms.ChoiceField(label="단위", choices=[("조", "조"), ("반", "반"), ("random", "임의 숫자 4자리")],
                              help_text="'임의 숫자 4자리'는 '메듀랩 3817'처럼 번호를 맞히기 어렵게 만들어요.")
     max_guests = forms.IntegerField(label="코드당 최대 인원", min_value=1, max_value=500, initial=40)
-    duration = forms.IntegerField(label="사용 시간 (분)", min_value=1, max_value=1440, initial=60, required=False,
-                                  widget=forms.NumberInput(attrs={"step": 10, "list": "lcDurations"}),
-                                  help_text="시작 일시를 고르면 종료 일시가 자동으로 정해져요.")
+    duration = forms.FloatField(label="사용 시간 (시간)", min_value=0.1, max_value=24, initial=1, required=False,
+                                widget=forms.NumberInput(attrs={"step": "any", "min": "0.1", "max": "24",
+                                                                "list": "lcDurations"}),
+                                help_text="시작 일시를 고르면 종료 일시가 자동으로 정해져요. (1.5 = 1시간 30분)")
     end_at = forms.DateTimeField(label="종료 일시", required=False, widget=forms.DateTimeInput(
         attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"))
     teachers = _teacher_field()
@@ -236,7 +237,7 @@ class CreateForm(WindowForm):
         data = self.cleaned_data
         if data.get("start_at") and not data.get("end_at") and not self.errors.get("end_at"):
             if data.get("duration"):
-                data["end_at"] = data["start_at"] + timedelta(minutes=data["duration"])
+                data["end_at"] = data["start_at"] + timedelta(minutes=round(data["duration"] * 60))
             else:
                 self.add_error("end_at", "종료 일시나 사용 시간을 적어 주세요.")
         return super().clean()

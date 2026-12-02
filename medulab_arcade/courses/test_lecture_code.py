@@ -240,7 +240,7 @@ class LectureCodeManageTests(TestCase):
 
     def test_end_is_filled_from_duration_when_left_empty(self):
         self.post(action='create', program=self.program.id, name='자동', count=1, unit='조', max_guests=30,
-                  duration=90, start_at='2026-12-10T09:00', end_at='')
+                  duration=1.5, start_at='2026-12-10T09:00', end_at='')
         made = LectureCode.objects.get(code='자동')
         self.assertEqual(timezone.localtime(made.end_at).strftime('%H:%M'), '10:30')
         res = self.post(action='create', program=self.program.id, name='실패', count=1, unit='조', max_guests=30,
@@ -250,7 +250,7 @@ class LectureCodeManageTests(TestCase):
 
     def test_random_unit_makes_unique_four_digit_codes(self):
         self.post(action='create', program=self.program.id, name='메듀랩', count=5, unit='random', max_guests=30,
-                  duration=60, start_at='2026-12-10T09:00', end_at='2026-12-10T10:00')
+                  duration=1, start_at='2026-12-10T09:00', end_at='2026-12-10T10:00')
         codes = list(LectureCode.objects.filter(code__startswith='메듀랩 ').values_list('code', flat=True))
         self.assertEqual(len(codes), 5)
         self.assertEqual(len(set(codes)), 5)
@@ -267,6 +267,9 @@ class LectureCodeManageTests(TestCase):
         self.assertLess(page.index('for="id_max_guests"'), page.index('for="id_duration"'))
         self.assertLess(page.index('for="id_duration"'), page.index('for="id_start_at"'))
         self.assertIn('function fillEnd()', page)
+        self.assertIn('사용 시간 (시간)', page)
+        self.assertNotIn('사용 시간 (분)', page)
+        self.assertRegex(page, r'<input[^>]*name="duration"[^>]*step="any"')   # 1.17처럼 나누어 떨어지지 않는 값도 허용
 
     def test_create_ignores_non_teacher_choices_and_reopens_modal_on_error(self):
         student = User.objects.create_user('학생', password='x')

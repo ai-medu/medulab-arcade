@@ -133,7 +133,7 @@
             </div>
             {% endfor %}
         </div>
-        <datalist id="lcDurations"><option value="30"><option value="50"><option value="60"><option value="90"><option value="120"><option value="180"><option value="240"></datalist>
+        <datalist id="lcDurations"><option value="0.5"><option value="1"><option value="1.5"><option value="2"><option value="3"><option value="4"><option value="6"><option value="8"></datalist>
         <div class="lc-foot">
             <button type="button" class="lc-btn gray lc-cancel">취소</button>
             <button type="submit" class="lc-btn">코드 만들기</button>
@@ -183,14 +183,14 @@
     function pad(n) { return (n < 10 ? '0' : '') + n; }
     function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
     function fillEnd() {
-        var minutes = parseInt(cDur.value, 10), start = new Date(cStart.value);
+        var minutes = Math.round(parseFloat(cDur.value) * 60), start = new Date(cStart.value);
         if (!cStart.value || isNaN(start) || !(minutes > 0)) return;
         cEnd.value = fmt(new Date(start.getTime() + minutes * 60000));
     }
     function fillDuration() {
         var start = new Date(cStart.value), end = new Date(cEnd.value);
         if (!cStart.value || !cEnd.value || isNaN(start) || isNaN(end) || end <= start) return;
-        cDur.value = Math.round((end - start) / 60000);
+        cDur.value = Math.round((end - start) / 3600000 * 100) / 100;      // 시간 단위 (1.5 = 1시간 30분)
     }
     cStart.addEventListener('change', fillEnd);
     cStart.addEventListener('input', fillEnd);
