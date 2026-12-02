@@ -542,6 +542,23 @@ class LectureGuest(models.Model):
         return self.name[len(self.student_no):].strip()
 
 
+class CourseAccessSetting(models.Model):
+    """수강신청·문제 풀이를 할 수 있는 회원 유형 (한 줄만 쓴다). 줄이 없으면 정회원·강사 유형이 기본이다."""
+    DEFAULT_TYPES = ('medulab_member', 'medulab_parent', 'medulab_teacher', 'medulab_staff', 'teacher')
+
+    apply_types = models.JSONField('수강신청 가능한 회원 유형', default=list)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = '수강신청 권한 설정'
+        verbose_name_plural = '수강신청 권한 설정'
+
+    @classmethod
+    def allowed_types(cls):
+        row = cls.objects.filter(pk=1).first()
+        return set(row.apply_types) if row else set(cls.DEFAULT_TYPES)
+
+
 class MockExamResult(models.Model):
     """모의고사 제출 결과. 서버가 답을 다시 채점한 점수를 제출할 때마다 한 줄씩 남긴다."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='mock_results')

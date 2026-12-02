@@ -59,6 +59,7 @@ from .models import (
     OlympiadSubAnswer,
     RoadmapNode,
 )
+from . import course_access
 from . import mission_views
 from . import robot_views
 from .forms import (
@@ -865,7 +866,7 @@ def require_full_member_page(view_func):
         else:
             profile = getattr(user, 'profile', None)
             if not profile or not profile.can_learn:
-                messages.warning(request, '메듀랩 정회원·강사회원만 문제를 풀 수 있어요.')
+                messages.warning(request, course_access.denied_message())
                 response = redirect('home')
             else:
                 response = view_func(request, *args, **kwargs)
@@ -882,7 +883,7 @@ def require_learner(view_func):
             return view_func(request, *args, **kwargs)
         profile = getattr(user, 'profile', None)
         if not profile or not profile.can_learn:
-            messages.warning(request, '메듀랩 정회원·강사회원만 이용 가능합니다.')
+            messages.warning(request, course_access.denied_message())
             return redirect('home')
         return view_func(request, *args, **kwargs)
     return _wrapped
@@ -1684,6 +1685,7 @@ def student_course_list(request):
         "show_python_coding_filter": python_coding_filter,
         "show_robot_coding_filter": robot_coding_filter,
         "can_apply": can_apply,
+        "apply_permission_rows": course_access.permission_rows() if request.user.is_staff else [],
         "viewing_child": viewing_child,
         "sibling_links": sibling_links,
     })

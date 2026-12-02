@@ -59,6 +59,19 @@
         text-decoration: none;
     }
 
+    .perm-modal { display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, 0.65); align-items: center; justify-content: center; padding: 20px; }
+    .perm-modal.show { display: flex; }
+    .perm-box { width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 24px 22px 20px; border-radius: 18px; background: #12121a; border: 1px solid var(--course-border); color: #fff; text-align: left; }
+    .perm-box h3 { margin: 0 0 6px; font-size: 19px; }
+    .perm-box > p { margin: 0 0 14px; font-size: 13px; line-height: 1.6; color: rgba(255, 255, 255, 0.65); }
+    .perm-opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 7px; border: 1.5px solid var(--course-border); border-radius: 12px; cursor: pointer; font-size: 15px; font-weight: 700; }
+    .perm-opt:has(input:checked) { border-color: var(--neon-green); background: rgba(0, 255, 180, 0.08); }
+    .perm-opt input { width: 18px; height: 18px; accent-color: var(--neon-green); }
+    .perm-opt small { margin-left: auto; font-weight: 600; font-size: 12px; color: rgba(255, 255, 255, 0.55); white-space: nowrap; }
+    .perm-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .perm-actions button { flex: 1; padding: 12px; border: none; border-radius: 10px; font-weight: 800; font-size: 14px; cursor: pointer; background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .perm-actions button[type=submit] { background: var(--neon-green); color: #03140e; }
+
     .course-grid {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -341,6 +354,7 @@
         <div class="hero-admin-actions fade-in">
             <a href="{% url 'learning_program_create' %}" class="nav-link accent">+ 교육프로그램 추가</a>
             <a href="{% url 'program_type_list' %}" class="nav-link">📂 유형 관리</a>
+            <button type="button" class="nav-link" id="applyPermBtn" style="cursor:pointer;">🔐 수강신청 권한</button>
         </div>
         {% endif %}
 
@@ -479,6 +493,31 @@
 
 {% block extra_js %}
 {% if user.is_staff %}
+<div class="perm-modal" id="permModal" role="dialog" aria-modal="true" aria-labelledby="permTitle">
+    <form method="post" action="{% url 'apply_permission_save' %}" class="perm-box" id="permForm">
+        {% csrf_token %}
+        <h3 id="permTitle">🔐 수강신청 권한</h3>
+        <p>체크한 회원 유형만 교육 프로그램을 <b>수강신청하고 문제를 풀 수 있어요.</b> (관리자는 항상 가능) 승인이 필요한 유형(메듀랩 회원·강사 등)은 승인이 끝나야 해요. 체크를 해제하면 그 유형의 회원은 이미 신청한 과정도 열 수 없어요.</p>
+        {% for row in apply_permission_rows %}
+        <label class="perm-opt"><input type="checkbox" name="types" value="{{ row.code }}"{% if row.checked %} checked{% endif %}><span>{{ row.label }}</span><small>{{ row.count }}명{% if row.needs_approval %} · 승인 필요{% endif %}</small></label>
+        {% endfor %}
+        <div class="perm-actions">
+            <button type="button" id="permCancel">취소</button>
+            <button type="submit">저장</button>
+        </div>
+    </form>
+</div>
+<script>
+(() => {
+    const modal = document.getElementById('permModal');
+    document.getElementById('applyPermBtn').addEventListener('click', () => modal.classList.add('show'));
+    document.getElementById('permCancel').addEventListener('click', () => modal.classList.remove('show'));
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('show'); });
+    document.getElementById('permForm').addEventListener('submit', (e) => {
+        if (!modal.querySelector('input[name=types]:checked') && !confirm('체크한 유형이 없으면 관리자만 수강신청을 할 수 있어요. 저장할까요?')) e.preventDefault();
+    });
+})();
+</script>
 <script>
 (() => {
     const container = document.getElementById('program-filter-buttons');

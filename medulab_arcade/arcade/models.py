@@ -89,8 +89,12 @@ class UserProfile(models.Model):
 
     @property
     def can_learn(self):
-        """교육 프로그램 학습(문제 열람·답안 제출) 가능 여부: 메듀랩 정회원 + 강사회원"""
-        return self.is_full_member or (self.user_type == 'teacher' and self.is_approved)
+        """교육 프로그램 학습(수강신청·문제 열람·답안 제출) 가능 여부: 관리자가 '수강신청 권한'에서 허용한 회원 유형
+        (기본은 메듀랩 정회원과 강사회원). 승인이 필요한 유형은 승인이 끝나야 한다."""
+        from courses.models import CourseAccessSetting   # 관리자가 정한 수강신청 가능 유형
+        if self.user_type not in CourseAccessSetting.allowed_types():
+            return False
+        return self.is_approved or self.user_type not in self.FULL_ACCESS_TYPES
 
     @property
     def needs_approval(self):
