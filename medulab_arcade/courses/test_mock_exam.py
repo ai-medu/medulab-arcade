@@ -47,6 +47,27 @@ class ScoringTests(SimpleTestCase):
         self.assertEqual(mock_exam.grade(html, {'q1': '0'})[0], 50)
 
 
+class RangeAndPickTests(SimpleTestCase):
+    HTML = ''.join([
+        card('q1', 'range', '[문제1] 범위 · 50점', min='52', max='72'),
+        card('q2', 'pick', '[문제2] 고르기 · 50점', allowed='genre|distributor|runtime|rating', count='3'),
+    ])
+
+    def test_range_is_inclusive(self):
+        for value, ok in (('52', True), ('72.0', True), ('60.5', True), ('51.99', False), ('72.01', False), ('', False)):
+            self.assertEqual(mock_exam.grade(self.HTML, {'q1': value})[1], 1 if ok else 0, value)
+
+    def test_pick_needs_exact_count_unique_allowed_names(self):
+        for value, ok in (('genre, runtime, rating', True), ('Genre_IM runtime Rating', True),
+                          ('genre, runtime', False), ('genre, genre, runtime', False),
+                          ('genre, runtime, rating, distributor', False), ('genre, runtime, screens', False)):
+            self.assertEqual(mock_exam.grade(self.HTML, {'q2': value})[1], 1 if ok else 0, value)
+
+    def test_unknown_or_broken_question_is_wrong_not_an_error(self):
+        html = card('q1', 'mystery', '[문제1] · 10점') + card('q2', 'num', '[문제2] · 10점')
+        self.assertEqual(mock_exam.grade(html, {'q1': '1', 'q2': '1'})[:3], (0, 0, 2))
+
+
 class MockViewTests(TestCase):
     def setUp(self):
         self.program = LearningProgram.objects.create(name='AICE Junior 대비')

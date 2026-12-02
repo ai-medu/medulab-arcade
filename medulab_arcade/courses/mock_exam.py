@@ -58,14 +58,24 @@ def is_correct(question, given):
     if qtype == 'text':
         norm = re.sub(r'[,\s%]', '', given.lower())
         return any(all(t.lower() in norm for t in group.split('+')) for group in attrs.get('answer', '').split('|'))
+    if qtype == 'pick':   # 변수 이름 여러 개 고르기 : 개수가 맞고, 중복 없이, 허용된 이름만
+        words = [w for w in re.split(r'[^a-z_]+', given.lower().replace('_im', '')) if w]
+        allowed = attrs.get('allowed', '').split('|')
+        return (len(words) == int(attrs.get('count') or 0) and len(set(words)) == len(words)
+                and all(w in allowed for w in words))
     value = _number(given)
     if value is None:
         return False
-    if qtype == 'lt':
-        return 0 <= value < float(attrs['answer'])
-    if qtype == 'gt':
-        return float(attrs['answer']) < value <= 1
-    return abs(value - float(attrs['answer'])) <= float(attrs.get('tol') or 0)
+    try:
+        if qtype == 'range':   # 딥러닝 결과처럼 매번 달라지는 값 : 허용 범위 안이면 정답
+            return float(attrs['min']) <= value <= float(attrs['max'])
+        if qtype == 'lt':
+            return 0 <= value < float(attrs['answer'])
+        if qtype == 'gt':
+            return float(attrs['answer']) < value <= 1
+        return abs(value - float(attrs['answer'])) <= float(attrs.get('tol') or 0)
+    except (KeyError, ValueError):
+        return False   # 알 수 없는 문항 형식은 오답으로 처리 (서버 오류로 번지지 않게)
 
 
 def grade(explain_html, answers):
