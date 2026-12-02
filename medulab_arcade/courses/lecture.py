@@ -8,6 +8,7 @@
 import csv
 import re
 import secrets
+from datetime import timedelta
 import unicodedata
 
 from django import forms
@@ -210,27 +211,45 @@ def _teacher_field():
 
 class CreateForm(WindowForm):
     program = forms.ModelChoiceField(label="열어 줄 과정", queryset=LearningProgram.objects.order_by("name"))
-    name = forms.CharField(label="코드 이름", max_length=40, help_text="예: 이리공업고")
+    name = forms.CharField(label="코드 이름", max_length=40,
+                           widget=forms.TextInput(attrs={"placeholder": "예: 메듀랩"}))
     count = forms.IntegerField(label="코드 개수", min_value=1, max_value=30, initial=1,
-                               help_text="2개 이상이면 '이리공업고 1조, 2조 …'처럼 만들어요.")
-    unit = forms.ChoiceField(label="단위", choices=[("조", "조"), ("반", "반")])
+                               help_text="2개 이상이면 '메듀랩 1조, 2조 …'처럼 만들어요.")
+    unit = forms.ChoiceField(label="단위", choices=[("조", "조"), ("반", "반"), ("random", "임의 숫자 4자리")],
+                             help_text="'임의 숫자 4자리'는 '메듀랩 3817'처럼 번호를 맞히기 어렵게 만들어요.")
     max_guests = forms.IntegerField(label="코드당 최대 인원", min_value=1, max_value=500, initial=40)
-    add_random = forms.BooleanField(label="뒤에 임의의 숫자 4자리 붙이기 (추측 방지)", required=False)
+    duration = forms.IntegerField(label="사용 시간 (분)", min_value=1, max_value=1440, initial=60, required=False,
+                                  widget=forms.NumberInput(attrs={"step": 10, "list": "lcDurations"}),
+                                  help_text="시작 일시를 고르면 종료 일시가 자동으로 정해져요.")
+    end_at = forms.DateTimeField(label="종료 일시", required=False, widget=forms.DateTimeInput(
+        attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"))
     teachers = _teacher_field()
 
-    field_order = ["program", "name", "count", "unit", "max_guests", "start_at", "end_at", "add_random", "teachers"]
+    field_order = ["program", "name", "count", "unit", "max_guests", "duration", "start_at", "end_at", "teachers"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["teachers"].queryset = teacher_candidates()
 
+    def clean(self):
+        # 종료 일시를 비워 두면(자바스크립트를 못 쓸 때) 시작 일시 + 사용 시간으로 정한다
+        data = self.cleaned_data
+        if data.get("start_at") and not data.get("end_at") and not self.errors.get("end_at"):
+            if data.get("duration"):
+                data["end_at"] = data["start_at"] + timedelta(minutes=data["duration"])
+            else:
+                self.add_error("end_at", "종료 일시나 사용 시간을 적어 주세요.")
+        return super().clean()
+
     def codes(self):
         d = self.cleaned_data
         base = " ".join(d["name"].split())
-        names = [base] if d["count"] == 1 else [f"{base} {i}{d['unit']}" for i in range(1, d["count"] + 1)]
-        if d["add_random"]:
-            names = [f"{n} {secrets.randbelow(9000) + 1000}" for n in names]
-        return names
+        if d["unit"] == "random":                       # '메듀랩 3817' 처럼 서로 다른 임의 번호
+            numbers = set()
+            while len(numbers) < d["count"]:
+                numbers.add(secrets.randbelow(9000) + 1000)
+            return [f"{base} {n}" for n in sorted(numbers)]
+        return [base] if d["count"] == 1 else [f"{base} {i}{d['unit']}" for i in range(1, d["count"] + 1)]
 
 
 class EditForm(WindowForm):

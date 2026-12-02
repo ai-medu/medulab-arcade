@@ -238,6 +238,36 @@ class LectureCodeManageTests(TestCase):
         for c in made:
             self.assertEqual(list(c.teachers.all()), [self.teacher])
 
+    def test_end_is_filled_from_duration_when_left_empty(self):
+        self.post(action='create', program=self.program.id, name='자동', count=1, unit='조', max_guests=30,
+                  duration=90, start_at='2026-12-10T09:00', end_at='')
+        made = LectureCode.objects.get(code='자동')
+        self.assertEqual(timezone.localtime(made.end_at).strftime('%H:%M'), '10:30')
+        res = self.post(action='create', program=self.program.id, name='실패', count=1, unit='조', max_guests=30,
+                        duration='', start_at='2026-12-10T09:00', end_at='')
+        self.assertContains(res, '종료 일시나 사용 시간을 적어 주세요')
+        self.assertFalse(LectureCode.objects.filter(code='실패').exists())
+
+    def test_random_unit_makes_unique_four_digit_codes(self):
+        self.post(action='create', program=self.program.id, name='메듀랩', count=5, unit='random', max_guests=30,
+                  duration=60, start_at='2026-12-10T09:00', end_at='2026-12-10T10:00')
+        codes = list(LectureCode.objects.filter(code__startswith='메듀랩 ').values_list('code', flat=True))
+        self.assertEqual(len(codes), 5)
+        self.assertEqual(len(set(codes)), 5)
+        for c in codes:
+            self.assertRegex(c, r'^메듀랩 \d{4}$')
+
+    def test_create_modal_has_new_labels_fields_and_script(self):
+        page = self.client.get(self.url).content.decode()
+        self.assertIn('placeholder="예: 메듀랩"', page)
+        self.assertIn('메듀랩 1조, 2조 …', page)
+        self.assertNotIn('이리공업고 1조, 2조', page)
+        self.assertIn('임의 숫자 4자리', page)
+        self.assertNotIn('add_random', page)
+        self.assertLess(page.index('for="id_max_guests"'), page.index('for="id_duration"'))
+        self.assertLess(page.index('for="id_duration"'), page.index('for="id_start_at"'))
+        self.assertIn('function fillEnd()', page)
+
     def test_create_ignores_non_teacher_choices_and_reopens_modal_on_error(self):
         student = User.objects.create_user('학생', password='x')
         res = self.post(action='create', program=self.program.id, name='새학교', count=1, unit='조',

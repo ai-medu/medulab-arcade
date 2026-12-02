@@ -121,10 +121,8 @@
         {{ form.non_field_errors }}
         <div class="lc-grid">
             {% for field in form %}
-            <div{% if field.name == "teachers" or field.name == "add_random" %} class="lc-wide{% if field.name == 'teachers' %} lc-checks{% endif %}"{% endif %}>
-                {% if field.name == "add_random" %}
-                    <label>{{ field }} {{ field.label }}</label>
-                {% elif field.name == "teachers" %}
+            <div{% if field.name == "teachers" %} class="lc-wide lc-checks"{% endif %}>
+                {% if field.name == "teachers" %}
                     <label>{{ field.label }}</label>{{ field }}
                     {% if not field.field.queryset.exists %}<small>배치할 수 있는 승인된 강사가 없어요.</small>{% endif %}
                 {% else %}
@@ -135,6 +133,7 @@
             </div>
             {% endfor %}
         </div>
+        <datalist id="lcDurations"><option value="30"><option value="50"><option value="60"><option value="90"><option value="120"><option value="180"><option value="240"></datalist>
         <div class="lc-foot">
             <button type="button" class="lc-btn gray lc-cancel">취소</button>
             <button type="submit" class="lc-btn">코드 만들기</button>
@@ -179,6 +178,24 @@
     document.querySelectorAll('.lc-cancel').forEach(function (b) { b.addEventListener('click', close); });
     [create, edit].forEach(function (m) { m.addEventListener('mousedown', function (e) { if (e.target === m) close(); }); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    // 시작 일시를 고르거나 사용 시간을 바꾸면 종료 일시를 자동으로 채우고, 종료 일시를 직접 고치면 사용 시간을 다시 계산한다
+    var cStart = document.getElementById('id_start_at'), cEnd = document.getElementById('id_end_at'), cDur = document.getElementById('id_duration');
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+    function fillEnd() {
+        var minutes = parseInt(cDur.value, 10), start = new Date(cStart.value);
+        if (!cStart.value || isNaN(start) || !(minutes > 0)) return;
+        cEnd.value = fmt(new Date(start.getTime() + minutes * 60000));
+    }
+    function fillDuration() {
+        var start = new Date(cStart.value), end = new Date(cEnd.value);
+        if (!cStart.value || !cEnd.value || isNaN(start) || isNaN(end) || end <= start) return;
+        cDur.value = Math.round((end - start) / 60000);
+    }
+    cStart.addEventListener('change', fillEnd);
+    cStart.addEventListener('input', fillEnd);
+    cDur.addEventListener('input', fillEnd);
+    cEnd.addEventListener('change', fillDuration);
     var bulk = document.getElementById('lcBulk'), hint = document.getElementById('lcBulkHint');
     function syncBulk() {
         var n = document.querySelectorAll('input[name="ids"]:checked').length;
