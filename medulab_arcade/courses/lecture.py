@@ -19,7 +19,7 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -413,7 +413,8 @@ def _my_codes(request):
 
 def _mock_columns(lecture):
     """점수표에 보여 줄 모의고사 항목 (이 과정의 '모의고사' 단원, 특강 학생에게 열린 것만)"""
-    items = (Item.objects.filter(chapter__program=lecture.program, chapter__title__contains="모의고사")
+    items = (Item.objects.filter(chapter__program=lecture.program, chapter__title__contains="모의고사",
+                                 explain_html__contains='data-qid=')          # 채점할 문항이 있는 항목만
              .filter(Q(is_hidden=False) & (Q(audience="") | Q(audience__contains=",lecture_guest,")))
              .order_by("chapter__number", "number", "id"))
     columns = []
@@ -469,6 +470,23 @@ def code_detail(request, pk):
                    "submitted": submitted, "averages": averages,
                    "teacher_names": [t.profile.display_name for t in lecture.teachers.select_related("profile")],
                    "is_staff_view": _staff(request.user)})
+
+
+@login_required
+def mock_analysis_view(request, pk, item_id):
+    """모의고사 한 회차를 문항별로 분석한 화면 (관리자 또는 담당 강사)"""
+    from . import mock_analysis
+    lecture = get_object_or_404(LectureCode.objects.select_related("program"), pk=pk)
+    if not can_view(request.user, lecture):
+        messages.warning(request, "관리자와 담당 강사만 볼 수 있어요.")
+        return redirect("home")
+    columns = _mock_columns(lecture)
+    item = next((c for c in columns if c.id == item_id), None)
+    if item is None:
+        raise Http404("이 코드에서 볼 수 있는 모의고사가 아니에요.")
+    return render(request, "learning_program/lecture_mock_analysis.html", {
+        "lecture": lecture, "item": item, "columns": columns,
+        "data": mock_analysis.analyze(lecture, item)})
 
 
 @login_required

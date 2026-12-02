@@ -88,6 +88,7 @@ urlpatterns = [
     path('lecture-codes/', lecture.code_list, name='lecture_code_list'),
     path('lecture-codes/<int:pk>/', lecture.code_detail, name='lecture_code_detail'),
     path('lecture-codes/<int:pk>/scores.csv', lecture.code_scores_csv, name='lecture_code_scores_csv'),
+    path('lecture-codes/<int:pk>/mock/<int:item_id>/', lecture.mock_analysis_view, name='lecture_mock_analysis'),
     path('api/mock-submit/', mock_exam.mock_submit, name='mock_submit'),
     path('chapter/<int:chapter_id>/reorder/', mock_exam.chapter_reorder, name='chapter_reorder'),
     path('api/trace/', views.trace_code, name='trace_code'),
