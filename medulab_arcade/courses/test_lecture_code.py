@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from courses.models import Chapter, Item, LearningProgram, LectureCode, LectureGuest, UserProgress
+from courses.models import Chapter, Item, LearningProgram, LectureCode, LectureGuest, MockExamResult, UserProgress
 
 
 class LectureCodeTests(TestCase):
@@ -264,18 +264,49 @@ class LectureCodeManageTests(TestCase):
         self.code.refresh_from_db()
         self.assertTrue(self.code.is_active)
 
-    def test_row_delete_only_without_students(self):
+    def test_row_delete_removes_unused_code(self):
         self.post(action='delete:%d' % self.code.id)
         self.assertFalse(LectureCode.objects.filter(pk=self.code.pk).exists())
+
+    def test_row_delete_with_students_needs_the_code_to_be_closed_and_removes_their_records(self):
         now = timezone.now()
         used = LectureCode.objects.create(code='사용중', code_key='사용중', program=self.program,
                                           start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=1))
+        chapter = Chapter.objects.create(program=self.program, number=1, title='단원')
+        item = Item.objects.create(chapter=chapter, number=1, key='k', title='문항', item_type='objective')
+        member = User.objects.create_user('정회원', password='x')
         self.client.logout()
         self.client.post(reverse('lecture_enter'), {'code': '사용중', 'student_no': '2101', 'name': '홍길동'})
+        guest_user = User.objects.get(lecture_guest__lecture=used)
+        MockExamResult.objects.create(user=guest_user, item=item, score=70, correct=9, total=13)
         self.client.force_login(self.admin)
-        res = self.post(action='delete:%d' % used.id)
+        self.post(action='delete:%d' % used.id)                           # 이용 중이라 막힌다
         self.assertTrue(LectureCode.objects.filter(pk=used.pk).exists())
-        self.assertContains(self.client.get(self.url), '지울 수 없어요')
+        self.assertContains(self.client.get(self.url), '이용 중이라 지울 수 없어요')
+        self.post(action='toggle:%d' % used.id)                           # 끄고 나면 지울 수 있다
+        res = self.post(action='delete:%d' % used.id)
+        self.assertFalse(LectureCode.objects.filter(pk=used.pk).exists())
+        self.assertFalse(User.objects.filter(pk=guest_user.pk).exists())
+        self.assertFalse(MockExamResult.objects.exists())
+        self.assertTrue(User.objects.filter(pk=member.pk).exists())       # 일반 회원은 그대로
+        self.assertContains(self.client.get(self.url), '학생 1명의 기록도 함께 지웠어요')
+
+    def test_ended_code_with_students_can_be_deleted_directly(self):
+        now = timezone.now()
+        ended = LectureCode.objects.create(code='끝난코드', code_key='끝난코드', program=self.program,
+                                           start_at=now - timedelta(hours=3), end_at=now - timedelta(hours=1))
+        user = User.objects.create_user('임시', password='x')
+        LectureGuest.objects.create(lecture=ended, user=user, name='2101 홍길동', name_key='2101홍길동')
+        self.post(action='delete:%d' % ended.id)
+        self.assertFalse(LectureCode.objects.filter(pk=ended.pk).exists())
+        self.assertFalse(User.objects.filter(pk=user.pk).exists())
+
+    def test_modal_fields_are_ordered_program_max_guests_start_end(self):
+        page = self.client.get(self.url).content.decode()
+        for first, second in (('id_edit-program', 'id_edit-max_guests'), ('id_edit-max_guests', 'id_edit-start_at'),
+                              ('id_edit-start_at', 'id_edit-end_at'), ('id_program', 'id_max_guests'),
+                              ('id_max_guests', 'id_start_at'), ('id_start_at', 'id_end_at')):
+            self.assertLess(page.index('for="%s"' % first), page.index('for="%s"' % second), (first, second))
 
     def test_edit_changes_every_field_and_teachers(self):
         self.code.teachers.add(self.teacher)

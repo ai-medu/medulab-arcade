@@ -218,7 +218,7 @@ class CreateForm(WindowForm):
     add_random = forms.BooleanField(label="뒤에 임의의 숫자 4자리 붙이기 (추측 방지)", required=False)
     teachers = _teacher_field()
 
-    field_order = ["program", "name", "count", "unit", "start_at", "end_at", "max_guests", "add_random", "teachers"]
+    field_order = ["program", "name", "count", "unit", "max_guests", "start_at", "end_at", "add_random", "teachers"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -241,7 +241,7 @@ class EditForm(WindowForm):
     is_active = forms.BooleanField(label="사용 (끄면 바로 차단)", required=False)
     teachers = _teacher_field()
 
-    field_order = ["code", "program", "start_at", "end_at", "max_guests", "is_active", "teachers"]
+    field_order = ["code", "program", "max_guests", "start_at", "end_at", "is_active", "teachers"]
 
     def __init__(self, *args, lecture_id=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -321,12 +321,15 @@ def code_list(request):
                 lecture.is_active = not lecture.is_active
                 lecture.save(update_fields=["is_active"])
                 messages.success(request, f"'{lecture.code}' 코드를 {'켰어요' if lecture.is_active else '껐어요'}.")
-            elif lecture.n:
-                messages.warning(request, f"'{lecture.code}'에는 입장한 학생 {lecture.n}명의 기록이 있어 지울 수 없어요. "
-                                          "대신 끄기를 사용해 주세요.")
+            elif lecture.n and lecture.is_open():
+                messages.warning(request, f"'{lecture.code}'은(는) 지금 이용 중이라 지울 수 없어요. 먼저 끄기를 누른 뒤 지워 주세요.")
             else:
-                lecture.delete()
-                messages.success(request, f"'{lecture.code}' 코드를 지웠어요.")
+                with transaction.atomic():
+                    # 입장한 학생의 임시 계정과 그 학습·점수 기록도 함께 지운다 (회원 계정은 건드리지 않는다)
+                    User.objects.filter(lecture_guest__lecture=lecture).delete()
+                    lecture.delete()
+                messages.success(request, f"'{lecture.code}' 코드를 지웠어요." + (
+                    f" 입장했던 학생 {lecture.n}명의 기록도 함께 지웠어요." if lecture.n else ""))
             return redirect("lecture_code_list")
         else:
             ids = [i for i in request.POST.getlist("ids") if i.isdigit()]
@@ -360,7 +363,7 @@ def code_list(request):
                 n = LectureCode.objects.filter(id__in=list(unused)).delete()[0]
                 skipped = len(ids) - n
                 messages.success(request, f"{n}개를 지웠어요." + (
-                    f" 입장한 학생이 있는 {skipped}개는 남겨 두었어요(끄기를 사용하세요)." if skipped else ""))
+                    f" 입장한 학생이 있는 {skipped}개는 남겨 두었어요(한 줄의 삭제 버튼으로 지울 수 있어요)." if skipped else ""))
                 return redirect("lecture_code_list")
     codes = list(LectureCode.objects.select_related("program").prefetch_related("teachers__profile")
                  .annotate(guest_count=Count("guests")).order_by("-start_at", "id"))

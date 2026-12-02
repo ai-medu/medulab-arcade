@@ -76,7 +76,7 @@
                             <td class="rowact">
                                 <button type="submit" name="action" value="toggle:{{ c.id }}" class="lc-mini {% if c.is_active %}off{% else %}on{% endif %}" title="{% if c.is_active %}끄면 학생이 바로 입장할 수 없어요{% else %}다시 입장할 수 있게 해요{% endif %}">{% if c.is_active %}끄기{% else %}켜기{% endif %}</button>
                                 <button type="button" class="lc-mini lc-edit" data-id="{{ c.id }}" data-code="{{ c.code }}" data-program="{{ c.program_id }}" data-start="{{ c.start_input }}" data-end="{{ c.end_input }}" data-max="{{ c.max_guests }}" data-active="{{ c.is_active|yesno:'1,0' }}" data-teachers="{{ c.teacher_ids }}">수정</button>
-                                <button type="submit" name="action" value="delete:{{ c.id }}" class="lc-mini del" onclick="return confirm('{{ c.code|escapejs }} 코드를 지울까요? (입장한 학생이 있으면 지울 수 없어요)')">삭제</button>
+                                <button type="submit" name="action" value="delete:{{ c.id }}" class="lc-mini del" onclick="return confirm({% if c.guest_count %}'{{ c.code|escapejs }} 코드를 지울까요?\n\n입장한 학생 {{ c.guest_count }}명과 그 학생들의 학습·점수 기록도 모두 지워지고, 되돌릴 수 없어요.'{% else %}'{{ c.code|escapejs }} 코드를 지울까요?'{% endif %})">삭제</button>
                             </td>
                         </tr>
                     {% empty %}
@@ -106,7 +106,7 @@
                 <button class="lc-btn" type="submit" name="action" value="window">선택한 코드 시간 바꾸기</button>
                 <button class="lc-btn gray" type="submit" name="action" value="on">켜기</button>
                 <button class="lc-btn gray" type="submit" name="action" value="off">끄기(바로 차단)</button>
-                <button class="lc-btn red" type="submit" name="action" value="delete" onclick="return confirm('입장한 학생이 없는 선택 코드를 지울까요?')">삭제</button>
+                <button class="lc-btn red" type="submit" name="action" value="delete" onclick="return confirm('입장한 학생이 없는 선택 코드를 지울까요? (학생이 있는 코드는 한 줄의 삭제 버튼으로 지워요)')">삭제</button>
             </div>
             </div>
         </form>
