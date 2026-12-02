@@ -269,7 +269,7 @@ def code_list(request):
     form = CreateForm()
     edit_form = EditForm(prefix="edit")
     window = WindowForm(prefix="bulk")
-    open_modal, edit_id = "", None
+    open_modal, edit_id, checked_ids = "", None, []
     if request.method == "POST":
         action = request.POST.get("action") or ""
         if action == "create":
@@ -336,6 +336,7 @@ def code_list(request):
                 return redirect("lecture_code_list")
             if action == "window":
                 window = WindowForm(request.POST, prefix="bulk")
+                checked_ids = ids          # 오류가 있으면 체크와 '한꺼번에 바꾸기' 메뉴를 그대로 보여 준다
                 if window.is_valid():
                     n = selected.update(**window.cleaned_data)
                     messages.success(request, f"{n}개 코드의 이용 시간을 바꿨어요.")
@@ -369,7 +370,7 @@ def code_list(request):
         c.teacher_ids = ",".join(str(t.pk) for t in c.teachers.all())
     return render(request, "learning_program/lecture_codes.html", {
         "form": form, "edit_form": edit_form, "window": window, "codes": codes,
-        "open_modal": open_modal, "edit_id": edit_id,
+        "open_modal": open_modal, "edit_id": edit_id, "checked_ids": checked_ids,
         "entry_url": request.build_absolute_uri("/lecture/"),
         "teachers": [(t.pk, _teacher_label(t)) for t in teacher_candidates()],
     })

@@ -308,6 +308,21 @@ class LectureCodeManageTests(TestCase):
         same = self.post(**dict(base, **{'edit-code': '이리공업고1조'}))     # 자기 자신과 같은 코드는 괜찮다
         self.assertEqual(same.status_code, 302)
 
+    def test_bulk_panel_is_hidden_until_codes_are_checked_and_row_buttons_skip_validation(self):
+        page = self.client.get(self.url)
+        self.assertContains(page, 'id="lcBulk" class="lc-bulk" hidden')
+        self.assertContains(page, '<form method="post" novalidate>')       # 한 줄 버튼이 아래 필수 칸에 막히지 않는다
+
+    def test_bulk_window_error_keeps_checked_codes_and_panel(self):
+        now = timezone.now()
+        other = LectureCode.objects.create(code='둘째', code_key='둘째', program=self.program,
+                                           start_at=now, end_at=now + timedelta(hours=1))
+        res = self.post(action='window', ids=[self.code.id, other.id])      # 시간을 비워서 보냄
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'data-keep="1"')
+        self.assertContains(res, 'value="%d" checked' % self.code.id)
+        self.assertContains(res, 'value="%d" checked' % other.id)
+
     def test_only_staff_can_use_row_actions(self):
         t = self.teacher
         self.client.force_login(t)

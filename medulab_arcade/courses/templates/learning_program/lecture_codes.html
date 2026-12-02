@@ -41,6 +41,9 @@
     .lc-checks label { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 0; cursor: pointer; }
     .lc-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
     .lc-note { margin: 0 0 12px; font-size: 13px; color: var(--text-secondary); }
+    .lc-hint { margin: 14px 0 0; font-size: 13px; color: var(--text-secondary); }
+    .lc-bulk[hidden] { display: none; }
+    .lc-bulk { margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--border); }
 </style>
 {% endblock %}
 
@@ -55,7 +58,7 @@
 
     <div class="lc-card">
         <h2>코드 목록</h2>
-        <form method="post">
+        <form method="post" novalidate>
             {% csrf_token %}
             <div class="lc-scroll">
                 <table>
@@ -63,7 +66,7 @@
                     <tbody>
                     {% for c in codes %}
                         <tr{% if not c.is_active %} class="is-off"{% endif %}>
-                            <td><input type="checkbox" name="ids" value="{{ c.id }}"></td>
+                            <td><input type="checkbox" name="ids" value="{{ c.id }}"{% if c.id|stringformat:"s" in checked_ids %} checked{% endif %}></td>
                             <td><a href="{% url 'lecture_code_detail' c.id %}">{{ c.code }}</a></td>
                             <td>{{ c.program.name }}</td>
                             <td>{{ c.start_at|date:"m/d(D) H:i" }} ~ {{ c.end_at|date:"m/d(D) H:i" }}</td>
@@ -82,7 +85,9 @@
                     </tbody>
                 </table>
             </div>
-            <h2 style="margin-top:22px;font-size:15px;">선택한 코드 한꺼번에 바꾸기</h2>
+            <p class="lc-hint" id="lcBulkHint">코드를 <b>2개 이상</b> 체크하면 담당 강사 배치, 시간 변경 같은 한꺼번에 바꾸기 메뉴가 나와요.</p>
+            <div id="lcBulk" class="lc-bulk"{% if checked_ids %} data-keep="1"{% else %} hidden{% endif %}>
+            <h2 style="margin-top:22px;font-size:15px;">선택한 코드 <span id="lcBulkCount">{{ checked_ids|length }}</span>개 한꺼번에 바꾸기</h2>
             {{ window.non_field_errors }}
             <div class="lc-actions" style="margin-top:6px;">
                 <div>
@@ -102,6 +107,7 @@
                 <button class="lc-btn gray" type="submit" name="action" value="on">켜기</button>
                 <button class="lc-btn gray" type="submit" name="action" value="off">끄기(바로 차단)</button>
                 <button class="lc-btn red" type="submit" name="action" value="delete" onclick="return confirm('입장한 학생이 없는 선택 코드를 지울까요?')">삭제</button>
+            </div>
             </div>
         </form>
     </div>
@@ -173,10 +179,22 @@
     document.querySelectorAll('.lc-cancel').forEach(function (b) { b.addEventListener('click', close); });
     [create, edit].forEach(function (m) { m.addEventListener('mousedown', function (e) { if (e.target === m) close(); }); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    var bulk = document.getElementById('lcBulk'), hint = document.getElementById('lcBulkHint');
+    function syncBulk() {
+        var n = document.querySelectorAll('input[name="ids"]:checked').length;
+        var failed = bulk.dataset.keep === '1';               // 입력 오류로 다시 열린 경우에는 계속 보여 준다
+        document.getElementById('lcBulkCount').textContent = n;
+        bulk.hidden = n < 2 && !failed;
+        hint.hidden = !bulk.hidden;
+        if (n >= 2) bulk.dataset.keep = '';
+    }
     document.getElementById('lcAll').addEventListener('change', function () {
         var on = this.checked;
         document.querySelectorAll('input[name="ids"]').forEach(function (b) { b.checked = on; });
+        syncBulk();
     });
+    document.querySelectorAll('input[name="ids"]').forEach(function (b) { b.addEventListener('change', syncBulk); });
+    syncBulk();
     document.querySelectorAll('.lc-edit').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var d = btn.dataset, f = edit.querySelector('form');
