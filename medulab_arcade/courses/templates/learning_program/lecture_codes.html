@@ -4,56 +4,54 @@
 
 {% block extra_css %}
 <style>
-    .lc { max-width: 1100px; margin: 24px auto 60px; padding: 0 16px; color: var(--text-primary); }
-    .lc h1 { font-size: 24px; margin: 0 0 6px; }
+    .lc { max-width: 1180px; margin: 24px auto 60px; padding: 0 16px; color: var(--text-primary); }
+    .lc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .lc h1 { font-size: 24px; margin: 0; }
     .lc-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-top: 16px; }
     .lc-card h2 { font-size: 17px; margin: 0 0 12px; }
-    .lc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     .lc label { display: block; font-size: 13px; font-weight: 800; margin-bottom: 4px; }
-    .lc input:not([type=checkbox]), .lc select { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 9px; border: 1px solid #94a3b8; background: #fff; color: #0f172a; }
+    .lc input:not([type=checkbox]):not([type=radio]), .lc select { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 9px; border: 1px solid #94a3b8; background: #fff; color: #0f172a; }
     .lc small { color: var(--text-secondary); display: block; margin-top: 3px; }
-    .lc-btn { border: none; border-radius: 9px; padding: 9px 16px; background: #2563eb; color: #fff; font-weight: 800; cursor: pointer; }
+    .lc-btn { border: none; border-radius: 9px; padding: 9px 16px; background: #2563eb; color: #fff; font-weight: 800; cursor: pointer; font-size: 14px; }
     .lc-btn.gray { background: #64748b; }
     .lc-btn.red { background: #dc2626; }
+    .lc-btn.big { padding: 11px 20px; font-size: 15px; }
+    .lc-mini { border: 1px solid var(--border); border-radius: 8px; padding: 6px 11px; background: transparent; color: var(--text-primary); font-weight: 800; font-size: 13px; cursor: pointer; }
+    .lc-mini.on { border-color: #16a34a; color: #16a34a; }
+    .lc-mini.off { border-color: #f59e0b; color: #d97706; }
+    .lc-mini.del { border-color: #dc2626; color: #dc2626; }
     .lc-scroll { overflow-x: auto; }
     .lc table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .lc th, .lc td { border-bottom: 1px solid var(--border); padding: 9px 8px; text-align: left; white-space: nowrap; }
     .lc td a { color: #2563eb; font-weight: 800; }
+    .lc td.rowact { display: flex; gap: 6px; align-items: center; }
+    .lc tr.is-off td { opacity: .6; }
     .lc-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 14px; }
     .lc-actions div { min-width: 190px; }
     .lc-msg { background: #dcfce7; color: #166534; border-radius: 10px; padding: 11px 14px; margin-top: 12px; font-weight: 700; }
-    .errorlist { color: #dc2626; padding-left: 16px; margin: 4px 0; font-size: 13px; }
+    .errorlist { color: #dc2626; padding-left: 16px; margin: 4px 0; font-size: 13px; list-style: none; }
+
+    .lc-modal { display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, .6); align-items: center; justify-content: center; padding: 16px; }
+    .lc-modal.show { display: flex; }
+    .lc-box { width: 100%; max-width: 640px; max-height: 100%; overflow-y: auto; box-sizing: border-box; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border); border-radius: 18px; padding: 22px 22px 18px; }
+    .lc-box h2 { margin: 0 0 14px; font-size: 19px; }
+    .lc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .lc-wide { grid-column: 1 / -1; }
+    .lc-checks > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; max-height: 150px; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; }
+    .lc-checks label { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 0; cursor: pointer; }
+    .lc-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .lc-note { margin: 0 0 12px; font-size: 13px; color: var(--text-secondary); }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="lc">
-    <h1>🎟️ 특강 입장 코드</h1>
-    <div>학생 입장 주소 : <b>{{ entry_url }}</b> — 학생은 회원가입 없이 코드, 학년반번호, 이름만 적으면 돼요.</div>
-    {% for message in messages %}<div class="lc-msg">{{ message }}</div>{% endfor %}
-
-    <div class="lc-card">
-        <h2>새 코드 만들기</h2>
-        <form method="post">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="create">
-            {{ form.non_field_errors }}
-            <div class="lc-grid">
-                {% for field in form %}
-                <div>
-                    {% if field.name == "add_random" %}
-                        <label>{{ field }} {{ field.label }}</label>
-                    {% else %}
-                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-                    {% endif %}
-                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
-                    {{ field.errors }}
-                </div>
-                {% endfor %}
-            </div>
-            <div class="lc-actions"><button class="lc-btn" type="submit">코드 만들기</button></div>
-        </form>
+    <div class="lc-head">
+        <h1>🎟️ 특강 입장 코드</h1>
+        <button type="button" class="lc-btn big" id="lcOpenCreate">+ 새 코드 만들기</button>
     </div>
+    <div style="margin-top:8px;">학생 입장 주소 : <b>{{ entry_url }}</b> — 학생은 회원가입 없이 코드, 학년반번호, 이름만 적으면 돼요.</div>
+    {% for message in messages %}<div class="lc-msg">{{ message }}</div>{% endfor %}
 
     <div class="lc-card">
         <h2>코드 목록</h2>
@@ -61,10 +59,10 @@
             {% csrf_token %}
             <div class="lc-scroll">
                 <table>
-                    <thead><tr><th><input type="checkbox" id="lcAll" title="모두 선택"></th><th>코드</th><th>과정</th><th>이용 시간</th><th>상태</th><th>입장 인원</th><th>담당 강사</th></tr></thead>
+                    <thead><tr><th><input type="checkbox" id="lcAll" title="모두 선택"></th><th>코드</th><th>과정</th><th>이용 시간</th><th>상태</th><th>입장 인원</th><th>담당 강사</th><th>관리</th></tr></thead>
                     <tbody>
                     {% for c in codes %}
-                        <tr>
+                        <tr{% if not c.is_active %} class="is-off"{% endif %}>
                             <td><input type="checkbox" name="ids" value="{{ c.id }}"></td>
                             <td><a href="{% url 'lecture_code_detail' c.id %}">{{ c.code }}</a></td>
                             <td>{{ c.program.name }}</td>
@@ -72,15 +70,21 @@
                             <td>{{ c.status_label }}</td>
                             <td>{{ c.guest_count }} / {{ c.max_guests }}</td>
                             <td>{% for t in c.teachers.all %}{{ t.profile.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span style="color:var(--text-secondary)">-</span>{% endfor %}</td>
+                            <td class="rowact">
+                                <button type="submit" name="action" value="toggle:{{ c.id }}" class="lc-mini {% if c.is_active %}off{% else %}on{% endif %}" title="{% if c.is_active %}끄면 학생이 바로 입장할 수 없어요{% else %}다시 입장할 수 있게 해요{% endif %}">{% if c.is_active %}끄기{% else %}켜기{% endif %}</button>
+                                <button type="button" class="lc-mini lc-edit" data-id="{{ c.id }}" data-code="{{ c.code }}" data-program="{{ c.program_id }}" data-start="{{ c.start_input }}" data-end="{{ c.end_input }}" data-max="{{ c.max_guests }}" data-active="{{ c.is_active|yesno:'1,0' }}" data-teachers="{{ c.teacher_ids }}">수정</button>
+                                <button type="submit" name="action" value="delete:{{ c.id }}" class="lc-mini del" onclick="return confirm('{{ c.code|escapejs }} 코드를 지울까요? (입장한 학생이 있으면 지울 수 없어요)')">삭제</button>
+                            </td>
                         </tr>
                     {% empty %}
-                        <tr><td colspan="7">아직 만든 코드가 없어요.</td></tr>
+                        <tr><td colspan="8">아직 만든 코드가 없어요. 오른쪽 위의 <b>+ 새 코드 만들기</b>를 눌러 주세요.</td></tr>
                     {% endfor %}
                     </tbody>
                 </table>
             </div>
+            <h2 style="margin-top:22px;font-size:15px;">선택한 코드 한꺼번에 바꾸기</h2>
             {{ window.non_field_errors }}
-            <div class="lc-actions">
+            <div class="lc-actions" style="margin-top:6px;">
                 <div>
                     <label>담당 강사 (강사회원·메듀랩 강사)</label>
                     <select name="teacher">
@@ -102,10 +106,94 @@
         </form>
     </div>
 </div>
+
+<div class="lc-modal{% if open_modal == 'create' %} show{% endif %}" id="lcCreateModal" role="dialog" aria-modal="true" aria-labelledby="lcCreateTitle">
+    <form method="post" class="lc-box lc">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <h2 id="lcCreateTitle">새 코드 만들기</h2>
+        {{ form.non_field_errors }}
+        <div class="lc-grid">
+            {% for field in form %}
+            <div{% if field.name == "teachers" or field.name == "add_random" %} class="lc-wide{% if field.name == 'teachers' %} lc-checks{% endif %}"{% endif %}>
+                {% if field.name == "add_random" %}
+                    <label>{{ field }} {{ field.label }}</label>
+                {% elif field.name == "teachers" %}
+                    <label>{{ field.label }}</label>{{ field }}
+                    {% if not field.field.queryset.exists %}<small>배치할 수 있는 승인된 강사가 없어요.</small>{% endif %}
+                {% else %}
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                {% endif %}
+                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                {{ field.errors }}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="lc-foot">
+            <button type="button" class="lc-btn gray lc-cancel">취소</button>
+            <button type="submit" class="lc-btn">코드 만들기</button>
+        </div>
+    </form>
+</div>
+
+<div class="lc-modal{% if open_modal == 'edit' %} show{% endif %}" id="lcEditModal" role="dialog" aria-modal="true" aria-labelledby="lcEditTitle">
+    <form method="post" class="lc-box lc">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="edit">
+        <input type="hidden" name="id" id="lcEditId" value="{{ edit_id|default:'' }}">
+        <h2 id="lcEditTitle">코드 수정</h2>
+        {{ edit_form.non_field_errors }}
+        <div class="lc-grid">
+            {% for field in edit_form %}
+            <div{% if field.name == "teachers" or field.name == "code" or field.name == "is_active" %} class="lc-wide{% if field.name == 'teachers' %} lc-checks{% endif %}"{% endif %}>
+                {% if field.name == "is_active" %}
+                    <label>{{ field }} {{ field.label }}</label>
+                {% elif field.name == "teachers" %}
+                    <label>{{ field.label }}</label>{{ field }}
+                {% else %}
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                {% endif %}
+                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                {{ field.errors }}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="lc-foot">
+            <button type="button" class="lc-btn gray lc-cancel">취소</button>
+            <button type="submit" class="lc-btn">저장</button>
+        </div>
+    </form>
+</div>
+
 <script>
-document.getElementById('lcAll').addEventListener('change', function () {
-    var on = this.checked;
-    document.querySelectorAll('input[name="ids"]').forEach(function (b) { b.checked = on; });
-});
+(function () {
+    var create = document.getElementById('lcCreateModal'), edit = document.getElementById('lcEditModal');
+    function close() { create.classList.remove('show'); edit.classList.remove('show'); }
+    document.getElementById('lcOpenCreate').addEventListener('click', function () { create.classList.add('show'); });
+    document.querySelectorAll('.lc-cancel').forEach(function (b) { b.addEventListener('click', close); });
+    [create, edit].forEach(function (m) { m.addEventListener('mousedown', function (e) { if (e.target === m) close(); }); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    document.getElementById('lcAll').addEventListener('change', function () {
+        var on = this.checked;
+        document.querySelectorAll('input[name="ids"]').forEach(function (b) { b.checked = on; });
+    });
+    document.querySelectorAll('.lc-edit').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var d = btn.dataset, f = edit.querySelector('form');
+            document.getElementById('lcEditId').value = d.id;
+            document.getElementById('lcEditTitle').textContent = d.code + ' 수정';
+            f.elements['edit-code'].value = d.code;
+            f.elements['edit-program'].value = d.program;
+            f.elements['edit-start_at'].value = d.start;
+            f.elements['edit-end_at'].value = d.end;
+            f.elements['edit-max_guests'].value = d.max;
+            f.elements['edit-is_active'].checked = d.active === '1';
+            var ids = d.teachers ? d.teachers.split(',') : [];
+            edit.querySelectorAll('input[name="edit-teachers"]').forEach(function (c) { c.checked = ids.indexOf(c.value) >= 0; });
+            f.querySelectorAll('.errorlist').forEach(function (e) { e.remove(); });
+            edit.classList.add('show');
+        });
+    });
+})();
 </script>
 {% endblock %}

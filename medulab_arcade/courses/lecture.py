@@ -198,6 +198,16 @@ class WindowForm(forms.Form):
         return data
 
 
+class TeacherChoiceField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, user):
+        return _teacher_label(user)
+
+
+def _teacher_field():
+    return TeacherChoiceField(label="담당 강사 (강사회원·메듀랩 강사)", required=False,
+                              queryset=User.objects.none(), widget=forms.CheckboxSelectMultiple)
+
+
 class CreateForm(WindowForm):
     program = forms.ModelChoiceField(label="열어 줄 과정", queryset=LearningProgram.objects.order_by("name"))
     name = forms.CharField(label="코드 이름", max_length=40, help_text="예: 이리공업고")
@@ -206,8 +216,13 @@ class CreateForm(WindowForm):
     unit = forms.ChoiceField(label="단위", choices=[("조", "조"), ("반", "반")])
     max_guests = forms.IntegerField(label="코드당 최대 인원", min_value=1, max_value=500, initial=40)
     add_random = forms.BooleanField(label="뒤에 임의의 숫자 4자리 붙이기 (추측 방지)", required=False)
+    teachers = _teacher_field()
 
-    field_order = ["program", "name", "count", "unit", "start_at", "end_at", "max_guests", "add_random"]
+    field_order = ["program", "name", "count", "unit", "start_at", "end_at", "max_guests", "add_random", "teachers"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["teachers"].queryset = teacher_candidates()
 
     def codes(self):
         d = self.cleaned_data
@@ -216,6 +231,30 @@ class CreateForm(WindowForm):
         if d["add_random"]:
             names = [f"{n} {secrets.randbelow(9000) + 1000}" for n in names]
         return names
+
+
+class EditForm(WindowForm):
+    code = forms.CharField(label="코드", max_length=60,
+                           help_text="코드를 바꾸면 학생은 새 코드로 입장해야 해요. (이미 입장한 학생 기록은 그대로예요)")
+    program = forms.ModelChoiceField(label="열어 줄 과정", queryset=LearningProgram.objects.order_by("name"))
+    max_guests = forms.IntegerField(label="최대 인원", min_value=1, max_value=500)
+    is_active = forms.BooleanField(label="사용 (끄면 바로 차단)", required=False)
+    teachers = _teacher_field()
+
+    field_order = ["code", "program", "start_at", "end_at", "max_guests", "is_active", "teachers"]
+
+    def __init__(self, *args, lecture_id=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lecture_id = lecture_id
+        self.fields["teachers"].queryset = teacher_candidates()
+
+    def clean_code(self):
+        code = " ".join(self.cleaned_data["code"].split())
+        if not code:
+            raise forms.ValidationError("코드를 적어 주세요.")
+        if LectureCode.objects.filter(code_key=normalize(code)).exclude(pk=self.lecture_id).exists():
+            raise forms.ValidationError("이미 있는 코드예요.")
+        return code
 
 
 def _teacher_label(user):
@@ -228,11 +267,14 @@ def code_list(request):
     if not _staff(request.user):
         return _my_codes(request)
     form = CreateForm()
+    edit_form = EditForm(prefix="edit")
     window = WindowForm(prefix="bulk")
+    open_modal, edit_id = "", None
     if request.method == "POST":
-        action = request.POST.get("action")
+        action = request.POST.get("action") or ""
         if action == "create":
             form = CreateForm(request.POST)
+            open_modal = "create"
             if form.is_valid():
                 d = form.cleaned_data
                 names = form.codes()
@@ -244,14 +286,48 @@ def code_list(request):
                     try:
                         with transaction.atomic():
                             for n in names:
-                                LectureCode.objects.create(
+                                lecture = LectureCode.objects.create(
                                     code=n, code_key=normalize(n), program=d["program"],
                                     start_at=d["start_at"], end_at=d["end_at"], max_guests=d["max_guests"])
+                                lecture.teachers.set(d["teachers"])
                     except IntegrityError:
                         form.add_error("name", "같은 코드가 이미 있어요.")
                     else:
                         messages.success(request, f"입장 코드 {len(names)}개를 만들었어요.")
                         return redirect("lecture_code_list")
+        elif action == "edit":
+            lecture = LectureCode.objects.filter(pk=request.POST.get("id") or 0).first()
+            if lecture is None:
+                messages.warning(request, "수정할 코드를 찾을 수 없어요.")
+                return redirect("lecture_code_list")
+            edit_form = EditForm(request.POST, prefix="edit", lecture_id=lecture.pk)
+            open_modal, edit_id = "edit", lecture.pk
+            if edit_form.is_valid():
+                d = edit_form.cleaned_data
+                lecture.code, lecture.code_key = d["code"], normalize(d["code"])
+                lecture.program, lecture.start_at, lecture.end_at = d["program"], d["start_at"], d["end_at"]
+                lecture.max_guests, lecture.is_active = d["max_guests"], d["is_active"]
+                lecture.save()
+                lecture.teachers.set(d["teachers"])
+                messages.success(request, f"'{lecture.code}' 코드를 수정했어요.")
+                return redirect("lecture_code_list")
+        elif action.startswith(("toggle:", "delete:")):      # 코드 한 줄의 켜기/끄기, 삭제 버튼
+            kind, _, pk = action.partition(":")
+            lecture = (LectureCode.objects.filter(pk=pk).annotate(n=Count("guests")).first()
+                       if pk.isdigit() else None)
+            if lecture is None:
+                messages.warning(request, "코드를 찾을 수 없어요.")
+            elif kind == "toggle":
+                lecture.is_active = not lecture.is_active
+                lecture.save(update_fields=["is_active"])
+                messages.success(request, f"'{lecture.code}' 코드를 {'켰어요' if lecture.is_active else '껐어요'}.")
+            elif lecture.n:
+                messages.warning(request, f"'{lecture.code}'에는 입장한 학생 {lecture.n}명의 기록이 있어 지울 수 없어요. "
+                                          "대신 끄기를 사용해 주세요.")
+            else:
+                lecture.delete()
+                messages.success(request, f"'{lecture.code}' 코드를 지웠어요.")
+            return redirect("lecture_code_list")
         else:
             ids = [i for i in request.POST.getlist("ids") if i.isdigit()]
             selected = LectureCode.objects.filter(id__in=ids)
@@ -285,10 +361,15 @@ def code_list(request):
                 messages.success(request, f"{n}개를 지웠어요." + (
                     f" 입장한 학생이 있는 {skipped}개는 남겨 두었어요(끄기를 사용하세요)." if skipped else ""))
                 return redirect("lecture_code_list")
-    codes = (LectureCode.objects.select_related("program").prefetch_related("teachers__profile")
-             .annotate(guest_count=Count("guests")).order_by("-start_at", "id"))
+    codes = list(LectureCode.objects.select_related("program").prefetch_related("teachers__profile")
+                 .annotate(guest_count=Count("guests")).order_by("-start_at", "id"))
+    for c in codes:
+        c.start_input = timezone.localtime(c.start_at).strftime("%Y-%m-%dT%H:%M")
+        c.end_input = timezone.localtime(c.end_at).strftime("%Y-%m-%dT%H:%M")
+        c.teacher_ids = ",".join(str(t.pk) for t in c.teachers.all())
     return render(request, "learning_program/lecture_codes.html", {
-        "form": form, "window": window, "codes": codes,
+        "form": form, "edit_form": edit_form, "window": window, "codes": codes,
+        "open_modal": open_modal, "edit_id": edit_id,
         "entry_url": request.build_absolute_uri("/lecture/"),
         "teachers": [(t.pk, _teacher_label(t)) for t in teacher_candidates()],
     })

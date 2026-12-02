@@ -206,3 +206,112 @@ class LectureTeacherTests(TestCase):
         self.client.post(url, {'action': 'remove_teacher', 'ids': [self.b.id], 'teacher': good.id})
         self.assertEqual(list(good.lecture_codes_taught.all()), [self.a])
         self.assertContains(self.client.get(reverse('lecture_code_detail', args=[self.a.id])), '좋은강사')
+
+
+class LectureCodeManageTests(TestCase):
+    """코드 목록의 한 줄 버튼(켜기/끄기, 수정, 삭제)과 새 코드의 담당 강사"""
+
+    def setUp(self):
+        self.program = LearningProgram.objects.create(name='AICE Junior 대비')
+        self.other = LearningProgram.objects.create(name='다른 과정')
+        now = timezone.now()
+        self.code = LectureCode.objects.create(code='이리공업고 1조', code_key='이리공업고1조', program=self.program,
+                                               start_at=now, end_at=now + timedelta(hours=2))
+        self.admin = User.objects.create_user('adm', password='x', is_staff=True)
+        self.teacher = User.objects.create_user('강사', password='x')
+        self.teacher.profile.user_type, self.teacher.profile.is_approved = 'teacher', True
+        self.teacher.profile.real_name = '강사'
+        self.teacher.profile.save()
+        self.client.force_login(self.admin)
+        self.url = reverse('lecture_code_list')
+
+    def post(self, **data):
+        return self.client.post(self.url, data)
+
+    def test_create_with_teachers_assigns_them_to_every_new_code(self):
+        res = self.post(action='create', program=self.program.id, name='새학교', count=3, unit='반',
+                        start_at='2026-12-10T09:00', end_at='2026-12-10T16:00', max_guests=30,
+                        teachers=[self.teacher.id])
+        self.assertEqual(res.status_code, 302)
+        made = LectureCode.objects.filter(code__startswith='새학교')
+        self.assertEqual(made.count(), 3)
+        for c in made:
+            self.assertEqual(list(c.teachers.all()), [self.teacher])
+
+    def test_create_ignores_non_teacher_choices_and_reopens_modal_on_error(self):
+        student = User.objects.create_user('학생', password='x')
+        res = self.post(action='create', program=self.program.id, name='새학교', count=1, unit='조',
+                        start_at='2026-12-10T09:00', end_at='2026-12-10T16:00', max_guests=30, teachers=[student.id])
+        self.assertEqual(res.status_code, 200)               # 선택지에 없는 사람이라 오류
+        self.assertContains(res, 'id="lcCreateModal"')
+        self.assertContains(res, 'lc-modal show')            # 오류가 있으면 창이 열린 채로 다시 나온다
+        self.assertFalse(LectureCode.objects.filter(code='새학교').exists())
+
+    def test_page_has_create_button_modal_and_row_buttons(self):
+        page = self.client.get(self.url)
+        self.assertContains(page, 'id="lcOpenCreate"')
+        self.assertContains(page, '+ 새 코드 만들기')
+        self.assertContains(page, 'value="toggle:%d"' % self.code.id)
+        self.assertContains(page, 'value="delete:%d"' % self.code.id)
+        self.assertContains(page, 'class="lc-mini lc-edit"')
+        self.assertContains(page, '강사 (강사)')                # 모달의 담당 강사 선택지
+
+    def test_row_toggle_flips_active(self):
+        self.post(action='toggle:%d' % self.code.id)
+        self.code.refresh_from_db()
+        self.assertFalse(self.code.is_active)
+        self.post(action='toggle:%d' % self.code.id)
+        self.code.refresh_from_db()
+        self.assertTrue(self.code.is_active)
+
+    def test_row_delete_only_without_students(self):
+        self.post(action='delete:%d' % self.code.id)
+        self.assertFalse(LectureCode.objects.filter(pk=self.code.pk).exists())
+        now = timezone.now()
+        used = LectureCode.objects.create(code='사용중', code_key='사용중', program=self.program,
+                                          start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=1))
+        self.client.logout()
+        self.client.post(reverse('lecture_enter'), {'code': '사용중', 'student_no': '2101', 'name': '홍길동'})
+        self.client.force_login(self.admin)
+        res = self.post(action='delete:%d' % used.id)
+        self.assertTrue(LectureCode.objects.filter(pk=used.pk).exists())
+        self.assertContains(self.client.get(self.url), '지울 수 없어요')
+
+    def test_edit_changes_every_field_and_teachers(self):
+        self.code.teachers.add(self.teacher)
+        res = self.post(**{'action': 'edit', 'id': self.code.id, 'edit-code': '이리공업고  2조',
+                           'edit-program': self.other.id, 'edit-start_at': '2026-12-11T10:00',
+                           'edit-end_at': '2026-12-11T12:30', 'edit-max_guests': 25})
+        self.assertEqual(res.status_code, 302)
+        self.code.refresh_from_db()
+        self.assertEqual((self.code.code, self.code.code_key), ('이리공업고 2조', '이리공업고2조'))
+        self.assertEqual(self.code.program, self.other)
+        self.assertEqual(self.code.max_guests, 25)
+        self.assertFalse(self.code.is_active)                 # 체크하지 않으면 끈다
+        self.assertEqual(timezone.localtime(self.code.end_at).strftime('%H:%M'), '12:30')
+        self.assertFalse(self.code.teachers.exists())          # 강사를 체크하지 않으면 해제된다
+
+    def test_edit_rejects_duplicate_code_and_bad_times(self):
+        now = timezone.now()
+        LectureCode.objects.create(code='이미 있음', code_key='이미있음', program=self.program,
+                                   start_at=now, end_at=now + timedelta(hours=1))
+        base = {'action': 'edit', 'id': self.code.id, 'edit-program': self.program.id,
+                'edit-start_at': '2026-12-11T10:00', 'edit-end_at': '2026-12-11T12:00', 'edit-max_guests': 25,
+                'edit-is_active': 'on'}
+        res = self.post(**dict(base, **{'edit-code': '이미 있음'}))
+        self.assertContains(res, '이미 있는 코드예요')
+        self.assertContains(res, 'lc-modal show')
+        res = self.post(**dict(base, **{'edit-code': '새이름', 'edit-end_at': '2026-12-11T09:00'}))
+        self.assertContains(res, '종료 일시는 시작 일시보다 뒤여야 해요')
+        self.code.refresh_from_db()
+        self.assertEqual(self.code.code, '이리공업고 1조')
+        same = self.post(**dict(base, **{'edit-code': '이리공업고1조'}))     # 자기 자신과 같은 코드는 괜찮다
+        self.assertEqual(same.status_code, 302)
+
+    def test_only_staff_can_use_row_actions(self):
+        t = self.teacher
+        self.client.force_login(t)
+        self.post(action='toggle:%d' % self.code.id)
+        self.post(action='delete:%d' % self.code.id)
+        self.code.refresh_from_db()
+        self.assertTrue(self.code.is_active)
