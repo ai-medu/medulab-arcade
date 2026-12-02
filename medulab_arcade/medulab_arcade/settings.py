@@ -122,6 +122,7 @@ MIDDLEWARE = [
     'allauth.account.middleware.AccountMiddleware',
     'arcade.middleware.SocialOnboardingMiddleware',
     'courses.lecture.LectureGuestMiddleware',
+    'courses.course_access.ProgramAccessMiddleware',
     'courses.hidden_items.HiddenItemMiddleware',
 ]
 

@@ -72,3 +72,83 @@ class CourseAccessSettingTests(TestCase):
         self.client.force_login(self.user('gen', 'general'))
         res = self.client.post(reverse('student_course_apply', args=[self.program.id]), follow=True)
         self.assertContains(res, '학생회원')
+
+
+class ProgramRuleTests(TestCase):
+    """회원 유형별로 신청·학습할 수 있는 과정을 제한한다 (예: 강사회원은 Junior 과정만)"""
+
+    def setUp(self):
+        self.junior = LearningProgram.objects.create(name='AICE Junior 대비', is_active=True)
+        self.other = LearningProgram.objects.create(name='다른 과정', is_active=True)
+        self.items = {}
+        for p in (self.junior, self.other):
+            ch = Chapter.objects.create(program=p, number=1, title='단원')
+            self.items[p.id] = Item.objects.create(chapter=ch, number=1, key='k', title='문항',
+                                                   item_type='objective', answer_code='OK')
+        self.admin = User.objects.create_user('adm', password='x', is_staff=True)
+        self.teacher = User.objects.create_user('tch', password='x')
+        self.teacher.profile.user_type, self.teacher.profile.is_approved = 'teacher', True
+        self.teacher.profile.save()
+        self.member = User.objects.create_user('mem', password='x')
+        self.member.profile.user_type, self.member.profile.is_approved = 'medulab_member', True
+        self.member.profile.save()
+
+    def save_rule(self, **post):
+        self.client.force_login(self.admin)
+        data = {'types': ['teacher', 'medulab_member'], 'scope_teacher': 'some',
+                'programs_teacher': [self.junior.id], 'scope_medulab_member': 'all'}
+        data.update(post)
+        return self.client.post(reverse('apply_permission_save'), data)
+
+    def test_rule_is_saved_and_defaults_to_all_programs(self):
+        self.assertIsNone(CourseAccessSetting.allowed_programs('teacher'))
+        self.save_rule()
+        self.assertEqual(CourseAccessSetting.allowed_programs('teacher'), {self.junior.id})
+        self.assertIsNone(CourseAccessSetting.allowed_programs('medulab_member'))
+
+    def test_empty_selection_is_rejected(self):
+        self.save_rule(programs_teacher=[])
+        self.assertFalse(CourseAccessSetting.objects.exists())
+
+    def test_teacher_can_apply_and_learn_only_allowed_program(self):
+        self.save_rule()
+        self.client.force_login(self.teacher)
+        self.client.post(reverse('student_course_apply', args=[self.junior.id]))
+        self.client.post(reverse('student_course_apply', args=[self.other.id]))
+        self.assertEqual(set(LearningEnrollment.objects.filter(user=self.teacher).values_list('program_id', flat=True)),
+                         {self.junior.id})
+        self.assertEqual(self.client.get(reverse('item_page', args=[self.items[self.junior.id].id])).status_code, 200)
+        res = self.client.get(reverse('item_page', args=[self.items[self.other.id].id]), follow=True)
+        self.assertRedirects(res, reverse('student_course_list'))
+        self.assertContains(res, '이 과정을 신청할 수 없어요')
+        self.assertContains(res, 'AICE Junior 대비')   # 가능한 과정 안내
+
+    def test_grading_api_is_blocked_outside_allowed_programs(self):
+        self.save_rule()
+        self.client.force_login(self.teacher)
+        ok = self.client.post(reverse('grade_code'), {'item_id': self.items[self.junior.id].id, 'selected_option': 'OK'})
+        self.assertTrue(ok.json()['is_correct'])
+        bad = self.client.post(reverse('grade_code'), {'item_id': self.items[self.other.id].id, 'selected_option': 'OK'})
+        self.assertEqual(bad.status_code, 403)
+
+    def test_unrestricted_type_and_staff_are_not_affected(self):
+        self.save_rule()
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get(reverse('item_page', args=[self.items[self.other.id].id])).status_code, 200)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse('item_page', args=[self.items[self.other.id].id])).status_code, 200)
+
+    def test_list_shows_apply_button_only_for_allowed_programs(self):
+        self.save_rule()
+        self.client.force_login(self.teacher)
+        page = self.client.get(reverse('student_course_list')).content.decode()
+        self.assertIn(reverse('student_course_apply', args=[self.junior.id]), page)
+        self.assertNotIn(reverse('student_course_apply', args=[self.other.id]), page)
+
+    def test_modal_shows_scope_and_programs_for_admin(self):
+        self.save_rule()
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse('student_course_list')).content.decode()
+        self.assertIn('name="scope_teacher" value="some" checked', page)
+        self.assertIn('name="programs_teacher" value="%d" checked' % self.junior.id, page)
+        self.assertNotIn('name="programs_teacher" value="%d" checked' % self.other.id, page)

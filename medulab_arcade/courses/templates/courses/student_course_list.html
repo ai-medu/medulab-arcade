@@ -68,6 +68,15 @@
     .perm-opt:has(input:checked) { border-color: var(--neon-green); background: rgba(0, 255, 180, 0.08); }
     .perm-opt input { width: 18px; height: 18px; accent-color: var(--neon-green); }
     .perm-opt small { margin-left: auto; font-weight: 600; font-size: 12px; color: rgba(255, 255, 255, 0.55); white-space: nowrap; }
+    .perm-group { margin-bottom: 7px; }
+    .perm-group .perm-opt { margin-bottom: 0; }
+    .perm-scope { display: none; margin: 0 4px 6px; padding: 10px 12px; border: 1px dashed var(--course-border); border-top: none; border-radius: 0 0 12px 12px; font-size: 13px; }
+    .perm-group:has(> .perm-opt input:checked) .perm-scope { display: block; }
+    .perm-scope > label { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; font-weight: 700; cursor: pointer; }
+    .perm-scope input { accent-color: var(--neon-green); }
+    .perm-programs { display: none; max-height: 160px; overflow-y: auto; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--course-border); }
+    .perm-scope:has(input[value=some]:checked) .perm-programs { display: block; }
+    .perm-programs label { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-weight: 600; cursor: pointer; }
     .perm-actions { display: flex; gap: 8px; margin-top: 16px; }
     .perm-actions button { flex: 1; padding: 12px; border: none; border-radius: 10px; font-weight: 800; font-size: 14px; cursor: pointer; background: rgba(255, 255, 255, 0.12); color: #fff; }
     .perm-actions button[type=submit] { background: var(--neon-green); color: #03140e; }
@@ -441,7 +450,7 @@
                                     <span style="font-size: 16px; margin-left:4px;">→</span>
                                 </a>
                             </div>
-                        {% elif can_apply %}
+                        {% elif p.can_apply_here %}
                             <div style="display: flex; gap: 8px; width: 100%;">
                                 <a href="{% url 'course_curriculum_preview' p.id %}" class="btn-action btn-apply" style="flex: 1; padding: 16px 8px; font-size: 13px;">
                                     상세 커리큘럼
@@ -497,9 +506,20 @@
     <form method="post" action="{% url 'apply_permission_save' %}" class="perm-box" id="permForm">
         {% csrf_token %}
         <h3 id="permTitle">🔐 수강신청 권한</h3>
-        <p>체크한 회원 유형만 교육 프로그램을 <b>수강신청하고 문제를 풀 수 있어요.</b> (관리자는 항상 가능) 승인이 필요한 유형(메듀랩 회원·강사 등)은 승인이 끝나야 해요. 체크를 해제하면 그 유형의 회원은 이미 신청한 과정도 열 수 없어요.</p>
+        <p>체크한 회원 유형만 교육 프로그램을 <b>수강신청하고 문제를 풀 수 있어요.</b> 유형마다 <b>모든 과정</b> 또는 <b>선택한 과정만</b> 열 수 있어요. (관리자는 항상 가능) 승인이 필요한 유형(메듀랩 회원·강사 등)은 승인이 끝나야 해요. 체크를 해제하거나 과정을 제한하면 그 회원은 이미 신청한 과정이라도 문제를 열 수 없어요.</p>
         {% for row in apply_permission_rows %}
-        <label class="perm-opt"><input type="checkbox" name="types" value="{{ row.code }}"{% if row.checked %} checked{% endif %}><span>{{ row.label }}</span><small>{{ row.count }}명{% if row.needs_approval %} · 승인 필요{% endif %}</small></label>
+        <div class="perm-group" data-code="{{ row.code }}">
+            <label class="perm-opt"><input type="checkbox" name="types" value="{{ row.code }}"{% if row.checked %} checked{% endif %}><span>{{ row.label }}</span><small>{{ row.count }}명{% if row.needs_approval %} · 승인 필요{% endif %}</small></label>
+            <div class="perm-scope">
+                <label><input type="radio" name="scope_{{ row.code }}" value="all"{% if row.scope == 'all' %} checked{% endif %}> 모든 과정</label>
+                <label><input type="radio" name="scope_{{ row.code }}" value="some"{% if row.scope == 'some' %} checked{% endif %}> 선택한 과정만</label>
+                <div class="perm-programs">
+                    {% for p in row.programs %}
+                    <label><input type="checkbox" name="programs_{{ row.code }}" value="{{ p.id }}"{% if p.checked %} checked{% endif %}> {{ p.name }}</label>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
         {% endfor %}
         <div class="perm-actions">
             <button type="button" id="permCancel">취소</button>

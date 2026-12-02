@@ -547,6 +547,8 @@ class CourseAccessSetting(models.Model):
     DEFAULT_TYPES = ('medulab_member', 'medulab_parent', 'medulab_teacher', 'medulab_staff', 'teacher')
 
     apply_types = models.JSONField('수강신청 가능한 회원 유형', default=list)
+    # {"teacher": [17, 18]} 처럼 적힌 유형은 그 과정만 신청·학습할 수 있다. 적히지 않은 유형은 모든 과정이 가능하다.
+    program_rules = models.JSONField('유형별 신청 가능 과정', default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -557,6 +559,13 @@ class CourseAccessSetting(models.Model):
     def allowed_types(cls):
         row = cls.objects.filter(pk=1).first()
         return set(row.apply_types) if row else set(cls.DEFAULT_TYPES)
+
+    @classmethod
+    def allowed_programs(cls, user_type):
+        """이 회원 유형이 신청·학습할 수 있는 과정 번호 집합. 제한이 없으면 None(모든 과정)."""
+        row = cls.objects.filter(pk=1).first()
+        ids = (row.program_rules or {}).get(user_type) if row else None
+        return None if ids is None else {int(i) for i in ids}
 
 
 class MockExamResult(models.Model):

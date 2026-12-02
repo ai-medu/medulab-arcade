@@ -1591,7 +1591,9 @@ def student_course_list(request):
         all_programs = all_programs.filter(id__in=enrolled_ids)
 
     programs = list(all_programs)
+    viewer_profile = getattr(viewing_user, 'profile', None) if request.user.is_authenticated else None
     for program in programs:
+        program.can_apply_here = bool(can_apply and viewer_profile and course_access.program_allowed(viewer_profile, program.id))
         program.is_enrolled = program.id in enrolled_ids
         program.is_completed_course = program.id in completed_program_ids
         program.recent_learning_at = recent_learning_map.get(program.id)
