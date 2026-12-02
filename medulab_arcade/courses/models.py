@@ -108,7 +108,8 @@ class Item(models.Model):
     robot_data = models.JSONField("로봇 수업 데이터", blank=True, null=True, help_text="채우면 이론·문제 → 로봇 제작 → 코딩 → 미션 화면으로 열립니다.")
     mission_data = models.JSONField("코딩 미션 데이터", blank=True, null=True, help_text="채우면 메듀코드 블록코딩 미션 화면으로 열립니다.")
     AUDIENCES = (("medulab_member", "메듀랩 학생"), ("medulab_parent", "메듀랩 학부모"),
-                 ("teacher", "강사회원"), ("medulab_staff", "메듀랩스텝"))
+                 ("teacher", "강사회원"), ("medulab_staff", "메듀랩스텝"),
+                 ("lecture_guest", "특강 입장 학생"))
     is_hidden = models.BooleanField("비공개", default=False, help_text="켜면 관리자에게만 보입니다.")
     # ",medulab_member,teacher," 처럼 앞뒤에 쉼표를 붙여 저장한다. 비어 있으면 전체 공개
     audience = models.CharField("공개 대상", max_length=200, blank=True, default="")
@@ -537,3 +538,23 @@ class LectureGuest(models.Model):
     @property
     def student_name(self):
         return self.name[len(self.student_no):].strip()
+
+
+class MockExamResult(models.Model):
+    """모의고사 제출 결과. 서버가 답을 다시 채점한 점수를 제출할 때마다 한 줄씩 남긴다."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='mock_results')
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name='mock_results')
+    score = models.PositiveSmallIntegerField('점수(100점 만점)')
+    correct = models.PositiveSmallIntegerField('맞힌 문항 수')
+    total = models.PositiveSmallIntegerField('전체 문항 수')
+    detail = models.JSONField('문항별 결과', default=list)
+    created_at = models.DateTimeField('제출 시각', auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['item', 'user'])]
+        verbose_name = '모의고사 결과'
+        verbose_name_plural = '모의고사 결과'
+
+    def __str__(self):
+        return f'{self.user} - {self.item} - {self.score}점'

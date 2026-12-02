@@ -4,27 +4,66 @@
 
 {% block extra_css %}
 <style>
-    .lc { max-width: 800px; margin: 24px auto 60px; padding: 0 16px; color: var(--text-primary); }
-    .lc table { width: 100%; border-collapse: collapse; margin-top: 16px; background: var(--bg-card); }
-    .lc th, .lc td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; }
+    .lc { max-width: 1100px; margin: 24px auto 60px; padding: 0 16px; color: var(--text-primary); }
     .lc a { color: #2563eb; font-weight: 800; }
+    .lc-scroll { overflow-x: auto; margin-top: 16px; }
+    .lc table { width: 100%; border-collapse: collapse; background: var(--bg-card); }
+    .lc th, .lc td { border-bottom: 1px solid var(--border); padding: 9px 8px; text-align: left; white-space: nowrap; }
+    .lc td.sc, .lc th.sc { text-align: center; }
+    .lc .pass { color: #15803d; font-weight: 800; }
+    .lc .fail { color: #b91c1c; font-weight: 800; }
+    .lc .none { color: var(--text-secondary); }
+    .lc small { color: var(--text-secondary); }
+    .lc tfoot td { font-weight: 800; background: rgba(37, 99, 235, 0.07); }
+    .lc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .lc-btn { display: inline-block; background: #2563eb; color: #fff !important; border-radius: 9px; padding: 9px 16px; text-decoration: none; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="lc">
     <a href="{% url 'lecture_code_list' %}">← 코드 목록</a>
-    <h1>{{ lecture.code }}</h1>
-    <div>{{ lecture.program.name }} · {{ lecture.start_at|date:"m/d H:i" }} ~ {{ lecture.end_at|date:"m/d H:i" }} · {{ lecture.status_label }} · {{ guests|length }}명 입장</div>
+    <div class="lc-top">
+        <h1>{{ lecture.code }}</h1>
+        <a class="lc-btn" href="{% url 'lecture_code_scores_csv' lecture.id %}">⬇ 점수표 내려받기 (엑셀)</a>
+    </div>
+    <div>{{ lecture.program.name }} · {{ lecture.start_at|date:"m/d H:i" }} ~ {{ lecture.end_at|date:"m/d H:i" }} · {{ lecture.status_label }} · {{ guests|length }}명 입장 · 모의고사 제출 {{ submitted }}명</div>
+    <div class="lc-scroll">
     <table>
-        <thead><tr><th>#</th><th>학년반번호</th><th>이름</th><th>마지막 입장</th><th>완료한 학습</th></tr></thead>
+        <thead>
+            <tr>
+                <th>#</th><th>학년반번호</th><th>이름</th><th>마지막 입장</th><th>완료한 학습</th>
+                {% for c in columns %}<th class="sc" title="{{ c.title }}">{{ c.short }}</th>{% endfor %}
+            </tr>
+        </thead>
         <tbody>
         {% for g in guests %}
-            <tr><td>{{ forloop.counter }}</td><td>{{ g.student_no }}</td><td>{{ g.student_name }}</td><td>{{ g.last_entered_at|date:"m/d H:i" }}</td><td>{{ g.done }} / {{ total }}</td></tr>
+            <tr>
+                <td>{{ forloop.counter }}</td><td>{{ g.student_no }}</td><td>{{ g.student_name }}</td>
+                <td>{{ g.last_entered_at|date:"m/d H:i" }}</td><td>{{ g.done }} / {{ total }}</td>
+                {% for cell in g.cells %}
+                    <td class="sc">
+                    {% if cell.latest is None %}<span class="none">-</span>
+                    {% else %}
+                        <span class="{% if cell.latest >= 80 %}pass{% else %}fail{% endif %}" title="맞힌 문항 {{ cell.correct }}/{{ cell.total }} · 제출 {{ cell.tries }}회 · 최고 {{ cell.best }}점">{{ cell.latest }}</span>{% if cell.tries > 1 %} <small>×{{ cell.tries }}</small>{% endif %}
+                    {% endif %}
+                    </td>
+                {% endfor %}
+            </tr>
         {% empty %}
-            <tr><td colspan="5">아직 입장한 학생이 없어요.</td></tr>
+            <tr><td colspan="{{ columns|length|add:5 }}">아직 입장한 학생이 없어요.</td></tr>
         {% endfor %}
         </tbody>
+        {% if guests %}
+        <tfoot>
+            <tr>
+                <td colspan="5">평균 (제출한 학생)</td>
+                {% for a in averages %}<td class="sc">{% if a.avg is None %}-{% else %}{{ a.avg }}<br><small>{{ a.n }}명</small>{% endif %}</td>{% endfor %}
+            </tr>
+        </tfoot>
+        {% endif %}
     </table>
+    </div>
+    <p><small>점수는 학생이 보낸 답을 서버가 다시 채점한 100점 만점 점수예요. 80점 이상은 <span class="pass">초록</span>, 미만은 <span class="fail">빨강</span>으로 보여요. 같은 모의고사를 여러 번 냈다면 가장 최근 점수를 보여 주고 ×횟수를 붙여요(마우스를 올리면 최고점).</small></p>
 </div>
 {% endblock %}

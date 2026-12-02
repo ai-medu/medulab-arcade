@@ -112,6 +112,7 @@
     </div>
 </div>
 
+{% include 'learning_program/_mock_report.html' %}
 <script>
 (function () {
     var panel = document.getElementById('aicePanel');
@@ -233,7 +234,7 @@
         save();
         run();
     });
-    if (state.submitted) { startModal.classList.remove('show'); submit(); }
+    if (state.submitted) { startModal.classList.remove('show'); window.__mockNoReport = true; submit(); window.__mockNoReport = false; }
     else if (state.endAt) { startModal.classList.remove('show'); run(); }
 
     // ---- 문제 상황 접기 / 크기 조절 ----

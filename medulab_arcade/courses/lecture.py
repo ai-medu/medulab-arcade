@@ -5,6 +5,7 @@
 - LectureGuestMiddleware 가 임시 계정이 갈 수 있는 화면을 코드의 과정으로 제한하고,
   이용 시간이 끝나거나 코드가 꺼지면 로그아웃시킨다.
 """
+import csv
 import re
 import secrets
 import unicodedata
@@ -17,14 +18,15 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from urllib.parse import quote
 
 from arcade.models import UserProfile
 
-from .models import Chapter, Item, LearningProgram, LectureCode, LectureGuest, UserProgress
+from .models import Chapter, Item, LearningProgram, LectureCode, LectureGuest, MockExamResult, UserProgress
 
 SESSION_KEY = "lecture_guest"
 FAIL_LIMIT = 100          # 같은 인터넷(IP)에서 10분 동안 틀릴 수 있는 횟수. 학교는 IP를 함께 쓴다.
@@ -50,7 +52,7 @@ def _is_allowed(request, url_name, kwargs, program_id):
         return Chapter.objects.filter(id=kwargs.get("chapter_id"), program_id=program_id).exists()
     if url_name in ITEM_URLS:
         return Item.objects.filter(id=kwargs.get("item_id"), chapter__program_id=program_id).exists()
-    if url_name == "grade_code":
+    if url_name in ("grade_code", "mock_submit"):
         item_id = request.POST.get("item_id", "")
         return item_id.isdigit() and Item.objects.filter(id=item_id, chapter__program_id=program_id).exists()
     return False
@@ -252,18 +254,78 @@ def code_list(request):
     })
 
 
+def _mock_columns(lecture):
+    """점수표에 보여 줄 모의고사 항목 (이 과정의 '모의고사' 단원, 특강 학생에게 열린 것만)"""
+    items = (Item.objects.filter(chapter__program=lecture.program, chapter__title__contains="모의고사")
+             .filter(Q(is_hidden=False) & (Q(audience="") | Q(audience__contains=",lecture_guest,")))
+             .order_by("chapter__number", "number", "id"))
+    columns = []
+    for it in items:
+        m = re.match(r"\s*모의고사\s*(\d+)\s*회", it.title)
+        it.short = f"{m.group(1)}회" if m else it.title[:8]
+        columns.append(it)
+    return columns
+
+
+def _score_rows(lecture):
+    """학생별로 [모의고사 칸마다 (최근 점수, 제출 횟수, 최고점)] 를 붙여 돌려준다."""
+    columns = _mock_columns(lecture)
+    guests = list(lecture.guests.select_related("user"))
+    guests.sort(key=lambda g: (g.student_no or "9999", g.student_name))
+    results = {}
+    for r in MockExamResult.objects.filter(user__lecture_guest__lecture=lecture,
+                                           item__in=columns).order_by("created_at", "id"):
+        results.setdefault((r.user_id, r.item_id), []).append(r)
+    def open_q(prefix=""):
+        return (Q(**{prefix + "is_hidden": False})
+                & (Q(**{prefix + "audience": ""}) | Q(**{prefix + "audience__contains": ",lecture_guest,"})))
+    total = Item.objects.filter(open_q(), chapter__program=lecture.program).count()
+    done = dict(UserProgress.objects.filter(
+        open_q("item__"), completed=True, user__lecture_guest__lecture=lecture,
+        item__chapter__program=lecture.program,
+    ).values_list("user_id").annotate(n=Count("id")))
+    for g in guests:
+        g.done = done.get(g.user_id, 0)
+        g.cells = []
+        for col in columns:
+            rs = results.get((g.user_id, col.id), [])
+            g.cells.append({"latest": rs[-1].score if rs else None, "tries": len(rs),
+                            "best": max(r.score for r in rs) if rs else None,
+                            "correct": rs[-1].correct if rs else None, "total": rs[-1].total if rs else None})
+    return columns, guests, total
+
+
 @login_required
 @user_passes_test(_staff)
 def code_detail(request, pk):
     lecture = get_object_or_404(LectureCode.objects.select_related("program"), pk=pk)
-    # 특강 입장 학생에게는 전체 공개 항목만 보인다
-    total = Item.objects.filter(chapter__program=lecture.program, is_hidden=False, audience="").count()
-    guests = list(lecture.guests.select_related("user").order_by("name"))
-    done = dict(UserProgress.objects.filter(
-        Q(completed=True), user__lecture_guest__lecture=lecture, item__chapter__program=lecture.program,
-        item__is_hidden=False, item__audience="",
-    ).values_list("user_id").annotate(n=Count("id")))
-    for g in guests:
-        g.done = done.get(g.user_id, 0)
+    columns, guests, total = _score_rows(lecture)
+    submitted = sum(1 for g in guests if any(c["latest"] is not None for c in g.cells))
+    averages = []
+    for i in range(len(columns)):
+        scores = [g.cells[i]["latest"] for g in guests if g.cells[i]["latest"] is not None]
+        averages.append({"n": len(scores), "avg": round(sum(scores) / len(scores), 1) if scores else None})
     return render(request, "learning_program/lecture_code_detail.html",
-                  {"lecture": lecture, "guests": guests, "total": total})
+                  {"lecture": lecture, "guests": guests, "total": total, "columns": columns,
+                   "submitted": submitted, "averages": averages})
+
+
+@login_required
+@user_passes_test(_staff)
+def code_scores_csv(request, pk):
+    """엑셀에서 열 수 있는 점수표 (코드 하나)"""
+    lecture = get_object_or_404(LectureCode.objects.select_related("program"), pk=pk)
+    columns, guests, total = _score_rows(lecture)
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = "attachment; filename*=UTF-8''" + quote(f"{lecture.code}_점수.csv")
+    response.write("\ufeff")
+    w = csv.writer(response)
+    w.writerow(["코드", "학년반번호", "이름", "마지막 입장", "완료한 학습"]
+               + [f"{c.short} 점수" for c in columns] + [f"{c.short} 맞힌 문항" for c in columns])
+    for g in guests:
+        w.writerow([lecture.code, g.student_no, g.student_name,
+                    timezone.localtime(g.last_entered_at).strftime("%Y-%m-%d %H:%M") if g.last_entered_at else "",
+                    f"{g.done}/{total}"]
+                   + ["" if c["latest"] is None else c["latest"] for c in g.cells]
+                   + ["" if c["correct"] is None else f"{c['correct']}/{c['total']}" for c in g.cells])
+    return response

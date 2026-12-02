@@ -20,7 +20,9 @@ def open_to(user, prefix=''):
     """관리자 예외 없이, 이 회원에게 공개된 항목을 고르는 조건. 진도율 계산에도 쓴다."""
     allowed = Q(**{f'{prefix}audience': ''})
     profile = getattr(user, 'profile', None) if user.is_authenticated else None
-    if profile and profile.is_approved:
+    if user.is_authenticated and hasattr(user, 'lecture_guest'):
+        allowed |= Q(**{f'{prefix}audience__contains': ',lecture_guest,'})   # 특강 코드로 입장한 학생
+    elif profile and profile.is_approved:
         kind = 'teacher' if profile.user_type == 'medulab_teacher' else profile.user_type
         allowed |= Q(**{f'{prefix}audience__contains': f',{kind},'})
     return Q(**{f'{prefix}is_hidden': False}) & allowed
