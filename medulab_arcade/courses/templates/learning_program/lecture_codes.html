@@ -61,7 +61,7 @@
             {% csrf_token %}
             <div class="lc-scroll">
                 <table>
-                    <thead><tr><th><input type="checkbox" id="lcAll" title="모두 선택"></th><th>코드</th><th>과정</th><th>이용 시간</th><th>상태</th><th>입장 인원</th></tr></thead>
+                    <thead><tr><th><input type="checkbox" id="lcAll" title="모두 선택"></th><th>코드</th><th>과정</th><th>이용 시간</th><th>상태</th><th>입장 인원</th><th>담당 강사</th></tr></thead>
                     <tbody>
                     {% for c in codes %}
                         <tr>
@@ -71,14 +71,26 @@
                             <td>{{ c.start_at|date:"m/d(D) H:i" }} ~ {{ c.end_at|date:"m/d(D) H:i" }}</td>
                             <td>{{ c.status_label }}</td>
                             <td>{{ c.guest_count }} / {{ c.max_guests }}</td>
+                            <td>{% for t in c.teachers.all %}{{ t.profile.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span style="color:var(--text-secondary)">-</span>{% endfor %}</td>
                         </tr>
                     {% empty %}
-                        <tr><td colspan="6">아직 만든 코드가 없어요.</td></tr>
+                        <tr><td colspan="7">아직 만든 코드가 없어요.</td></tr>
                     {% endfor %}
                     </tbody>
                 </table>
             </div>
             {{ window.non_field_errors }}
+            <div class="lc-actions">
+                <div>
+                    <label>담당 강사 (강사회원·메듀랩 강사)</label>
+                    <select name="teacher">
+                        <option value="">강사 선택</option>
+                        {% for pk, label in teachers %}<option value="{{ pk }}">{{ label }}</option>{% endfor %}
+                    </select>
+                </div>
+                <button class="lc-btn gray" type="submit" name="action" value="add_teacher">선택한 코드에 강사 배치</button>
+                <button class="lc-btn gray" type="submit" name="action" value="remove_teacher">배치 해제</button>
+            </div>
             <div class="lc-actions">
                 <div><label>{{ window.start_at.label }}</label>{{ window.start_at }}{{ window.start_at.errors }}</div>
                 <div><label>{{ window.end_at.label }}</label>{{ window.end_at }}{{ window.end_at.errors }}</div>

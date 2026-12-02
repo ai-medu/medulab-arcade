@@ -489,6 +489,8 @@ class LectureCode(models.Model):
     end_at = models.DateTimeField('종료 일시')
     max_guests = models.PositiveIntegerField('최대 인원', default=40)
     is_active = models.BooleanField('사용', default=True)
+    teachers = models.ManyToManyField(User, blank=True, related_name='lecture_codes_taught',
+                                      verbose_name='담당 강사')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

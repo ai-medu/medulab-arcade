@@ -162,6 +162,29 @@ def _staff(user):
     return user.is_staff or user.is_superuser
 
 
+TEACHER_TYPES = ("teacher", "medulab_teacher")   # 강사회원, 메듀랩 강사
+
+
+def is_teacher(user):
+    """승인된 강사회원·메듀랩 강사인가"""
+    profile = getattr(user, "profile", None)
+    return bool(user.is_authenticated and profile and profile.user_type in TEACHER_TYPES and profile.is_approved)
+
+
+def teacher_candidates():
+    return (User.objects.filter(profile__user_type__in=TEACHER_TYPES, profile__is_approved=True, is_active=True)
+            .select_related("profile").order_by("profile__real_name", "username"))
+
+
+def can_view(user, lecture):
+    """관리자는 모든 코드, 강사는 자신에게 배치된 코드만 볼 수 있다."""
+    if not user.is_authenticated:
+        return False
+    if _staff(user):
+        return True
+    return is_teacher(user) and lecture.teachers.filter(pk=user.pk).exists()
+
+
 class WindowForm(forms.Form):
     start_at = forms.DateTimeField(label="시작 일시", widget=forms.DateTimeInput(
         attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"))
@@ -195,9 +218,15 @@ class CreateForm(WindowForm):
         return names
 
 
+def _teacher_label(user):
+    p = getattr(user, "profile", None)
+    return f"{p.display_name if p else user.username} ({user.username})"
+
+
 @login_required
-@user_passes_test(_staff)
 def code_list(request):
+    if not _staff(request.user):
+        return _my_codes(request)
     form = CreateForm()
     window = WindowForm(prefix="bulk")
     if request.method == "POST":
@@ -239,6 +268,16 @@ def code_list(request):
                 n = selected.update(is_active=action == "on")
                 messages.success(request, f"{n}개 코드를 {'켰어요' if action == 'on' else '껐어요'}.")
                 return redirect("lecture_code_list")
+            elif action in ("add_teacher", "remove_teacher"):
+                teacher = teacher_candidates().filter(pk=request.POST.get("teacher") or 0).first()
+                if teacher is None:
+                    messages.warning(request, "배치할 강사를 선택해 주세요.")
+                else:
+                    for lecture in selected:
+                        (lecture.teachers.add if action == "add_teacher" else lecture.teachers.remove)(teacher)
+                    messages.success(request, f"{teacher.profile.display_name} 강사를 {selected.count()}개 코드에서 "
+                                              f"{'배치했어요' if action == 'add_teacher' else '해제했어요'}.")
+                return redirect("lecture_code_list")
             elif action == "delete":
                 unused = selected.annotate(n=Count("guests")).filter(n=0).values_list("id", flat=True)
                 n = LectureCode.objects.filter(id__in=list(unused)).delete()[0]
@@ -246,12 +285,23 @@ def code_list(request):
                 messages.success(request, f"{n}개를 지웠어요." + (
                     f" 입장한 학생이 있는 {skipped}개는 남겨 두었어요(끄기를 사용하세요)." if skipped else ""))
                 return redirect("lecture_code_list")
-    codes = (LectureCode.objects.select_related("program").annotate(guest_count=Count("guests"))
-             .order_by("-start_at", "id"))
+    codes = (LectureCode.objects.select_related("program").prefetch_related("teachers__profile")
+             .annotate(guest_count=Count("guests")).order_by("-start_at", "id"))
     return render(request, "learning_program/lecture_codes.html", {
         "form": form, "window": window, "codes": codes,
         "entry_url": request.build_absolute_uri("/lecture/"),
+        "teachers": [(t.pk, _teacher_label(t)) for t in teacher_candidates()],
     })
+
+
+def _my_codes(request):
+    """강사: 자신에게 배치된 코드 목록 (보기만 가능)"""
+    if not is_teacher(request.user):
+        messages.warning(request, "관리자와 담당 강사만 볼 수 있어요.")
+        return redirect("home")
+    codes = (LectureCode.objects.filter(teachers=request.user).select_related("program")
+             .annotate(guest_count=Count("guests")).order_by("-start_at", "id"))
+    return render(request, "learning_program/lecture_my_codes.html", {"codes": codes})
 
 
 def _mock_columns(lecture):
@@ -296,9 +346,11 @@ def _score_rows(lecture):
 
 
 @login_required
-@user_passes_test(_staff)
 def code_detail(request, pk):
     lecture = get_object_or_404(LectureCode.objects.select_related("program"), pk=pk)
+    if not can_view(request.user, lecture):
+        messages.warning(request, "관리자와 담당 강사만 볼 수 있어요.")
+        return redirect("home")
     columns, guests, total = _score_rows(lecture)
     submitted = sum(1 for g in guests if any(c["latest"] is not None for c in g.cells))
     averages = []
@@ -307,14 +359,17 @@ def code_detail(request, pk):
         averages.append({"n": len(scores), "avg": round(sum(scores) / len(scores), 1) if scores else None})
     return render(request, "learning_program/lecture_code_detail.html",
                   {"lecture": lecture, "guests": guests, "total": total, "columns": columns,
-                   "submitted": submitted, "averages": averages})
+                   "submitted": submitted, "averages": averages,
+                   "teacher_names": [t.profile.display_name for t in lecture.teachers.select_related("profile")],
+                   "is_staff_view": _staff(request.user)})
 
 
 @login_required
-@user_passes_test(_staff)
 def code_scores_csv(request, pk):
     """엑셀에서 열 수 있는 점수표 (코드 하나)"""
     lecture = get_object_or_404(LectureCode.objects.select_related("program"), pk=pk)
+    if not can_view(request.user, lecture):
+        return redirect("home")
     columns, guests, total = _score_rows(lecture)
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = "attachment; filename*=UTF-8''" + quote(f"{lecture.code}_점수.csv")

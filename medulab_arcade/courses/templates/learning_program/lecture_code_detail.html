@@ -28,6 +28,7 @@
         <a class="lc-btn" href="{% url 'lecture_code_scores_csv' lecture.id %}">⬇ 점수표 내려받기 (엑셀)</a>
     </div>
     <div>{{ lecture.program.name }} · {{ lecture.start_at|date:"m/d H:i" }} ~ {{ lecture.end_at|date:"m/d H:i" }} · {{ lecture.status_label }} · {{ guests|length }}명 입장 · 모의고사 제출 {{ submitted }}명</div>
+    <div>담당 강사 : {% for n in teacher_names %}{{ n }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="none">없음</span>{% endfor %}</div>
     <div class="lc-scroll">
     <table>
         <thead>

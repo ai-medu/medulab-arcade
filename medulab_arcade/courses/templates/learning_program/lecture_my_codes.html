@@ -1,0 +1,35 @@
+{% extends "arcade/base.html" %}
+
+{% block title %}내 특강 - MEDULAB{% endblock %}
+
+{% block extra_css %}
+<style>
+    .lc { max-width: 900px; margin: 24px auto 60px; padding: 0 16px; color: var(--text-primary); }
+    .lc table { width: 100%; border-collapse: collapse; margin-top: 16px; background: var(--bg-card); }
+    .lc th, .lc td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; }
+    .lc a { color: #2563eb; font-weight: 800; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lc">
+    <h1>🎟️ 내 특강</h1>
+    <div>담당으로 배치된 특강 코드예요. 코드를 누르면 입장한 학생과 모의고사 점수를 볼 수 있어요.</div>
+    <table>
+        <thead><tr><th>코드</th><th>과정</th><th>이용 시간</th><th>상태</th><th>입장 인원</th></tr></thead>
+        <tbody>
+        {% for c in codes %}
+            <tr>
+                <td><a href="{% url 'lecture_code_detail' c.id %}">{{ c.code }}</a></td>
+                <td>{{ c.program.name }}</td>
+                <td>{{ c.start_at|date:"m/d(D) H:i" }} ~ {{ c.end_at|date:"m/d(D) H:i" }}</td>
+                <td>{{ c.status_label }}</td>
+                <td>{{ c.guest_count }} / {{ c.max_guests }}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="5">아직 배치된 특강이 없어요. 관리자에게 문의해 주세요.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

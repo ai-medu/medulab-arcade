@@ -133,3 +133,76 @@ class LectureCodeTests(TestCase):
     def test_students_cannot_open_admin_pages(self):
         self.enter()
         self.assertEqual(self.client.get(reverse('lecture_code_list')).status_code, 302)
+
+
+class LectureTeacherTests(TestCase):
+    """코드별 담당 강사는 자신의 코드 점수표만 볼 수 있다"""
+
+    def setUp(self):
+        program = LearningProgram.objects.create(name='AICE Junior 대비')
+        now = timezone.now()
+        self.a = LectureCode.objects.create(code='이리공업고 1조', code_key='이리공업고1조', program=program,
+                                            start_at=now, end_at=now + timedelta(hours=2))
+        self.b = LectureCode.objects.create(code='이리공업고 2조', code_key='이리공업고2조', program=program,
+                                            start_at=now, end_at=now + timedelta(hours=2))
+        self.admin = User.objects.create_user('adm', password='x', is_staff=True)
+
+    def user(self, name, user_type, approved=True):
+        u = User.objects.create_user(name, password='x')
+        u.profile.user_type, u.profile.is_approved, u.profile.real_name = user_type, approved, name
+        u.profile.save()
+        return u
+
+    def test_teacher_sees_only_assigned_codes(self):
+        t = self.user('강사1', 'teacher')
+        self.a.teachers.add(t)
+        self.client.force_login(t)
+        res = self.client.get(reverse('lecture_code_list'))
+        self.assertContains(res, '이리공업고 1조')
+        self.assertNotContains(res, '이리공업고 2조')
+        self.assertNotContains(res, '새 코드 만들기')
+        self.assertContains(self.client.get(reverse('lecture_code_detail', args=[self.a.id])), '이리공업고 1조')
+        self.assertEqual(self.client.get(reverse('lecture_code_scores_csv', args=[self.a.id])).status_code, 200)
+        for name in ('lecture_code_detail', 'lecture_code_scores_csv'):
+            self.assertRedirects(self.client.get(reverse(name, args=[self.b.id])), reverse('home'),
+                                 fetch_redirect_response=False)
+
+    def test_teacher_cannot_manage(self):
+        t = self.user('강사1', 'medulab_teacher')
+        self.a.teachers.add(t)
+        self.client.force_login(t)
+        res = self.client.post(reverse('lecture_code_list'), {'action': 'off', 'ids': [self.a.id]})
+        self.assertEqual(res.status_code, 200)   # 목록만 보이고 변경은 되지 않는다
+        self.a.refresh_from_db()
+        self.assertTrue(self.a.is_active)
+
+    def test_only_approved_teachers_and_not_students(self):
+        pending = self.user('대기강사', 'medulab_teacher', approved=False)
+        student = self.user('학생', 'medulab_member')
+        for u in (pending, student):
+            self.a.teachers.add(u)
+            self.client.force_login(u)
+            self.assertRedirects(self.client.get(reverse('lecture_code_detail', args=[self.a.id])),
+                                 reverse('home'), fetch_redirect_response=False)
+
+    def test_anonymous_and_lecture_guest_blocked(self):
+        self.assertEqual(self.client.get(reverse('lecture_code_detail', args=[self.a.id])).status_code, 302)
+        self.client.post(reverse('lecture_enter'), {'code': '이리공업고1조', 'student_no': '2101', 'name': '홍길동'})
+        self.assertRedirects(self.client.get(reverse('lecture_code_detail', args=[self.a.id])),
+                             reverse('course_home', args=[self.a.program_id]), fetch_redirect_response=False)
+
+    def test_admin_assigns_and_removes_teacher(self):
+        good = self.user('좋은강사', 'teacher')
+        student = self.user('학생', 'medulab_member')
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse('lecture_code_list'))
+        self.assertContains(page, '좋은강사 (좋은강사)')
+        self.assertNotContains(page, '학생 (학생)')
+        url = reverse('lecture_code_list')
+        self.client.post(url, {'action': 'add_teacher', 'ids': [self.a.id, self.b.id], 'teacher': good.id})
+        self.assertEqual(set(good.lecture_codes_taught.all()), {self.a, self.b})
+        self.client.post(url, {'action': 'add_teacher', 'ids': [self.a.id], 'teacher': student.id})
+        self.assertFalse(student.lecture_codes_taught.exists())      # 학생은 강사로 배치할 수 없다
+        self.client.post(url, {'action': 'remove_teacher', 'ids': [self.b.id], 'teacher': good.id})
+        self.assertEqual(list(good.lecture_codes_taught.all()), [self.a])
+        self.assertContains(self.client.get(reverse('lecture_code_detail', args=[self.a.id])), '좋은강사')
