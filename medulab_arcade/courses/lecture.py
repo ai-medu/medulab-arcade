@@ -217,10 +217,9 @@ class CreateForm(WindowForm):
                                help_text="2개 이상이면 '메듀랩 1조, 2조 …'처럼 만들어요.")
     unit = forms.ChoiceField(label="단위", choices=[("조", "조"), ("반", "반"), ("random", "임의 숫자 4자리")],
                              help_text="'임의 숫자 4자리'는 '메듀랩 3817'처럼 번호를 맞히기 어렵게 만들어요.")
-    max_guests = forms.IntegerField(label="코드당 최대 인원", min_value=1, max_value=500, initial=40)
-    duration = forms.FloatField(label="사용 시간 (시간)", min_value=0.1, max_value=24, initial=1, required=False,
-                                widget=forms.NumberInput(attrs={"step": "any", "min": "0.1", "max": "24",
-                                                                "list": "lcDurations"}),
+    max_guests = forms.IntegerField(label="코드당 최대 인원", min_value=1, max_value=500, initial=25)
+    duration = forms.FloatField(label="사용 시간 (시간)", min_value=0.1, initial=1, required=False,
+                                widget=forms.NumberInput(attrs={"step": "any", "min": "0.1", "list": "lcDurations"}),
                                 help_text="시작 일시를 고르면 종료 일시가 자동으로 정해져요. (1.5 = 1시간 30분)")
     end_at = forms.DateTimeField(label="종료 일시", required=False, widget=forms.DateTimeInput(
         attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"))
@@ -237,7 +236,10 @@ class CreateForm(WindowForm):
         data = self.cleaned_data
         if data.get("start_at") and not data.get("end_at") and not self.errors.get("end_at"):
             if data.get("duration"):
-                data["end_at"] = data["start_at"] + timedelta(minutes=round(data["duration"] * 60))
+                try:
+                    data["end_at"] = data["start_at"] + timedelta(minutes=round(data["duration"] * 60))
+                except (OverflowError, ValueError):     # 달력이 표현할 수 없을 만큼 긴 시간
+                    self.add_error("duration", "사용 시간이 너무 길어요.")
             else:
                 self.add_error("end_at", "종료 일시나 사용 시간을 적어 주세요.")
         return super().clean()

@@ -248,6 +248,19 @@ class LectureCodeManageTests(TestCase):
         self.assertContains(res, '종료 일시나 사용 시간을 적어 주세요')
         self.assertFalse(LectureCode.objects.filter(code='실패').exists())
 
+    def test_default_max_guests_is_25_and_duration_has_no_upper_limit(self):
+        page = self.client.get(self.url).content.decode()
+        self.assertRegex(page, r'<input[^>]*name="max_guests"[^>]*value="25"')
+        self.assertNotRegex(page, r'<input[^>]*name="duration"[^>]*max=')
+        self.post(action='create', program=self.program.id, name='긴행사', count=1, unit='조', max_guests=25,
+                  duration=100, start_at='2026-12-10T09:00', end_at='')       # 100시간도 가능
+        made = LectureCode.objects.get(code='긴행사')
+        self.assertEqual((made.end_at - made.start_at).total_seconds(), 100 * 3600)
+        res = self.post(action='create', program=self.program.id, name='너무긴', count=1, unit='조', max_guests=25,
+                        duration=1e12, start_at='2026-12-10T09:00', end_at='')
+        self.assertEqual(res.status_code, 200)                                 # 오류 안내만 나오고 서버 오류는 없다
+        self.assertContains(res, '사용 시간이 너무 길어요')
+
     def test_random_unit_makes_unique_four_digit_codes(self):
         self.post(action='create', program=self.program.id, name='메듀랩', count=5, unit='random', max_guests=30,
                   duration=1, start_at='2026-12-10T09:00', end_at='2026-12-10T10:00')

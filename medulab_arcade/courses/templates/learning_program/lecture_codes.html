@@ -185,7 +185,8 @@
     function fillEnd() {
         var minutes = Math.round(parseFloat(cDur.value) * 60), start = new Date(cStart.value);
         if (!cStart.value || isNaN(start) || !(minutes > 0)) return;
-        cEnd.value = fmt(new Date(start.getTime() + minutes * 60000));
+        var end = new Date(start.getTime() + minutes * 60000);
+        if (!isNaN(end)) cEnd.value = fmt(end);
     }
     function fillDuration() {
         var start = new Date(cStart.value), end = new Date(cEnd.value);
