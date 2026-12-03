@@ -205,8 +205,8 @@
     <div class="tp-step-label">STEP 2. 질문을 더 구체적으로 만들어 보기</div>
     <div class="tp-craft-box">
       좋은 프롬프트에는 다음 내용을 넣을 수 있습니다.<br>
-      <b>역할 + 맥락 + 명령 + 조건 + 어조</b><br>
-      예시: 너는 중학생의 과학 탐구를 도와주는 탐구코치야. 나는 과학 시간에 식물의 광합성을 배우고 있어. 광합성과 관련해 중학생이 탐구할 수 있는 질문 5개를 제안해 줘. 직접 관찰하거나 자료를 조사할 수 있는 수준으로 만들어 줘. 표로 정리해 줘.
+      <b>맥락 + 역할 + 명령 + 형식 + 어조</b><br>
+      예시: 나는 과학 시간에 식물의 광합성을 배우고 있어. 너는 중학생의 과학 탐구를 도와주는 탐구코치야. 광합성과 관련해 직접 관찰하거나 자료를 조사할 수 있는 탐구 질문 5개를 제안해 줘. 표로 정리해 줘. 중학생이 이해하기 쉬운 말로 설명해 줘.
     </div>
 
     <div class="tp-field-label">맥락(Context) - 내가 배우고 있는 교과·단원·관심 내용을 설명해 봅시다.</div>
@@ -218,11 +218,8 @@
     <div class="tp-field-label">명령(Action) - AI에게 무엇을 해달라고 요청할까요?</div>
     <textarea id="craftAction" class="tp-textarea tp-short" placeholder="예: 비와 비율을 활용해 탐구할 수 있는 질문 5개를 제안해줘."></textarea>
 
-    <div class="tp-field-label">출력형식(Format) - 표, 목록, 설명문 등 원하는 결과 형태를 정해 봅시다.</div>
+    <div class="tp-field-label">형식(Format) - 표, 목록, 설명문 등 원하는 결과 형태를 정해 봅시다.</div>
     <textarea id="craftFormat" class="tp-textarea tp-short" placeholder="예: 표로 정리해줘."></textarea>
-
-    <div class="tp-field-label">조건(Condition) - 학년 수준, 개수, 범위 등의 조건을 넣어 봅시다.</div>
-    <textarea id="craftCondition" class="tp-textarea tp-short" placeholder="예: 중학생이 직접 관찰하거나 자료를 조사할 수 있는 수준으로 만들어줘."></textarea>
 
     <div class="tp-field-label">어조(Tone) - 어떤 말투·수준으로 답해주면 좋을까요?</div>
     <textarea id="craftTone" class="tp-textarea tp-short" placeholder="예: 중학생도 바로 이해할 수 있는 쉬운 말로 설명해줘."></textarea>
@@ -551,7 +548,7 @@ function tpCopyStep1() {
 }
 
 function tpCraftText() {
-  return ['craftRole', 'craftContext', 'craftAction', 'craftCondition', 'craftFormat', 'craftTone'].map(tpVal).filter(Boolean).join('\n');
+  return ['craftContext', 'craftRole', 'craftAction', 'craftFormat', 'craftTone'].map(tpVal).filter(Boolean).join('\n');
 }
 
 function tpShowText(id, text, emptyText) {
@@ -615,8 +612,7 @@ STEP 2. 질문을 더 구체적으로 만들어 보기
 - 맥락(Context): ${tpVal('craftContext')}
 - 역할(Role): ${tpVal('craftRole')}
 - 명령(Action): ${tpVal('craftAction')}
-- 출력형식(Format): ${tpVal('craftFormat')}
-- 조건(Condition): ${tpVal('craftCondition')}
+- 형식(Format): ${tpVal('craftFormat')}
 - 어조(Tone): ${tpVal('craftTone')}
 - 완성된 프롬프트:
 ${craftLines}
