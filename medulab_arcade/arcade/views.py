@@ -674,10 +674,6 @@ def ai_explorer(request):
     return render(request, 'arcade/ai_explorer.html')
 
 
-def subject_inquiry(request):
-    return render(request, 'arcade/subject_inquiry.html')
-
-
 def ai_image_creator(request):
     return render(request, 'arcade/ai_image_creator.html')
 

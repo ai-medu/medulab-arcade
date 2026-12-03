@@ -8,8 +8,9 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.files.storage import FileSystemStorage
 from django.db import models
-from django.db.models.signals import post_save
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.text import slugify
@@ -2033,3 +2034,79 @@ class AdminNotification(models.Model):
 
     def __str__(self):
         return self.title
+
+
+# ── AI활용 교과연계탐구 (수업 입장 학생) ──────────────────────
+
+def inquiry_storage():
+    """학생 이미지는 공개 media 밖에 두고, 권한을 확인하는 뷰로만 내보낸다."""
+    return FileSystemStorage(location=settings.INQUIRY_MEDIA_DIR)
+
+
+def _inquiry_image_path(instance, filename):
+    return f'{instance.student.course_id}/{instance.student_id}/{uuid.uuid4().hex}.jpg'
+
+
+class InquiryCourse(models.Model):
+    title = models.CharField('수업 이름', max_length=60)
+    code = models.CharField('수업 코드', max_length=6, unique=True)
+    teacher_password = models.CharField('외부 강사 비밀번호(해시)', max_length=128, blank=True)
+    instructors = models.ManyToManyField(User, blank=True, related_name='inquiry_courses', verbose_name='배정 강사')
+    is_open = models.BooleanField('학생 입장 허용', default=True)
+    teacher_fail_count = models.PositiveSmallIntegerField(default=0)
+    teacher_locked_until = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = '교과연계탐구 수업'
+        verbose_name_plural = '교과연계탐구 수업'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.title} ({self.code})'
+
+
+class InquiryStudent(models.Model):
+    course = models.ForeignKey(InquiryCourse, on_delete=models.CASCADE, related_name='students')
+    grade = models.CharField('학년', max_length=4)
+    class_no = models.PositiveSmallIntegerField('반')
+    number = models.PositiveSmallIntegerField('번호')
+    name = models.CharField('이름', max_length=20)
+    pin_hash = models.CharField(max_length=64, blank=True)   # 비어 있으면 다음 입장 때 새로 정한다
+    pin_fail_count = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+    data = models.JSONField('작성 내용', default=dict, blank=True)
+    rev = models.PositiveIntegerField(default=0)
+    step = models.PositiveSmallIntegerField('활동지 단계', default=1)
+    sheet_filled = models.PositiveSmallIntegerField('활동지 작성 칸', default=0)
+    report_filled = models.PositiveSmallIntegerField('보고서 작성 칸', default=0)
+    last_seen = models.DateTimeField('최근 접속', null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = '교과연계탐구 학생'
+        verbose_name_plural = '교과연계탐구 학생'
+        ordering = ['grade', 'class_no', 'number']
+        unique_together = [('course', 'grade', 'class_no', 'number')]
+
+    def __str__(self):
+        return f'{self.grade} {self.class_no}반 {self.number}번 {self.name}'
+
+
+class InquiryImage(models.Model):
+    KIND_CHOICES = [('slide', '발표 슬라이드'), ('result', '탐구결과')]
+
+    student = models.ForeignKey(InquiryStudent, on_delete=models.CASCADE, related_name='images')
+    kind = models.CharField(max_length=6, choices=KIND_CHOICES)
+    slot = models.PositiveSmallIntegerField()
+    image = models.FileField(storage=inquiry_storage, upload_to=_inquiry_image_path)
+    uploaded_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['kind', 'slot']
+        unique_together = [('student', 'kind', 'slot')]
+
+
+@receiver(post_delete, sender=InquiryImage)
+def _delete_inquiry_image_file(sender, instance, **kwargs):
+    instance.image.delete(save=False)

@@ -1,0 +1,541 @@
+"""AI활용 교과연계탐구: 학생 입장(수업 코드 + 비밀번호), 서버 자동 저장, 강사 화면.
+
+학생은 계정을 만들지 않는다. 수업 코드와 학년·반·번호·이름·4자리 비밀번호로 들어오고,
+누구인지는 세션에 담는다. 강사 화면은 관리자, 배정된 강사회원, 또는 수업별 강사 비밀번호로 연다.
+"""
+import io
+import json
+import secrets
+from datetime import timedelta
+from functools import wraps
+
+from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Q
+from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
+from django.views.decorators.http import require_POST
+
+from .models import InquiryCourse, InquiryImage, InquiryStudent
+
+GRADES = ['중1', '중2', '중3', '고1', '고2', '고3']
+STUDENT_KEY = 'inquiry_student'
+TEACHER_KEY = 'inquiry_teacher_courses'
+CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'   # 헷갈리는 I·O·0·1 제외
+TEACHER_TYPES = ('teacher', 'medulab_teacher', 'medulab_staff')
+
+MAX_STUDENTS_PER_COURSE = 600
+MAX_DATA_BYTES = 300 * 1024
+MAX_IMAGE_BYTES = 6 * 1024 * 1024
+MAX_IMAGE_PIXELS = 30_000_000
+IMAGE_SLOTS = {'slide': 7, 'result': 4}
+MAX_FAILS = 5
+LOCK_TIME = timedelta(minutes=5)
+ONLINE_WINDOW = timedelta(seconds=90)   # 학생 화면이 30초마다 알려 온다
+
+
+def _pin_hash(student, pin):
+    # 4자리 비밀번호는 느린 해시로도 지켜지지 않고, 백여 명이 한꺼번에 입장하면 서버(1코어)가 밀린다.
+    # SECRET_KEY 를 섞은 HMAC 으로 저장하고, 무차별 대입은 잠금으로 막는다.
+    value = f'{student.course_id}:{student.grade}:{student.class_no}:{student.number}:{pin}'
+    return salted_hmac('inquiry.pin', value, algorithm='sha256').hexdigest()
+
+
+def current_student(request):
+    pk = request.session.get(STUDENT_KEY)
+    if not pk:
+        return None
+    return InquiryStudent.objects.select_related('course').filter(pk=pk).first()
+
+
+# ── 학생 ──────────────────────────────────────────────
+
+def subject_inquiry(request):
+    """들어온 학생에게는 활동 화면, ?solo=1 은 저장하지 않는 연습 화면, 그 밖에는 입장 화면."""
+    student = current_student(request)
+    if student:
+        images = [_image_info(img) for img in student.images.all()]
+        return render(request, 'arcade/subject_inquiry.html', {
+            'inquiry_student': student,
+            'inquiry_boot': {
+                'id': student.pk, 'rev': student.rev, 'data': student.data, 'images': images,
+                'grade': student.grade, 'classNo': student.class_no,
+                'number': student.number, 'name': student.name,
+            },
+        })
+    if request.GET.get('solo'):
+        return render(request, 'arcade/subject_inquiry.html')
+    return render(request, 'arcade/inquiry_entry.html', {'grades': GRADES, 'form': {}})
+
+
+@require_POST
+def enter(request):
+    form = {k: request.POST.get(k, '').strip() for k in ('code', 'grade', 'class_no', 'number', 'name', 'pin')}
+    form['code'] = form['code'].upper()
+
+    def fail(message):
+        return render(request, 'arcade/inquiry_entry.html', {
+            'grades': GRADES, 'form': {**form, 'pin': ''}, 'error': message,
+        })
+
+    name = ' '.join(form['name'].split())
+    try:
+        class_no, number = int(form['class_no']), int(form['number'])
+    except ValueError:
+        return fail('반과 번호는 숫자로 적어 주세요.')
+    if form['grade'] not in GRADES or not 1 <= class_no <= 30 or not 1 <= number <= 60:
+        return fail('학년·반·번호를 다시 확인해 주세요.')
+    if not 1 <= len(name) <= 20:
+        return fail('이름을 적어 주세요.')
+    pin = form['pin']
+    if not (len(pin) == 4 and pin.isascii() and pin.isdigit()):
+        return fail('비밀번호는 숫자 4자리예요.')
+
+    course = InquiryCourse.objects.filter(code=form['code']).first()
+    if not course:
+        return fail('수업 코드를 다시 확인해 주세요.')
+    if not course.is_open:
+        return fail('지금은 입장할 수 없는 수업이에요. 선생님께 말해 주세요.')
+
+    key = {'course': course, 'grade': form['grade'], 'class_no': class_no, 'number': number}
+    student = InquiryStudent.objects.filter(**key).first()
+    if student is None:
+        if course.students.count() >= MAX_STUDENTS_PER_COURSE:
+            return fail('이 수업은 인원이 가득 찼어요. 선생님께 말해 주세요.')
+        student = InquiryStudent(name=name, **key)
+        student.pin_hash = _pin_hash(student, pin)
+        try:
+            with transaction.atomic():
+                student.save()
+        except IntegrityError:
+            return fail('방금 같은 번호로 입장한 사람이 있어요. 번호를 확인하고 다시 눌러 주세요.')
+    else:
+        now = timezone.now()
+        if student.locked_until and student.locked_until > now:
+            return fail('여러 번 틀려서 5분 동안 잠겼어요. 잠시 뒤에 다시 하거나 선생님께 말해 주세요.')
+        pin_ok = not student.pin_hash or constant_time_compare(student.pin_hash, _pin_hash(student, pin))
+        if student.name != name or not pin_ok:
+            student.pin_fail_count += 1
+            if student.pin_fail_count >= MAX_FAILS:
+                student.pin_fail_count, student.locked_until = 0, now + LOCK_TIME
+            student.save(update_fields=['pin_fail_count', 'locked_until'])
+            return fail('이름이나 비밀번호가 처음 입장할 때와 달라요. 번호도 확인해 주세요.')
+        student.pin_hash = _pin_hash(student, pin)   # 강사가 초기화했으면 이번 것이 새 비밀번호
+        student.pin_fail_count, student.locked_until = 0, None
+
+    student.last_seen = timezone.now()
+    student.save()
+    request.session[STUDENT_KEY] = student.pk
+    return redirect('subject_inquiry')
+
+
+@require_POST
+def leave(request):
+    request.session.pop(STUDENT_KEY, None)
+    return redirect('subject_inquiry')
+
+
+def _student_api(view):
+    """보낸 화면의 학생과 세션의 학생이 같을 때만 받는다 (공용 PC 에서 다른 학생 탭이 덮어쓰지 못하게)."""
+    @wraps(view)
+    def wrapper(request):
+        payload = request.POST
+        if request.content_type == 'application/json':
+            if len(request.body) > MAX_DATA_BYTES:
+                return JsonResponse({'ok': False, 'error': 'too_large'}, status=413)
+            try:
+                payload = json.loads(request.body)
+                assert isinstance(payload, dict)
+            except (ValueError, AssertionError):
+                return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
+        student = current_student(request)
+        if not student or str(student.pk) != str(payload.get('student')):
+            return JsonResponse({'ok': False, 'error': 'signed_out'}, status=401)
+        return view(request, student, payload)
+    return require_POST(wrapper)
+
+
+def _count_filled(fields):
+    """(활동지에 적은 칸, 보고서에 적은 칸). 이름·번호처럼 자동으로 채워지는 칸은 뺀다."""
+    auto = {'rpGrade', 'rpClass', 'rpNumber', 'rpName'}
+    keys = [k for k, v in fields.items() if str(v).strip() and k not in auto]
+    report = sum(1 for k in keys if k.startswith('rp'))
+    sheet = sum(1 for k in keys if not k.startswith(('rp', 'sl')))
+    return sheet, report
+
+
+@_student_api
+def save(request, student, payload):
+    data = payload.get('data')
+    if not isinstance(data, dict) or not isinstance(data.get('fields'), dict):
+        return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
+    try:
+        rev = int(payload.get('rev'))
+        step = min(max(int(data.get('step') or 1), 1), 8)
+    except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
+
+    sheet, report = _count_filled(data['fields'])
+    # 다른 컴퓨터에서 먼저 저장했으면 덮어쓰지 않는다.
+    updated = InquiryStudent.objects.filter(pk=student.pk, rev=rev).update(
+        data=data, rev=rev + 1, step=step, sheet_filled=sheet, report_filled=report,
+        last_seen=timezone.now())
+    if not updated:
+        return JsonResponse({'ok': False, 'error': 'conflict'}, status=409)
+    return JsonResponse({'ok': True, 'rev': rev + 1})
+
+
+@_student_api
+def ping(request, student, payload):
+    InquiryStudent.objects.filter(pk=student.pk).update(last_seen=timezone.now())
+    return JsonResponse({'ok': True, 'rev': student.rev})
+
+
+def _image_info(img):
+    url = reverse('inquiry_image', args=[img.pk])
+    return {'kind': img.kind, 'slot': img.slot, 'url': f'{url}?v={int(img.uploaded_at.timestamp())}'}
+
+
+def _slot_from(payload):
+    kind = payload.get('kind')
+    try:
+        slot = int(payload.get('slot'))
+    except (TypeError, ValueError):
+        return None, None
+    if kind not in IMAGE_SLOTS or not 1 <= slot <= IMAGE_SLOTS[kind]:
+        return None, None
+    return kind, slot
+
+
+def _to_jpeg(upload):
+    """실제 그림 파일인지 확인하고, 크기를 줄여 JPEG 로 다시 만든다(촬영 위치 같은 부가 정보 제거)."""
+    from PIL import Image
+    try:
+        with Image.open(upload) as img:
+            if img.format not in ('JPEG', 'PNG', 'WEBP') or img.width * img.height > MAX_IMAGE_PIXELS:
+                return None
+            img.thumbnail((1600, 1600))
+            if img.mode != 'RGB':
+                rgba = img.convert('RGBA')
+                flat = Image.new('RGB', rgba.size, 'white')
+                flat.paste(rgba, mask=rgba.getchannel('A'))
+                img = flat
+            out = io.BytesIO()
+            img.save(out, 'JPEG', quality=85)
+    except Exception:   # 깨진 파일은 종류가 다양한 예외를 낸다
+        return None
+    return out.getvalue()
+
+
+@_student_api
+def upload_image(request, student, payload):
+    kind, slot = _slot_from(payload)
+    upload = request.FILES.get('image')
+    if not kind or not upload or upload.size > MAX_IMAGE_BYTES:
+        return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
+    content = _to_jpeg(upload)
+    if content is None:
+        return JsonResponse({'ok': False, 'error': 'not_image'}, status=400)
+
+    img = InquiryImage.objects.filter(student=student, kind=kind, slot=slot).first()
+    if img:
+        img.image.delete(save=False)
+    else:
+        img = InquiryImage(student=student, kind=kind, slot=slot)
+    img.image.save('image.jpg', ContentFile(content), save=False)
+    img.save()
+    InquiryStudent.objects.filter(pk=student.pk).update(last_seen=timezone.now())
+    return JsonResponse({'ok': True, 'image': _image_info(img)})
+
+
+@_student_api
+def delete_image(request, student, payload):
+    kind, slot = _slot_from(payload)
+    if not kind:
+        return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
+    for img in InquiryImage.objects.filter(student=student, kind=kind, slot=slot):
+        img.delete()
+    return JsonResponse({'ok': True})
+
+
+def image(request, pk):
+    img = get_object_or_404(InquiryImage.objects.select_related('student__course'), pk=pk)
+    student = current_student(request)
+    if not (student and student.pk == img.student_id) and not can_manage(request, img.student.course):
+        return HttpResponseForbidden('볼 수 없는 그림이에요.')
+    try:
+        response = FileResponse(img.image.open('rb'), content_type='image/jpeg')
+    except FileNotFoundError:
+        raise Http404
+    response['Cache-Control'] = 'private, max-age=3600'
+    return response
+
+
+# ── 강사 ──────────────────────────────────────────────
+
+def _is_teacher_account(user):
+    profile = getattr(user, 'profile', None)
+    return bool(user.is_authenticated and profile and profile.user_type in TEACHER_TYPES
+                and profile.is_approved)
+
+
+def _password_stamp(course):
+    # 세션에 함께 담아, 강사 비밀번호를 바꾸면 이전에 들어온 사람은 다시 입력해야 한다.
+    return salted_hmac('inquiry.teacher', course.teacher_password).hexdigest()
+
+
+def can_manage(request, course):
+    user = request.user
+    if user.is_authenticated and user.is_staff:
+        return True
+    if _is_teacher_account(user) and course.instructors.filter(pk=user.pk).exists():
+        return True
+    stamp = request.session.get(TEACHER_KEY, {}).get(str(course.pk))
+    return bool(course.teacher_password and stamp and constant_time_compare(stamp, _password_stamp(course)))
+
+
+def _my_courses(request):
+    qs = InquiryCourse.objects.all()
+    if request.user.is_authenticated and request.user.is_staff:
+        return list(qs.annotate(student_count=Count('students')))
+    ids = {int(k) for k in request.session.get(TEACHER_KEY, {})}
+    if _is_teacher_account(request.user):
+        ids |= set(request.user.inquiry_courses.values_list('pk', flat=True))
+    courses = qs.filter(pk__in=ids).annotate(student_count=Count('students'))
+    return [c for c in courses if can_manage(request, c)]
+
+
+def _teacher_accounts():
+    return User.objects.filter(
+        profile__user_type__in=TEACHER_TYPES, profile__is_approved=True, is_active=True,
+    ).select_related('profile').order_by('profile__real_name', 'username')
+
+
+def teacher_home(request, error=None, notice=None):
+    is_staff = request.user.is_authenticated and request.user.is_staff
+    return render(request, 'arcade/inquiry_teacher.html', {
+        'courses': _my_courses(request), 'is_staff': is_staff, 'error': error, 'notice': notice,
+        'teachers': _teacher_accounts() if is_staff else [],
+    })
+
+
+@require_POST
+def teacher_login(request):
+    """계정 없는 외부 강사: 수업 코드 + 수업별 강사 비밀번호."""
+    code = request.POST.get('code', '').strip().upper()
+    password = request.POST.get('password', '')
+    course = InquiryCourse.objects.filter(code=code).first()
+    wrong = '수업 코드나 강사 비밀번호가 맞지 않아요.'
+    if not course or not course.teacher_password:
+        return teacher_home(request, error=wrong)
+    now = timezone.now()
+    if course.teacher_locked_until and course.teacher_locked_until > now:
+        return teacher_home(request, error='여러 번 틀려서 5분 동안 잠겼어요.')
+    if not check_password(password, course.teacher_password):
+        course.teacher_fail_count += 1
+        if course.teacher_fail_count >= MAX_FAILS:
+            course.teacher_fail_count, course.teacher_locked_until = 0, now + LOCK_TIME
+        course.save(update_fields=['teacher_fail_count', 'teacher_locked_until'])
+        return teacher_home(request, error=wrong)
+    course.teacher_fail_count, course.teacher_locked_until = 0, None
+    course.save(update_fields=['teacher_fail_count', 'teacher_locked_until'])
+    allowed = dict(request.session.get(TEACHER_KEY, {}))
+    allowed[str(course.pk)] = _password_stamp(course)
+    request.session[TEACHER_KEY] = allowed
+    return redirect('inquiry_course', course.pk)
+
+
+def _staff_only(view):
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not (request.user.is_authenticated and request.user.is_staff):
+            return HttpResponseForbidden('관리자만 할 수 있어요.')
+        return view(request, *args, **kwargs)
+    return require_POST(wrapper)
+
+
+def _new_code():
+    while True:
+        code = ''.join(secrets.choice(CODE_LETTERS) for _ in range(6))
+        if not InquiryCourse.objects.filter(code=code).exists():
+            return code
+
+
+def _course_form(request):
+    title = ' '.join(request.POST.get('title', '').split())[:60]
+    password = request.POST.get('password', '').strip()
+    ids = [i for i in request.POST.getlist('instructors') if i.isdigit()]
+    return title, password, _teacher_accounts().filter(pk__in=ids)
+
+
+@_staff_only
+def course_create(request):
+    title, password, instructors = _course_form(request)
+    if not title:
+        return teacher_home(request, error='수업 이름을 적어 주세요.')
+    if password and len(password) < 6:
+        return teacher_home(request, error='강사 비밀번호는 6자 이상으로 정해 주세요.')
+    course = InquiryCourse.objects.create(
+        title=title, code=_new_code(), teacher_password=make_password(password) if password else '')
+    course.instructors.set(instructors)
+    return redirect('inquiry_course', course.pk)
+
+
+@_staff_only
+def course_update(request, pk):
+    course = get_object_or_404(InquiryCourse, pk=pk)
+    title, password, instructors = _course_form(request)
+    if password and len(password) < 6:
+        return course_page(request, pk, error='강사 비밀번호는 6자 이상이어야 해서 저장하지 않았어요.')
+    course.title = title or course.title
+    course.is_open = bool(request.POST.get('is_open'))
+    if request.POST.get('clear_password'):
+        course.teacher_password = ''
+    elif password:
+        course.teacher_password = make_password(password)
+        course.teacher_fail_count, course.teacher_locked_until = 0, None
+    course.save()
+    course.instructors.set(instructors)
+    return redirect('inquiry_course', course.pk)
+
+
+@_staff_only
+def course_delete(request, pk):
+    course = get_object_or_404(InquiryCourse, pk=pk)
+    course.delete()
+    return redirect('inquiry_teacher')
+
+
+def _managed_course(request, pk):
+    course = get_object_or_404(InquiryCourse, pk=pk)
+    return course if can_manage(request, course) else None
+
+
+def course_page(request, pk, error=None):
+    course = _managed_course(request, pk)
+    if not course:
+        return redirect('inquiry_teacher')
+    is_staff = request.user.is_authenticated and request.user.is_staff
+    return render(request, 'arcade/inquiry_teacher_course.html', {
+        'course': course, 'is_staff': is_staff, 'error': error,
+        'teachers': _teacher_accounts() if is_staff else [],
+        'assigned': set(course.instructors.values_list('pk', flat=True)),
+        'entry_url': request.build_absolute_uri(reverse('subject_inquiry')),
+    })
+
+
+def course_status(request, pk):
+    """강사 화면이 10초마다 부르는 목록. 작성 내용(data)은 읽지 않는다."""
+    course = _managed_course(request, pk)
+    if not course:
+        return JsonResponse({'ok': False}, status=403)
+    since = timezone.now() - ONLINE_WINDOW
+    students = course.students.defer('data').annotate(
+        slides=Count('images', filter=Q(images__kind='slide')))
+    return JsonResponse({'ok': True, 'students': [{
+        'id': s.pk, 'grade': s.grade, 'classNo': s.class_no, 'number': s.number, 'name': s.name,
+        'online': bool(s.last_seen and s.last_seen >= since),
+        'step': s.step, 'sheet': s.sheet_filled, 'report': s.report_filled, 'slides': s.slides,
+    } for s in students]})
+
+
+SHEET_SECTIONS = [
+    ('1. 나의 관심 교과 찾기', [('선택한 이유', 'tpReason'), ('궁금했던 점', 'tpCuriosity')]),
+    ('2. 질문 만들기', [('떠올린 질문', 'tpQuestion')]),
+    ('3. STEP 1. 기본 질문', [('AI에게 입력한 질문', 'tpStep1Question'), ('AI의 응답', 'tpStep1Answer'),
+                          ('흥미로웠던 점', 'tpStep1Interesting')]),
+    ('STEP 2. 질문 구체화', [('맥락', 'craftContext'), ('역할', 'craftRole'), ('명령', 'craftAction'),
+                          ('형식', 'craftFormat'), ('어조', 'craftTone'), ('AI의 응답', 'tpStep2Answer')]),
+    ('STEP 3. 두 응답 비교', [('달라진 내용이나 형식', 'ansDiff'), ('더 도움이 된 부분', 'ansHelp'),
+                          ('불분명하거나 확인이 필요한 점', 'ansUnclear')]),
+    ('4. 내가 선택한 탐구주제', [('탐구주제', 'tpTopic'), ('선택한 이유', 'tpTopicReason')]),
+    ('5. 나의 탐구주제로 바꾸기', [('AI가 제안한 주제', 'tpAiTopic'), ('내가 수정한 주제', 'tpMyTopic')]),
+    ('6. 나의 프롬프트 돌아보기', [('새롭게 생각하게 된 것', 'reflect1'), ('처음·마지막 질문의 차이', 'reflect2'),
+                            ('다음에 더 구체적으로 입력할 것', 'reflect3')]),
+]
+REPORT_SECTIONS = [
+    ('기본 정보', [('탐구주제(제목)', 'rpTopic'), ('탐구동기 및 목적', 'rpMotive')]),
+    ('교과연계', [('관련 교과', 'rpSubject'), ('관련 단원', 'rpUnit'), ('관련 개념', 'rpConcept')]),
+    ('탐구', [('탐구방법', '@rpMethods'), ('기타 방법', 'rpMethodEtc'), ('탐구내용', 'rpContent')]),
+    ('자료분석', [('자료 ① 알게 된 내용', 'rpLearn1'), ('자료 ① 출처', 'rpFrom1'),
+              ('자료 ② 알게 된 내용', 'rpLearn2'), ('자료 ② 출처', 'rpFrom2'),
+              ('자료 ③ 알게 된 내용', 'rpLearn3'), ('자료 ③ 출처', 'rpFrom3'), ('확인한 것', '@rpVerify')]),
+    ('결과와 결론', [('탐구결과', 'rpResult'), ('결론 및 느낀점', 'rpConclusion')]),
+    ('참고자료·후속탐구', [('책', 'rpBook'), ('인터넷 자료', 'rpWeb'), ('기타 자료', 'rpOther'),
+                    ('새로운 질문', 'rpNewQ'), ('다음에 알아보고 싶은 것', 'rpNext')]),
+]
+
+
+def _text(value):
+    return value.strip() if isinstance(value, str) else ''
+
+
+def _sections(layout, data):
+    fields = data.get('fields') or {}
+    checks = [c for c in data.get('checks') or [] if isinstance(c, str)]
+
+    def value(key):
+        if key.startswith('@'):
+            prefix = key[1:] + '|'
+            return '\n'.join(c[len(prefix):] for c in checks if c.startswith(prefix))
+        return _text(fields.get(key))
+
+    return [(title, [(label, value(key)) for label, key in rows]) for title, rows in layout]
+
+
+def student_page(request, pk):
+    student = get_object_or_404(InquiryStudent.objects.select_related('course'), pk=pk)
+    if not can_manage(request, student.course):
+        return redirect('inquiry_teacher')
+    data = student.data if isinstance(student.data, dict) else {}
+    summary = data.get('summary') if isinstance(data.get('summary'), dict) else {}
+    images = [(img.kind, img.slot, _image_info(img)['url']) for img in student.images.all()]
+    return render(request, 'arcade/inquiry_teacher_student.html', {
+        'course': student.course, 'student': student,
+        'subject': _text(summary.get('subject')), 'unit': _text(summary.get('unit')),
+        'sheet': _sections(SHEET_SECTIONS, data), 'report': _sections(REPORT_SECTIONS, data),
+        'slides': [(slot, url) for kind, slot, url in images if kind == 'slide'],
+        'results': [(slot, url) for kind, slot, url in images if kind == 'result'],
+    })
+
+
+def _managed_student(request, pk):
+    student = get_object_or_404(InquiryStudent.objects.select_related('course'), pk=pk)
+    return student if can_manage(request, student.course) else None
+
+
+@require_POST
+def student_reset_pin(request, pk):
+    student = _managed_student(request, pk)
+    if not student:
+        return HttpResponseForbidden('권한이 없어요.')
+    student.pin_hash, student.pin_fail_count, student.locked_until = '', 0, None
+    student.save(update_fields=['pin_hash', 'pin_fail_count', 'locked_until'])
+    return redirect(reverse('inquiry_student_page', args=[pk]) + '?reset=1')
+
+
+@require_POST
+def student_delete(request, pk):
+    student = _managed_student(request, pk)
+    if not student:
+        return HttpResponseForbidden('권한이 없어요.')
+    course_id = student.course_id
+    student.delete()
+    return redirect('inquiry_course', course_id)
+
+
+@require_POST
+def class_delete(request, pk):
+    course = _managed_course(request, pk)
+    if not course:
+        return HttpResponseForbidden('권한이 없어요.')
+    grade, class_no = request.POST.get('grade', ''), request.POST.get('class_no', '')
+    if grade not in GRADES or not class_no.isdigit():
+        return course_page(request, pk, error='지울 반을 먼저 골라 주세요.')
+    course.students.filter(grade=grade, class_no=int(class_no)).delete()
+    return redirect('inquiry_course', pk)

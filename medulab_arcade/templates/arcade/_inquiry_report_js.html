@@ -12,7 +12,58 @@ const SL_SLIDES = [
   ['나의 결론 & 다음 질문', ['탐구질문에 대한 나의 답', '새롭게 알게 된 점', '느낀 점', '후속 탐구질문']]
 ];
 const RP_MAX_IMAGES = 4;
-let rpPhotos = [];
+// 수업에 입장한 학생이면 서버가 넣어 준 정보, 연습 화면이면 null
+const TP_BOOT = document.getElementById('inquiryBoot') ? JSON.parse(document.getElementById('inquiryBoot').textContent) : null;
+let rpPhotos = [];   // { slot, url }
+
+// 올리기 전에 긴 변 1600px JPEG 로 줄여 학교 인터넷과 서버 부담을 던다.
+async function tpShrink(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    return blob && blob.size < file.size ? blob : file;
+  } catch (e) {
+    return file;
+  }
+}
+
+// 서버에 올리고 주소를 돌려준다. 실패하면 null
+async function tpUploadImage(kind, slot, file) {
+  tpShowToast('그림을 올리는 중이에요…');
+  const body = new FormData();
+  body.append('student', TP_BOOT.id);
+  body.append('kind', kind);
+  body.append('slot', slot);
+  body.append('image', await tpShrink(file), 'image.jpg');
+  try {
+    const res = await tpPost('{% url "inquiry_upload" %}', body);
+    if (res.ok) {
+      tpShowToast('그림을 저장했어요.');
+      return (await res.json()).image.url;
+    }
+    if (tpHandleRefusal(res.status)) return null;
+  } catch (e) {}
+  tpShowToast('그림을 올리지 못했어요. PNG·JPG 파일인지, 인터넷 연결을 확인해 주세요.');
+  return null;
+}
+
+async function tpDeleteImage(kind, slot) {
+  try {
+    const res = await tpPost('{% url "inquiry_image_delete" %}', { student: TP_BOOT.id, kind, slot });
+    if (res.ok) return true;
+    if (tpHandleRefusal(res.status)) return false;
+  } catch (e) {}
+  tpShowToast('그림을 빼지 못했어요. 인터넷 연결을 확인해 주세요.');
+  return false;
+}
 
 function tpShowView(name) {
   ['Sheet', 'Report', 'Slides'].forEach(v => {
@@ -84,7 +135,7 @@ function rpMethodList() {
 function rpRenderThumbs() {
   const wrap = document.getElementById('rpThumbs');
   wrap.textContent = '';
-  rpPhotos.forEach((url, i) => {
+  rpPhotos.forEach(({ slot, url }, i) => {
     const figure = document.createElement('figure');
     const img = document.createElement('img');
     img.src = url;
@@ -92,9 +143,10 @@ function rpRenderThumbs() {
     const del = document.createElement('button');
     del.type = 'button';
     del.textContent = '빼기';
-    del.addEventListener('click', () => {
-      URL.revokeObjectURL(url);
-      rpPhotos.splice(i, 1);
+    del.addEventListener('click', async () => {
+      if (TP_BOOT && !(await tpDeleteImage('result', slot))) return;
+      if (!TP_BOOT) URL.revokeObjectURL(url);
+      rpPhotos = rpPhotos.filter(p => p.slot !== slot);
       rpRenderThumbs();
     });
     figure.append(img, del);
@@ -102,13 +154,19 @@ function rpRenderThumbs() {
   });
 }
 
-document.getElementById('rpImages').addEventListener('change', e => {
+document.getElementById('rpImages').addEventListener('change', async e => {
   const files = [...e.target.files].filter(f => f.type.startsWith('image/'));
   const room = RP_MAX_IMAGES - rpPhotos.length;
   if (files.length > room) tpShowToast(`그림은 ${RP_MAX_IMAGES}장까지 넣을 수 있어요.`);
-  rpPhotos.push(...files.slice(0, room).map(f => URL.createObjectURL(f)));
   e.target.value = '';
-  rpRenderThumbs();
+  for (const file of files.slice(0, room)) {
+    const slot = [1, 2, 3, 4].find(n => !rpPhotos.some(p => p.slot === n));
+    if (!slot) break;
+    const url = TP_BOOT ? await tpUploadImage('result', slot, file) : URL.createObjectURL(file);
+    if (!url) continue;
+    rpPhotos.push({ slot, url });
+    rpRenderThumbs();
+  }
 });
 
 function rpEl(tag, text, parent) {
@@ -158,7 +216,7 @@ function rpBuildPrint() {
   const result = row('탐구결과', tpVal('rpResult'));
   if (rpPhotos.length) {
     const box = rpEl('div', '', result);
-    rpPhotos.forEach(url => { rpEl('img', '', box).src = url; });
+    rpPhotos.forEach(({ url }) => { rpEl('img', '', box).src = url; });
   }
   row('결론 및\n느낀점', tpVal('rpConclusion'));
   row('참고자료', `• 책(도서명 / 저자): ${tpVal('rpBook')}\n• 인터넷 자료(자료명 / 기관): ${tpVal('rpWeb')}\n• 기타 자료: ${tpVal('rpOther')}`);
@@ -205,6 +263,44 @@ function slBuild() {
     copy.type = 'button';
     copy.className = 'tp-copy-btn';
     copy.addEventListener('click', () => tpCopyText(slPrompt(s)));
+
+    if (TP_BOOT) slBuildUpload(section, s);
+  });
+}
+
+// 학생이 AI로 만든 슬라이드 그림을 올리는 칸 (슬라이드마다 1장)
+function slBuildUpload(section, s) {
+  const wrap = rpEl('div', '', section);
+  wrap.className = 'sl-upload';
+  const label = rpEl('label', '완성한 슬라이드 이미지 올리기 (선생님이 볼 수 있어요)', wrap);
+  label.className = 'tp-field-label';
+  label.style.display = 'block';
+  const input = rpEl('input', '', wrap);
+  input.type = 'file';
+  input.accept = 'image/png,image/jpeg,image/webp';
+  input.id = `slFile${s}`;
+  label.htmlFor = input.id;
+  const img = rpEl('img', '', wrap);
+  img.alt = `슬라이드 ${s + 1} 이미지`;
+  const del = rpEl('button', '이 이미지 빼기', wrap);
+  del.type = 'button';
+  del.className = 'tp-clear-btn';
+
+  const show = url => {
+    img.hidden = del.hidden = !url;
+    if (url) img.src = url;
+    else img.removeAttribute('src');
+  };
+  show(TP_BOOT.images.find(i => i.kind === 'slide' && i.slot === s + 1)?.url);
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    const url = await tpUploadImage('slide', s + 1, file);
+    if (url) show(url);
+  });
+  del.addEventListener('click', async () => {
+    if (await tpDeleteImage('slide', s + 1)) show(null);
   });
 }
 
@@ -334,4 +430,8 @@ rpBuildChecks('rpMethods', RP_METHODS);
 rpBuildChecks('rpVerify', RP_VERIFY);
 slBuild();
 slRenderDesign();
+if (TP_BOOT) {
+  rpPhotos = TP_BOOT.images.filter(i => i.kind === 'result').map(({ slot, url }) => ({ slot, url }));
+  rpRenderThumbs();
+}
 </script>

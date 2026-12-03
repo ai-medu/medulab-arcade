@@ -1,6 +1,7 @@
 from django.urls import path, re_path
 from . import views, special_lecture, meducode, meducode_tts, meducode_settings, meducode_examples, absence_report, absence_policy, admin_messages, admin_notify, aice_info
 from . import youtube_views
+from . import inquiry
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -45,7 +46,25 @@ urlpatterns = [
     path('tools/carbon-invention/', views.carbon_invention, name='carbon_invention'),
     path('tools/problem-finder/', views.problem_finder, name='problem_finder'),
     path('tools/ai-explorer/', views.ai_explorer, name='ai_explorer'),
-    path('tools/subject-inquiry/', views.subject_inquiry, name='subject_inquiry'),
+    path('tools/subject-inquiry/', inquiry.subject_inquiry, name='subject_inquiry'),
+    path('tools/subject-inquiry/enter/', inquiry.enter, name='inquiry_enter'),
+    path('tools/subject-inquiry/leave/', inquiry.leave, name='inquiry_leave'),
+    path('tools/subject-inquiry/api/save/', inquiry.save, name='inquiry_save'),
+    path('tools/subject-inquiry/api/ping/', inquiry.ping, name='inquiry_ping'),
+    path('tools/subject-inquiry/api/image/', inquiry.upload_image, name='inquiry_upload'),
+    path('tools/subject-inquiry/api/image/delete/', inquiry.delete_image, name='inquiry_image_delete'),
+    path('tools/subject-inquiry/image/<int:pk>/', inquiry.image, name='inquiry_image'),
+    path('tools/subject-inquiry/teacher/', inquiry.teacher_home, name='inquiry_teacher'),
+    path('tools/subject-inquiry/teacher/login/', inquiry.teacher_login, name='inquiry_teacher_login'),
+    path('tools/subject-inquiry/teacher/create/', inquiry.course_create, name='inquiry_course_create'),
+    path('tools/subject-inquiry/teacher/<int:pk>/', inquiry.course_page, name='inquiry_course'),
+    path('tools/subject-inquiry/teacher/<int:pk>/status/', inquiry.course_status, name='inquiry_course_status'),
+    path('tools/subject-inquiry/teacher/<int:pk>/update/', inquiry.course_update, name='inquiry_course_update'),
+    path('tools/subject-inquiry/teacher/<int:pk>/delete/', inquiry.course_delete, name='inquiry_course_delete'),
+    path('tools/subject-inquiry/teacher/<int:pk>/class-delete/', inquiry.class_delete, name='inquiry_class_delete'),
+    path('tools/subject-inquiry/teacher/student/<int:pk>/', inquiry.student_page, name='inquiry_student_page'),
+    path('tools/subject-inquiry/teacher/student/<int:pk>/reset-pin/', inquiry.student_reset_pin, name='inquiry_reset_pin'),
+    path('tools/subject-inquiry/teacher/student/<int:pk>/delete/', inquiry.student_delete, name='inquiry_student_delete'),
     path('tools/ai-image-creator/', views.ai_image_creator, name='ai_image_creator'),
     path('tools/ai-ad-creator/', views.ai_ad_creator, name='ai_ad_creator'),
     path('tools/ai-movie-director/', views.ai_movie_director, name='ai_movie_director'),

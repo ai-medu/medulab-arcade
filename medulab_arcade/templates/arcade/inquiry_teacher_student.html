@@ -1,0 +1,65 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}{{ student.name }} - 교과연계탐구{% endblock %}
+
+{% block extra_css %}
+{% include 'arcade/_inquiry_pages_css.html' %}
+<style>
+  .iq-answers h3 { font-size:14px; font-weight:800; color:#4B2E9A; margin:18px 0 6px; }
+  .iq-answers dt { font-size:12.5px; font-weight:700; color:#8a84a8; margin-top:8px; }
+  .iq-answers dd { margin:2px 0 0; font-size:14px; line-height:1.7; white-space:pre-wrap; word-break:break-word; max-height:320px; overflow-y:auto; }
+  .iq-answers dd.blank { color:#c0bbd8; }
+  .iq-images { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; }
+  .iq-images figure { margin:0; font-size:12.5px; font-weight:700; color:#6a6486; }
+  .iq-images img { width:100%; border:1px solid #E8E4FF; border-radius:10px; display:block; margin-bottom:4px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="iq-wrap">
+  <h1>{{ student.grade }} {{ student.class_no }}반 {{ student.number }}번 {{ student.name }}</h1>
+  <p class="iq-sub">{{ course.title }} · 활동지 {{ student.step }} / 8 단계{% if student.last_seen %} · 마지막 접속 {{ student.last_seen|date:"n월 j일 H:i" }}{% endif %}</p>
+
+  {% if request.GET.reset %}<div class="iq-notice">비밀번호를 초기화했어요. 학생이 다음에 입장할 때 적는 4자리가 새 비밀번호가 돼요.</div>{% endif %}
+
+  <div class="iq-actions" style="justify-content:center; margin-bottom:16px;">
+    <a class="iq-btn plain" href="{% url 'inquiry_course' course.pk %}?group={{ student.grade|urlencode }}-{{ student.class_no }}">← 반 목록</a>
+    <button type="button" class="iq-btn plain" onclick="location.reload()">🔄 새로 보기</button>
+    <form method="post" action="{% url 'inquiry_reset_pin' student.pk %}">{% csrf_token %}<button type="submit" class="iq-btn plain">🔑 비밀번호 초기화</button></form>
+    <form method="post" action="{% url 'inquiry_student_delete' student.pk %}" onsubmit="return confirm('이 학생의 자료와 그림을 모두 지울까요? 되돌릴 수 없어요.');">{% csrf_token %}<button type="submit" class="iq-btn danger">🗑️ 학생 삭제</button></form>
+  </div>
+
+  <div class="iq-card iq-answers">
+    <h2>📝 활동지</h2>
+    <dl>
+      <dt>교과 · 단원</dt>
+      <dd{% if not unit %} class="blank"{% endif %}>{% if unit %}{{ subject }} · {{ unit }}{% else %}(아직 없음){% endif %}</dd>
+    </dl>
+    {% for title, rows in sheet %}
+    <h3>{{ title }}</h3>
+    <dl>{% for label, value in rows %}<dt>{{ label }}</dt><dd{% if not value %} class="blank"{% endif %}>{{ value|default:"(비어 있음)" }}</dd>{% endfor %}</dl>
+    {% endfor %}
+  </div>
+
+  <div class="iq-card iq-answers">
+    <h2>📄 탐구보고서</h2>
+    {% for title, rows in report %}
+    <h3>{{ title }}</h3>
+    <dl>{% for label, value in rows %}<dt>{{ label }}</dt><dd{% if not value %} class="blank"{% endif %}>{{ value|default:"(비어 있음)" }}</dd>{% endfor %}</dl>
+    {% endfor %}
+    <h3>탐구결과 그림</h3>
+    <div class="iq-images">
+      {% for slot, url in results %}<figure><a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" alt="탐구결과 그림 {{ slot }}" loading="lazy"></a>그림 {{ slot }}</figure>
+      {% empty %}<p class="iq-note">올린 그림이 없어요.</p>{% endfor %}
+    </div>
+  </div>
+
+  <div class="iq-card">
+    <h2>🖼️ PPT 이미지</h2>
+    <div class="iq-images">
+      {% for slot, url in slides %}<figure><a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" alt="슬라이드 {{ slot }}" loading="lazy"></a>슬라이드 {{ slot }}</figure>
+      {% empty %}<p class="iq-note">올린 슬라이드 이미지가 없어요.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

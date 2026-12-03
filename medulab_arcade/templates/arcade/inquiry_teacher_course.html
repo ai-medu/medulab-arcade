@@ -1,0 +1,165 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}{{ course.title }} - 교과연계탐구 선생님 화면{% endblock %}
+
+{% block extra_css %}
+{% include 'arcade/_inquiry_pages_css.html' %}
+<style>
+  .iq-code { font-size:30px; font-weight:900; letter-spacing:6px; color:#4B2E9A; }
+  .iq-groups { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .iq-groups .iq-btn.on { background:linear-gradient(120deg,#3FA9F5,#8C6BFA); color:#fff !important; border-color:transparent; }
+  .iq-table-wrap { overflow-x:auto; }
+  .iq-table { width:100%; border-collapse:collapse; font-size:14px; white-space:nowrap; }
+  .iq-table th, .iq-table td { padding:9px 10px; border-bottom:1px solid #eeecf8; text-align:left; }
+  .iq-table th { font-size:12.5px; color:#8a84a8; }
+  .iq-table a { font-weight:800; color:#4B2E9A; }
+  .iq-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#cfccdc; margin-right:6px; }
+  .iq-dot.on { background:#2fbf71; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="iq-wrap">
+  <h1>{{ course.title }}</h1>
+  <p class="iq-sub">학생 입장 주소 <b>{{ entry_url }}</b><br>수업 코드 <span class="iq-code">{{ course.code }}</span>{% if not course.is_open %}<br><b>지금은 입장 마감 상태예요.</b>{% endif %}</p>
+
+  {% if error %}<div class="iq-error" role="alert">{{ error }}</div>{% endif %}
+
+  <div class="iq-card">
+    <h2>학년·반 고르기</h2>
+    <div class="iq-groups" id="iqGroups"></div>
+    <div class="iq-actions">
+      <span class="iq-note" id="iqSummary" style="margin:0;" role="status">불러오는 중…</span>
+      <form method="post" action="{% url 'inquiry_class_delete' course.pk %}" id="iqClassDelete" hidden>
+        {% csrf_token %}
+        <input type="hidden" name="grade"><input type="hidden" name="class_no">
+        <button type="submit" class="iq-btn danger">🗑️ 이 반 자료 삭제</button>
+      </form>
+    </div>
+    <div class="iq-table-wrap">
+      <table class="iq-table">
+        <thead><tr><th>접속</th><th>학년·반·번호</th><th>이름</th><th>활동지 단계</th><th>활동지 작성 칸</th><th>보고서 작성 칸</th><th>PPT 이미지</th></tr></thead>
+        <tbody id="iqRows"></tbody>
+      </table>
+    </div>
+    <p class="iq-note">10초마다 새로 고쳐져요. 이름을 누르면 활동지·탐구보고서·PPT 이미지를 볼 수 있어요.</p>
+  </div>
+
+  {% if is_staff %}
+  <div class="iq-card">
+    <h2>수업 설정 (관리자)</h2>
+    <form method="post" action="{% url 'inquiry_course_update' course.pk %}" autocomplete="off">
+      {% csrf_token %}
+      <label for="title">수업 이름</label>
+      <input type="text" id="title" name="title" maxlength="60" value="{{ course.title }}">
+      <label for="password">외부 강사 비밀번호 {% if course.teacher_password %}(설정됨 · 바꿀 때만 입력){% else %}(없음){% endif %}</label>
+      <input type="text" id="password" name="password" minlength="6" autocomplete="off">
+      <div class="iq-checks">
+        <label><input type="checkbox" name="is_open" value="1"{% if course.is_open %} checked{% endif %}> 학생 입장 허용</label>
+        {% if course.teacher_password %}<label><input type="checkbox" name="clear_password" value="1"> 외부 강사 비밀번호 없애기</label>{% endif %}
+      </div>
+      <label>배정 강사</label>
+      <div class="iq-checks">
+        {% for t in teachers %}
+        <label><input type="checkbox" name="instructors" value="{{ t.pk }}"{% if t.pk in assigned %} checked{% endif %}> {{ t.profile.real_name|default:t.username }}</label>
+        {% empty %}<span class="iq-note">승인된 강사회원이 없어요.</span>{% endfor %}
+      </div>
+      <button type="submit" class="iq-btn">설정 저장</button>
+    </form>
+    <form method="post" action="{% url 'inquiry_course_delete' course.pk %}" style="margin-top:14px;"
+          onsubmit="return confirm('이 수업과 학생 자료·그림을 모두 지울까요? 되돌릴 수 없어요.');">
+      {% csrf_token %}
+      <button type="submit" class="iq-btn danger">수업 전체 삭제</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="iq-links"><a href="{% url 'inquiry_teacher' %}">← 수업 목록</a></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const IQ_STATUS_URL = '{% url "inquiry_course_status" course.pk %}';
+const IQ_STUDENT_URL = '{% url "inquiry_student_page" 0 %}';
+const IQ_GRADES = ['중1', '중2', '중3', '고1', '고2', '고3'];
+let iqStudents = [];
+let iqGroup = new URLSearchParams(location.search).get('group') || '';   // '' 은 전체
+
+const iqKey = s => `${s.grade}-${s.classNo}`;
+
+function iqEl(tag, text, parent) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+function iqRender() {
+  const keys = [...new Set(iqStudents.map(iqKey))].sort((a, b) => {
+    const [ga, ca] = a.split('-');
+    const [gb, cb] = b.split('-');
+    return IQ_GRADES.indexOf(ga) - IQ_GRADES.indexOf(gb) || ca - cb;
+  });
+  if (iqGroup && !keys.includes(iqGroup)) iqGroup = '';
+
+  const groups = document.getElementById('iqGroups');
+  groups.textContent = '';
+  ['', ...keys].forEach(key => {
+    const list = key ? iqStudents.filter(s => iqKey(s) === key) : iqStudents;
+    const name = key ? `${key.replace('-', ' ')}반` : '전체';
+    const btn = iqEl('button', `${name} (${list.length}명 · 접속 ${list.filter(s => s.online).length})`, groups);
+    btn.type = 'button';
+    btn.className = 'iq-btn plain' + (key === iqGroup ? ' on' : '');
+    btn.setAttribute('aria-pressed', key === iqGroup);
+    btn.addEventListener('click', () => {
+      iqGroup = key;
+      history.replaceState(null, '', key ? `?group=${encodeURIComponent(key)}` : location.pathname);
+      iqRender();
+    });
+  });
+
+  const shown = iqGroup ? iqStudents.filter(s => iqKey(s) === iqGroup) : iqStudents;
+  document.getElementById('iqSummary').textContent =
+    iqStudents.length ? `${shown.length}명 중 ${shown.filter(s => s.online).length}명 접속 중` : '아직 입장한 학생이 없어요.';
+  document.getElementById('iqClassDelete').hidden = !iqGroup;
+
+  const rows = document.getElementById('iqRows');
+  rows.textContent = '';
+  shown.forEach(s => {
+    const tr = iqEl('tr', '', rows);
+    const state = iqEl('td', '', tr);
+    iqEl('span', '', state).className = 'iq-dot' + (s.online ? ' on' : '');
+    state.append(s.online ? '접속' : '-');
+    iqEl('td', `${s.grade} ${s.classNo}반 ${s.number}번`, tr);
+    const link = iqEl('a', s.name, iqEl('td', '', tr));
+    link.href = IQ_STUDENT_URL.replace('/0/', `/${s.id}/`);
+    iqEl('td', `${s.step} / 8`, tr);
+    iqEl('td', s.sheet, tr);
+    iqEl('td', s.report, tr);
+    iqEl('td', `${s.slides} / 7`, tr);
+  });
+}
+
+async function iqLoad() {
+  try {
+    const res = await fetch(IQ_STATUS_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    iqStudents = (await res.json()).students;
+    iqRender();
+  } catch (e) {
+    document.getElementById('iqSummary').textContent = '목록을 불러오지 못했어요. 새로고침해 주세요.';
+  }
+}
+
+document.getElementById('iqClassDelete').addEventListener('submit', e => {
+  const [grade, classNo] = iqGroup.split('-');
+  if (!confirm(`${grade} ${classNo}반 학생 자료와 그림을 모두 지울까요? 되돌릴 수 없어요.`)) { e.preventDefault(); return; }
+  e.target.grade.value = grade;
+  e.target.class_no.value = classNo;
+});
+
+iqLoad();
+setInterval(() => { if (!document.hidden) iqLoad(); }, 10000);
+</script>
+{% endblock %}

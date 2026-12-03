@@ -1,0 +1,52 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}AI활용 교과연계탐구 입장 - 메듀랩{% endblock %}
+
+{% block extra_css %}{% include 'arcade/_inquiry_pages_css.html' %}{% endblock %}
+
+{% block content %}
+<div class="iq-wrap narrow">
+  <h1>📚 AI활용 교과연계탐구</h1>
+  <p class="iq-sub">선생님이 알려 주신 수업 코드로 들어오세요.</p>
+
+  {% if error %}<div class="iq-error" role="alert">{{ error }}</div>{% endif %}
+
+  <form class="iq-card" method="post" action="{% url 'inquiry_enter' %}" autocomplete="off">
+    {% csrf_token %}
+    <label for="code">수업 코드 (6자리)</label>
+    <input type="text" id="code" name="code" maxlength="6" required value="{{ form.code }}" autocapitalize="characters" style="text-transform:uppercase; letter-spacing:4px;">
+
+    <div class="iq-row">
+      <div>
+        <label for="grade">학년</label>
+        <select id="grade" name="grade" required>
+          {% for g in grades %}<option value="{{ g }}"{% if form.grade == g %} selected{% endif %}>{{ g }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="class_no">반</label>
+        <input type="number" id="class_no" name="class_no" min="1" max="30" required inputmode="numeric" value="{{ form.class_no }}">
+      </div>
+      <div>
+        <label for="number">번호</label>
+        <input type="number" id="number" name="number" min="1" max="60" required inputmode="numeric" value="{{ form.number }}">
+      </div>
+    </div>
+
+    <label for="name">이름</label>
+    <input type="text" id="name" name="name" maxlength="20" required value="{{ form.name }}">
+
+    <label for="pin">비밀번호 (숫자 4자리)</label>
+    <input type="password" id="pin" name="pin" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" required autocomplete="new-password">
+
+    <button type="submit" class="iq-btn wide">입장하기</button>
+    <p class="iq-note">처음 들어올 때 정한 비밀번호로 다음 시간에도 이어서 써요.<br>
+      학년·반·번호·이름과 작성한 내용·올린 그림은 수업 지도를 위해 저장되며 담당 선생님이 볼 수 있어요.</p>
+  </form>
+
+  <div class="iq-links">
+    <a href="{% url 'inquiry_teacher' %}">👩‍🏫 선생님 화면</a>
+    <a href="{% url 'subject_inquiry' %}?solo=1">수업 코드 없이 연습하기</a>
+  </div>
+</div>
+{% endblock %}

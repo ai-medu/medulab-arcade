@@ -118,8 +118,16 @@
   </div>
 
   <div class="tp-save-bar">
-    <span id="tpSaveNote">💾 입력한 내용은 이 컴퓨터에 자동 저장돼요. 공용 PC라면 끝나고 꼭 지워 주세요.</span>
+    {% if inquiry_student %}
+    <b>👤 {{ inquiry_student.grade }} {{ inquiry_student.class_no }}반 {{ inquiry_student.number }}번 {{ inquiry_student.name }}</b>
+    <span id="tpSaveNote" role="status">💾 작성하면 자동 저장되고 선생님이 볼 수 있어요.</span>
+    <button type="button" class="tp-clear-btn" onclick="tpLeave()">🚪 저장하고 나가기</button>
+    <form id="tpLeaveForm" method="post" action="{% url 'inquiry_leave' %}">{% csrf_token %}</form>
+    {% else %}
+    <span id="tpSaveNote">💾 연습 화면이에요. 이 컴퓨터에만 저장되고 선생님은 볼 수 없어요.</span>
+    <a class="tp-clear-btn" href="{% url 'subject_inquiry' %}">🏫 수업 입장</a>
     <button type="button" class="tp-clear-btn" onclick="tpClearAll()">🗑️ 내용 모두 지우기</button>
+    {% endif %}
     {% if user.is_staff %}<button type="button" class="tp-clear-btn" id="tpExampleBtn" onclick="tpFillExample()">🧪 예시 입력 (관리자)</button>{% endif %}
   </div>
 
@@ -347,6 +355,7 @@
 {% include 'arcade/_curriculum_2022.html' %}
 {% include 'arcade/_keywords_mid.html' %}
 {% include 'arcade/_keywords_high.html' %}
+{% if inquiry_boot %}{{ inquiry_boot|json_script:"inquiryBoot" }}{% endif %}
 <script>
 const GRADES = ['중1', '중2', '중3', '고1', '고2', '고3'];
 

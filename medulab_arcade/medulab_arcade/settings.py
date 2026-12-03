@@ -154,6 +154,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # 한 반 이상이 동시에 자동 저장해도 'database is locked' 대신 차례를 기다린다
+        'OPTIONS': {'timeout': 20},
     }
 }
 
@@ -192,6 +194,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # 마이 리포트의 [수업갤러리] 버튼이 여는 학원 갤러리 (뒤에 ?school=메듀랩&student=이름 을 붙인다)
 CLASS_GALLERY_URL = 'http://medu.ipdisk.co.kr:8000/%EA%B0%A4%EB%9F%AC%EB%A6%AC/gallery_index.html'
 ROBOT_LESSON_DIR = BASE_DIR / 'robot_lessons_media'   # 로봇 수업 교재·조립서 그림 (저작물이라 저장소에 올리지 않고 회원에게만 보여 준다)
+INQUIRY_MEDIA_DIR = BASE_DIR / 'inquiry_media'   # 교과연계탐구 학생 이미지 (권한 확인 후에만 보여 준다)
 # 메듀코드(블록코딩 도구) 빌드 결과를 복사해 두는 폴더 (저장소에는 올리지 않고 서버에 직접 복사)
 MEDUCODE_DIST = BASE_DIR / 'meducode_dist'
 # 메듀코드 TTS (구글 Text-to-Speech). 키는 .env 에만 넣는다. 비어 있으면 음성 만들기가 안내와 함께 거절된다
