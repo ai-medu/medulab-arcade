@@ -19,10 +19,14 @@
 
   .tp-section { background:#fff; border-radius:20px; padding:26px 28px; margin-bottom:18px; box-shadow:0 4px 20px rgba(140,107,250,.08); }
   .tp-step-label { font-size:16px; font-weight:800; color:var(--ink); margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+  .tp-step-sub { font-size:13px; font-weight:700; color:var(--c2); margin:18px 0 8px; }
   .tp-section-note { font-size:12.5px; color:#9d96bc; margin-top:-6px; margin-bottom:14px; }
+  .tp-field-label { font-size:13.5px; font-weight:700; color:#6a6486; margin:14px 0 6px; }
+  .tp-field-label:first-child { margin-top:0; }
 
   .tp-input, .tp-textarea { width:100%; box-sizing:border-box; padding:12px 16px; border:2px solid #E8E4FF; border-radius:12px; font-size:14.5px; color:var(--ink); transition:border-color .2s; font-family:inherit; }
   .tp-textarea { min-height:76px; resize:vertical; line-height:1.6; }
+  .tp-textarea.tp-short { min-height:48px; }
   .tp-input:focus, .tp-textarea:focus { outline:none; border-color:var(--c2); }
   .tp-input::placeholder, .tp-textarea::placeholder { color:#c0bbd8; }
 
@@ -40,25 +44,29 @@
   .tp-custom-input { margin-top:12px; display:none; }
   .tp-custom-input.show { display:block; }
 
-  .tp-selected-summary { margin-top:16px; padding:12px 14px; background:#F3FAFF; border:1px solid #DFF0FF; border-radius:12px; font-size:13.5px; color:#5a5475; }
-  .tp-selected-summary b { color:var(--c2); }
+  .tp-craft-box { background:#FFF9EE; border:1px solid #F3E3B8; border-radius:12px; padding:14px 16px; font-size:13px; color:#8a7238; line-height:1.7; margin-bottom:16px; }
+  .tp-craft-box b { color:#6a4f14; }
 
   .tp-generate-wrap { text-align:center; margin:28px 0; }
-  .tp-generate-btn { padding:16px 60px; font-size:19px; font-weight:900; background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border:none; border-radius:999px; cursor:pointer; box-shadow:0 6px 28px rgba(63,169,245,.35); transition:transform .2s, box-shadow .2s; letter-spacing:.5px; }
-  .tp-generate-btn:hover { transform:translateY(-3px); box-shadow:0 12px 36px rgba(63,169,245,.45); }
-  .tp-generate-btn:active { transform:translateY(0); }
+  .tp-generate-btn, .tp-mini-generate-btn { font-weight:900; background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border:none; border-radius:999px; cursor:pointer; box-shadow:0 6px 28px rgba(63,169,245,.35); transition:transform .2s, box-shadow .2s; letter-spacing:.5px; }
+  .tp-generate-btn { padding:16px 60px; font-size:19px; }
+  .tp-mini-generate-btn { padding:11px 26px; font-size:14px; margin-top:4px; box-shadow:0 4px 16px rgba(63,169,245,.3); }
+  .tp-generate-btn:hover, .tp-mini-generate-btn:hover { transform:translateY(-3px); box-shadow:0 12px 36px rgba(63,169,245,.45); }
+  .tp-generate-btn:active, .tp-mini-generate-btn:active { transform:translateY(0); }
 
   .tp-prompt-section.hidden { display:none; }
-  .tp-prompt-section { background:#fff; border-radius:20px; padding:26px 28px; box-shadow:0 4px 20px rgba(140,107,250,.08); border:2px dashed rgba(63,169,245,.25); margin-bottom:18px; }
-  .tp-prompt-header span { font-size:17px; font-weight:800; color:var(--ink); display:block; margin-bottom:4px; }
-  .tp-prompt-header small { color:#9d96bc; font-size:13px; }
-  .tp-prompt-box { background:#F3FAFF; border-radius:12px; padding:16px; font-size:13px; line-height:1.8; color:#5a5475; white-space:pre-wrap; margin:14px 0 16px; border:1px solid #DFF0FF; word-break:break-word; }
+  .tp-prompt-section { background:#F3FAFF; border-radius:16px; padding:18px 20px; box-shadow:none; border:2px dashed rgba(63,169,245,.3); margin-top:16px; }
+  .tp-prompt-header span { font-size:14.5px; font-weight:800; color:var(--ink); display:block; margin-bottom:4px; }
+  .tp-prompt-header small { color:#9d96bc; font-size:12.5px; }
+  .tp-prompt-box { background:#fff; border-radius:12px; padding:16px; font-size:13px; line-height:1.8; color:#5a5475; white-space:pre-wrap; margin:14px 0 14px; border:1px solid #DFF0FF; word-break:break-word; }
+  .tp-copy-btn { padding:11px 28px; background:linear-gradient(120deg,var(--c2),var(--c)); color:#fff; border:none; border-radius:999px; font-size:14px; font-weight:700; cursor:pointer; box-shadow:0 4px 16px rgba(63,169,245,.3); transition:transform .2s; }
+  .tp-copy-btn:hover { transform:translateY(-2px); }
 
-  .tp-progress { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:22px; }
-  .tp-progress-dot { width:30px; height:30px; border-radius:50%; background:#fff; border:2px solid #E8E4FF; color:#b3acd1; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; transition:all .2s; }
+  .tp-progress { display:flex; align-items:center; justify-content:center; gap:5px; margin-bottom:22px; flex-wrap:wrap; }
+  .tp-progress-dot { width:28px; height:28px; border-radius:50%; background:#fff; border:2px solid #E8E4FF; color:#b3acd1; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; transition:all .2s; flex-shrink:0; }
   .tp-progress-dot.active { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
   .tp-progress-dot.done { background:#E8F6FF; border-color:var(--c); color:var(--c2); }
-  .tp-progress-line { width:24px; height:2px; background:#E8E4FF; }
+  .tp-progress-line { width:14px; height:2px; background:#E8E4FF; flex-shrink:0; }
 
   .tp-step { display:none; }
   .tp-step.active { display:block; }
@@ -68,8 +76,6 @@
   .tp-nav-btn:hover { border-color:var(--c2); color:var(--c2); }
   .tp-nav-btn.primary { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
   .tp-nav-btn:disabled { opacity:0; pointer-events:none; }
-  .tp-copy-btn { padding:12px 32px; background:linear-gradient(120deg,var(--c2),var(--c)); color:#fff; border:none; border-radius:999px; font-size:15px; font-weight:700; cursor:pointer; box-shadow:0 4px 16px rgba(63,169,245,.3); transition:transform .2s; }
-  .tp-copy-btn:hover { transform:translateY(-2px); }
 
   .tp-toast { position:fixed; bottom:32px; left:50%; transform:translateX(-50%); background:#1f2430; color:#fff; padding:12px 24px; border-radius:999px; font-size:14px; font-weight:600; z-index:9999; pointer-events:none; opacity:0; transition:opacity .3s; white-space:nowrap; }
   .tp-toast.show { opacity:1; }
@@ -86,83 +92,176 @@
   <a href="{% url 'ai_prompts' %}" class="tp-back">← AI 프롬프트 생성기</a>
 
   <div class="tp-hero">
-    <div class="badge">📚 교과연계탐구 (초안)</div>
+    <div class="badge">📚 GAAT 교과연계탐구 (초안)</div>
     <h1>AI활용 교과연계탐구</h1>
-    <p>관심 있는 교과와 단원을 고르고 궁금한 점을 적으면, 교과와 연결된 탐구 주제·질문을 AI에게 추천받는 프롬프트를 만들어 드려요!</p>
+    <p>GAAT 프롬프트 기록 활동지와 똑같은 순서로, 관심 교과 찾기부터 탐구주제 완성·돌아보기까지 한 번에 작성해 보세요!</p>
   </div>
 
   <div class="tp-progress" id="tpProgress"></div>
 
-  <!-- ① 나의 관심 교과 찾기 -->
+  <!-- 1. 나의 관심 교과 찾기 -->
   <div class="tp-section tp-step active" data-step="1">
-    <div class="tp-step-label">① 나의 관심 교과 찾기 - 교과를 선택해 주세요</div>
+    <div class="tp-step-label">1. 나의 관심 교과 찾기</div>
+
+    <div class="tp-field-label">내가 관심 있는 교과</div>
     <div class="tp-btn-group" id="subjectBtns"></div>
 
+    <div class="tp-field-label">관심 있는 단원 또는 내용</div>
     <div class="tp-unit-hint">교과를 고르면 그 교과의 단원·내용이 아래에 나타나요.</div>
     <div class="tp-unit-grid" id="unitGrid"></div>
     <div class="tp-custom-input" id="unitCustomWrap">
       <input type="text" id="unitCustom" class="tp-input" placeholder="관심 있는 단원이나 내용을 직접 적어 주세요">
     </div>
+
+    <div class="tp-field-label">이 내용을 선택한 이유</div>
+    <textarea id="tpReason" class="tp-textarea tp-short" placeholder="예: 평소 쇼핑할 때 어떤 게 더 저렴한지 헷갈렸던 적이 있어서 궁금했어."></textarea>
+
+    <div class="tp-field-label">수업을 들으며 궁금했던 점</div>
+    <textarea id="tpCuriosity" class="tp-textarea tp-short" placeholder="예: 포장 용량이 다른 두 상품 중 어느 것이 더 저렴한지 비율로 비교하고 싶어."></textarea>
+
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" disabled>이전</button>
       <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(2)">다음 →</button>
     </div>
   </div>
 
-  <!-- ② 궁금한 점 -->
+  <!-- 2. 질문 만들기 -->
   <div class="tp-section tp-step" data-step="2">
-    <div class="tp-step-label">② 이 단원에서 궁금한 점은 무엇인가요?</div>
-    <p class="tp-section-note">배운 개념을 내 관심사나 생활 속 경험과 연결해서 적어 보세요.</p>
-    <textarea id="tpQuestion" class="tp-textarea" placeholder="예: 포장 용량이 다른 두 상품 중 어느 것이 더 저렴한지 비율로 비교하고 싶어."></textarea>
-    <div style="margin-top:12px;">
-      <input type="text" id="tpInterest" class="tp-input" placeholder="(선택) 나의 관심 분야나 희망 진로를 적어 주세요. 예: 환경, 게임 개발, 디자인">
-    </div>
+    <div class="tp-step-label">2. 질문 만들기</div>
+    <p class="tp-section-note">내가 선택한 교과와 관련하여 떠올린 질문은 무엇인가요?</p>
+    <textarea id="tpQuestion" class="tp-textarea" placeholder="궁금했던 점을 완전한 질문 문장으로 다듬어서 적어 보세요."></textarea>
+    <button type="button" class="tp-nav-btn" style="margin-top:8px;" onclick="tpFillFromCuriosity()">⬆️ 1번에서 적은 궁금한 점 가져오기</button>
+
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(1)">← 이전</button>
       <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(3)">다음 →</button>
     </div>
   </div>
 
-  <!-- ③ 어떤 도움이 필요한가요 -->
+  <!-- 3. 생성형 AI에게 질문하기 - STEP1 기본 질문 -->
   <div class="tp-section tp-step" data-step="3">
-    <div class="tp-step-label">③ AI에게 어떤 도움을 받고 싶나요?</div>
-    <div class="tp-btn-group" id="actionBtns">
-      <button type="button" class="tp-choice-btn active" data-value="topic">🔍 탐구 주제 추천해줘</button>
-      <button type="button" class="tp-choice-btn" data-value="question">❓ 핵심 질문 만들어줘</button>
-      <button type="button" class="tp-choice-btn" data-value="method">🧪 확인(조사·실험) 방법 알려줘</button>
-      <button type="button" class="tp-choice-btn" data-value="compare">⚖️ 비교할 자료 찾는 법 알려줘</button>
+    <div class="tp-step-label">3. 생성형 AI에게 질문하기 - STEP 1. 기본 질문</div>
+
+    <div class="tp-field-label">내가 AI에게 입력한 질문</div>
+    <textarea id="tpStep1Question" class="tp-textarea tp-short" placeholder="2번에서 만든 질문을 그대로, 또는 조금 다듬어서 적어 보세요."></textarea>
+    <button type="button" class="tp-nav-btn" style="margin-top:4px;" onclick="tpFillFromQuestion()">⬆️ 2번 질문 가져오기</button>
+    <div class="tp-generate-wrap" style="margin:16px 0;">
+      <button type="button" class="tp-mini-generate-btn" onclick="tpCopyStep1()">📋 이 질문 복사해서 AI에게 물어보기</button>
     </div>
+
+    <div class="tp-field-label">AI가 알려준 내용 중 흥미로웠던 점</div>
+    <p class="tp-section-note">ChatGPT/Gemini 등에게 위 질문을 물어본 뒤, 돌아와서 적어 주세요.</p>
+    <textarea id="tpStep1Interesting" class="tp-textarea" placeholder="AI의 답변 중에서 흥미로웠거나 더 알아보고 싶어진 내용을 적어 보세요."></textarea>
+
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(2)">← 이전</button>
       <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(4)">다음 →</button>
     </div>
   </div>
 
-  <!-- ④ 설명 수준 -->
+  <!-- 4. STEP2 질문을 더 구체적으로 만들기 (CRAFT) -->
   <div class="tp-section tp-step" data-step="4">
-    <div class="tp-step-label">④ 어떤 수준으로 설명해 줄까요?</div>
-    <div class="tp-btn-group" id="toneBtns">
-      <button type="button" class="tp-choice-btn active" data-value="easy">🧒 아주 쉽게</button>
-      <button type="button" class="tp-choice-btn" data-value="middle">🏫 중학생 수준으로</button>
-      <button type="button" class="tp-choice-btn" data-value="detail">🔬 자세하고 구체적으로</button>
+    <div class="tp-step-label">STEP 2. 질문을 더 구체적으로 만들어 보기</div>
+    <div class="tp-craft-box">
+      좋은 프롬프트에는 다음 내용을 넣을 수 있습니다.<br>
+      <b>역할 + 맥락 + 명령 + 조건 + 어조</b><br>
+      예시: 너는 중학생의 과학 탐구를 도와주는 탐구코치야. 나는 과학 시간에 식물의 광합성을 배우고 있어. 광합성과 관련해 중학생이 탐구할 수 있는 질문 5개를 제안해 줘. 직접 관찰하거나 자료를 조사할 수 있는 수준으로 만들어 줘. 표로 정리해 줘.
     </div>
+
+    <div class="tp-field-label">맥락(Context) - 내가 배우고 있는 교과·단원·관심 내용을 설명해 봅시다.</div>
+    <textarea id="craftContext" class="tp-textarea tp-short" placeholder="예: 나는 수학 시간에 비와 비율을 배우고 있어."></textarea>
+
+    <div class="tp-field-label">역할(Role) - AI에게 어떤 역할을 줄까요?</div>
+    <textarea id="craftRole" class="tp-textarea tp-short" placeholder="예: 너는 중학생의 수학 탐구를 도와주는 탐구코치야."></textarea>
+
+    <div class="tp-field-label">명령(Action) - AI에게 무엇을 해달라고 요청할까요?</div>
+    <textarea id="craftAction" class="tp-textarea tp-short" placeholder="예: 비와 비율을 활용해 탐구할 수 있는 질문 5개를 제안해줘."></textarea>
+
+    <div class="tp-field-label">출력형식(Format) - 표, 목록, 설명문 등 원하는 결과 형태를 정해 봅시다.</div>
+    <textarea id="craftFormat" class="tp-textarea tp-short" placeholder="예: 표로 정리해줘."></textarea>
+
+    <div class="tp-field-label">조건(Condition) - 학년 수준, 개수, 범위 등의 조건을 넣어 봅시다.</div>
+    <textarea id="craftCondition" class="tp-textarea tp-short" placeholder="예: 중학생이 직접 관찰하거나 자료를 조사할 수 있는 수준으로 만들어줘."></textarea>
+
+    <div class="tp-field-label">어조(Tone) - 어떤 말투·수준으로 답해주면 좋을까요?</div>
+    <textarea id="craftTone" class="tp-textarea tp-short" placeholder="예: 중학생도 바로 이해할 수 있는 쉬운 말로 설명해줘."></textarea>
+
+    <div class="tp-generate-wrap" style="margin:16px 0 0;">
+      <button type="button" class="tp-mini-generate-btn" onclick="tpGenerateCraft()">✨ 완성된 프롬프트 만들기</button>
+    </div>
+    <div id="tpCraftSection" class="tp-prompt-section hidden">
+      <div class="tp-prompt-header"><span>완성된 프롬프트</span></div>
+      <div id="tpCraftBox" class="tp-prompt-box"></div>
+      <button type="button" class="tp-copy-btn" onclick="tpCopyBox('tpCraftBox')">📋 복사하기</button>
+    </div>
+
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(3)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(5)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- 4. 내가 선택한 탐구주제 -->
+  <div class="tp-section tp-step" data-step="5">
+    <div class="tp-step-label">4. 내가 선택한 탐구주제</div>
+    <textarea id="tpTopic" class="tp-textarea tp-short" placeholder="AI와 나눈 대화를 바탕으로 정한 탐구주제를 적어 보세요."></textarea>
+
+    <div class="tp-field-label">이 질문을 선택한 이유</div>
+    <textarea id="tpTopicReason" class="tp-textarea tp-short" placeholder="왜 이 탐구주제를 선택했는지 적어 보세요."></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(4)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(6)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- 5. AI가 제안한 주제를 나의 탐구주제로 바꾸기 -->
+  <div class="tp-section tp-step" data-step="6">
+    <div class="tp-step-label">5. AI가 제안한 주제를 나의 탐구주제로 바꾸기</div>
+    <p class="tp-section-note">AI가 만든 주제를 그대로 사용하지 않고 내 생각을 넣어 수정해 봅시다.</p>
+
+    <div class="tp-field-label">AI가 제안한 주제</div>
+    <textarea id="tpAiTopic" class="tp-textarea tp-short" placeholder="AI가 제안해 준 탐구주제를 적어 보세요."></textarea>
+
+    <div class="tp-field-label">내가 수정한 주제</div>
+    <textarea id="tpMyTopic" class="tp-textarea tp-short" placeholder="내 생각을 더해서 수정한 탐구주제를 적어 보세요."></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(5)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(7)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- 6. 나의 프롬프트 돌아보기 -->
+  <div class="tp-section tp-step" data-step="7">
+    <div class="tp-step-label">6. 나의 프롬프트 돌아보기</div>
+
+    <div class="tp-field-label">AI에게 질문하면서 새롭게 생각하게 된 것은?</div>
+    <textarea id="reflect1" class="tp-textarea tp-short"></textarea>
+
+    <div class="tp-field-label">처음 질문과 마지막 질문은 어떻게 달라졌나요?</div>
+    <textarea id="reflect2" class="tp-textarea tp-short"></textarea>
+
+    <div class="tp-field-label">다음에 AI에게 질문한다면 무엇을 더 구체적으로 입력하고 싶나요?</div>
+    <textarea id="reflect3" class="tp-textarea tp-short"></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(6)">← 이전</button>
       <button type="button" class="tp-nav-btn" disabled></button>
     </div>
   </div>
 
   <div class="tp-generate-wrap" id="tpGenerateWrap">
-    <button type="button" class="tp-generate-btn" onclick="tpGenerate()">✨ 교과연계탐구 프롬프트 만들기</button>
+    <button type="button" class="tp-generate-btn" onclick="tpGenerateSummary()">✨ 활동지 전체 내용 모아보기</button>
   </div>
 
   <div id="tpPromptSection" class="tp-prompt-section hidden">
     <div class="tp-prompt-header">
-      <span>💬 ChatGPT/Gemini에 붙여넣을 프롬프트</span>
-      <small>AI의 제안을 그대로 쓰지 말고, 내 상황에 맞게 바꾼 뒤 직접 확인한 근거로 탐구를 완성해 보세요.</small>
+      <span>📄 내가 작성한 GAAT 활동지 전체 내용</span>
+      <small>복사해서 보고서나 발표자료를 만드는 데 그대로 활용할 수 있어요.</small>
     </div>
     <div id="tpPromptBox" class="tp-prompt-box"></div>
-    <button type="button" class="tp-copy-btn" onclick="tpCopyPrompt()">📋 프롬프트 복사하기</button>
+    <button type="button" class="tp-copy-btn" onclick="tpCopyPrompt()">📋 전체 내용 복사하기</button>
   </div>
 </div>
 <div id="tpToast" class="tp-toast"></div>
@@ -188,8 +287,6 @@ const SUBJECTS = Object.keys(SUBJECT_UNITS);
 
 let tpSubject = SUBJECTS[0];
 let tpUnit = SUBJECT_UNITS[tpSubject][0];
-let tpAction = 'topic';
-let tpTone = 'easy';
 
 function tpRenderSubjects() {
   const wrap = document.getElementById('subjectBtns');
@@ -228,22 +325,10 @@ function tpRenderUnits() {
   });
 }
 
-function tpSetupChoice(containerId, onSelect) {
-  document.querySelectorAll(`#${containerId} .tp-choice-btn`).forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll(`#${containerId} .tp-choice-btn`).forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      onSelect(btn.dataset.value);
-    });
-  });
-}
-
 tpRenderSubjects();
 tpRenderUnits();
-tpSetupChoice('actionBtns', v => tpAction = v);
-tpSetupChoice('toneBtns', v => tpTone = v);
 
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 7;
 let tpCurrentStep = 1;
 
 function tpRenderProgress() {
@@ -275,57 +360,110 @@ function tpResolveUnit() {
   return tpUnit;
 }
 
-function tpGenerate() {
+function tpVal(id) { return document.getElementById(id).value.trim(); }
+
+function tpFillFromCuriosity() {
+  const c = tpVal('tpCuriosity');
+  if (!c) { tpShowToast('1번에 궁금했던 점을 먼저 적어 주세요!'); return; }
+  document.getElementById('tpQuestion').value = c;
+}
+
+function tpFillFromQuestion() {
+  const q = tpVal('tpQuestion');
+  if (!q) { tpShowToast('2번에서 질문을 먼저 만들어 주세요!'); return; }
+  document.getElementById('tpStep1Question').value = q;
+}
+
+function tpCopyStep1() {
+  const q = tpVal('tpStep1Question');
+  if (!q) { tpShowToast('먼저 AI에게 입력할 질문을 적어 주세요!'); return; }
+  tpCopyText(q);
+}
+
+function tpGenerateCraft() {
+  const context = tpVal('craftContext');
+  const role = tpVal('craftRole');
+  const action = tpVal('craftAction');
+  const format = tpVal('craftFormat');
+  const condition = tpVal('craftCondition');
+  const tone = tpVal('craftTone');
+
+  if (!role || !action) { tpShowToast('최소한 역할과 명령은 적어 주세요!'); return; }
+
+  const lines = [role, context, action, condition, format, tone].filter(Boolean);
+  const prompt = lines.join('\n');
+
+  document.getElementById('tpCraftBox').textContent = prompt;
+  document.getElementById('tpCraftSection').classList.remove('hidden');
+}
+
+function tpGenerateSummary() {
   const unit = tpResolveUnit();
-  const question = document.getElementById('tpQuestion').value.trim();
-  const interest = document.getElementById('tpInterest').value.trim();
+  if (!unit) { tpGoStep(1); tpShowToast('1번 단원·내용을 먼저 선택해 주세요!'); return; }
 
-  if (!unit) { tpShowToast('관심 있는 단원·내용을 선택하거나 입력해 주세요!'); return; }
-  if (!question) { tpShowToast('궁금한 점을 적어 주세요!'); document.getElementById('tpQuestion').focus(); return; }
+  const craftLines = [tpVal('craftRole'), tpVal('craftContext'), tpVal('craftAction'), tpVal('craftCondition'), tpVal('craftFormat'), tpVal('craftTone')].filter(Boolean).join('\n');
 
-  const actionText = {
-    topic: '내가 탐구해 볼 만한 주제 아이디어를 3가지 제안해줘',
-    question: '내 궁금증을 확인할 수 있는 구체적인 탐구 질문을 3개 만들어줘',
-    method: '이 질문을 확인할 수 있는 조사·실험 방법을 단계별로 알려줘',
-    compare: '이 주제와 관련해서 비교해 볼 수 있는 자료나 기준을 찾는 방법을 알려줘',
-  }[tpAction];
+  const summary =
+`[GAAT 프롬프트 기록 활동지]
 
-  const toneText = {
-    easy: '중학생도 바로 이해할 수 있는 쉬운 말로 설명해줘',
-    middle: '중학교 수준의 설명으로, 필요한 용어는 뜻도 함께 알려줘',
-    detail: '배경 개념과 근거를 자세히 들어서 구체적으로 설명해줘',
-  }[tpTone];
+1. 나의 관심 교과 찾기
+- 내가 관심 있는 교과: ${tpSubject}
+- 관심 있는 단원 또는 내용: ${unit}
+- 이 내용을 선택한 이유: ${tpVal('tpReason')}
+- 수업을 들으며 궁금했던 점: ${tpVal('tpCuriosity')}
 
-  const interestLine = interest ? `나는 ${interest}에 관심이 많아.\n` : '';
+2. 질문 만들기
+- 떠올린 질문: ${tpVal('tpQuestion')}
 
-  const prompt =
-`너는 ${tpSubject} 교과연계탐구를 도와주는 선생님이야.
-나는 중학생이고, ${tpSubject} 수업에서 "${unit}"을 배웠어.
-${interestLine}이번에 배운 내용과 내 관심사를 연결해서 교과연계탐구를 진행하려고 해.
+3. 생성형 AI에게 질문하기
+STEP 1. 기본 질문
+- 내가 AI에게 입력한 질문: ${tpVal('tpStep1Question')}
+- AI가 알려준 내용 중 흥미로웠던 점: ${tpVal('tpStep1Interesting')}
 
-내가 궁금한 점: ${question}
+STEP 2. 질문을 더 구체적으로 만들어 보기
+- 맥락(Context): ${tpVal('craftContext')}
+- 역할(Role): ${tpVal('craftRole')}
+- 명령(Action): ${tpVal('craftAction')}
+- 출력형식(Format): ${tpVal('craftFormat')}
+- 조건(Condition): ${tpVal('craftCondition')}
+- 어조(Tone): ${tpVal('craftTone')}
+- 완성된 프롬프트:
+${craftLines}
 
-지시사항: 위 내용을 바탕으로 ${actionText}.
-조건:
-- 중학생이 이번 수업 시간 안에 직접 확인할 수 있는 범위여야 해.
-- 결론이나 정답을 미리 말하지 말고, 내가 스스로 확인할 질문이나 방법을 중심으로 제안해줘.
-- 확인하지 않은 자료 제목이나 수치는 만들어내지 마.
-- ${toneText}.`;
+4. 내가 선택한 탐구주제
+- 탐구주제: ${tpVal('tpTopic')}
+- 이 질문을 선택한 이유: ${tpVal('tpTopicReason')}
 
-  document.getElementById('tpPromptBox').textContent = prompt;
+5. AI가 제안한 주제를 나의 탐구주제로 바꾸기
+- AI가 제안한 주제: ${tpVal('tpAiTopic')}
+- 내가 수정한 주제: ${tpVal('tpMyTopic')}
+
+6. 나의 프롬프트 돌아보기
+- AI에게 질문하면서 새롭게 생각하게 된 것: ${tpVal('reflect1')}
+- 처음 질문과 마지막 질문이 달라진 점: ${tpVal('reflect2')}
+- 다음에 더 구체적으로 입력하고 싶은 것: ${tpVal('reflect3')}`;
+
+  document.getElementById('tpPromptBox').textContent = summary;
   const section = document.getElementById('tpPromptSection');
   section.classList.remove('hidden');
   setTimeout(() => section.scrollIntoView({ behavior:'smooth', block:'start' }), 50);
 }
 
-function tpCopyPrompt() {
-  const text = document.getElementById('tpPromptBox').textContent;
+function tpCopyText(text) {
   navigator.clipboard.writeText(text).catch(() => {
     const t = document.createElement('textarea');
     t.value = text; document.body.appendChild(t); t.select();
     document.execCommand('copy'); document.body.removeChild(t);
   });
-  tpShowToast('프롬프트 복사 완료! AI에게 물어보세요 🚀');
+  tpShowToast('복사 완료! 🚀');
+}
+
+function tpCopyBox(id) {
+  tpCopyText(document.getElementById(id).textContent);
+}
+
+function tpCopyPrompt() {
+  tpCopyText(document.getElementById('tpPromptBox').textContent);
 }
 
 function tpShowToast(msg) {
