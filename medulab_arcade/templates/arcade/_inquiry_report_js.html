@@ -190,8 +190,110 @@ function slBuild() {
       area.id = `sl${s}_${f}`;
       area.className = 'tp-textarea tp-short';
     });
+
+    const make = rpEl('button', '🖼️ 이 슬라이드 이미지 프롬프트 만들기', section);
+    make.type = 'button';
+    make.className = 'tp-mini-generate-btn';
+    make.style.marginTop = '14px';
+    make.addEventListener('click', () => slShowPrompt(s));
+
+    const result = rpEl('div', '', section);
+    result.id = `slResult${s}`;
+    result.className = 'tp-prompt-section hidden';
+    rpEl('div', '', result).className = 'tp-prompt-box';
+    const copy = rpEl('button', `📋 슬라이드 ${s + 1} 프롬프트 복사하기`, result);
+    copy.type = 'button';
+    copy.className = 'tp-copy-btn';
+    copy.addEventListener('click', () => tpCopyText(slPrompt(s)));
   });
 }
+
+// 발표자료 디자인. [버튼 이름, 프롬프트에 넣을 설명]
+const SL_STYLES = [
+  ['깔끔한 학술형', '장식이 적고 깔끔한 학술 발표 스타일, 흰 배경, 단순한 선 아이콘'],
+  ['과학 탐구 노트', '모눈종이 탐구 노트 스타일, 손그림 느낌의 아이콘과 메모지, 테이프 장식'],
+  ['귀여운 일러스트', '둥근 도형과 귀여운 벡터 일러스트가 있는 밝고 친근한 스타일'],
+  ['미래형 테크', '어두운 배경에 빛나는 선과 도형을 쓴 미래 기술 스타일'],
+  ['자연·친환경', '나뭇잎과 부드러운 곡선을 쓴 자연 친화 스타일']
+];
+const SL_COLORS = [
+  ['파랑', '파란색 계열(진한 파랑 #1F4E9A, 하늘색 #3FA9F5)'],
+  ['초록', '초록색 계열(진한 초록 #1F6B45, 연두색 #8CCB5E)'],
+  ['보라', '보라색 계열(진한 보라 #4B2E9A, 연보라 #8C6BFA)'],
+  ['주황', '주황색 계열(진한 주황 #C4561A, 살구색 #FFB36B)'],
+  ['흑백+노랑', '검정과 흰색 바탕에 노란색(#FFC93C) 강조']
+];
+const SL_LAYOUTS = [
+  '표지. 탐구주제를 가장 크게 가운데에 두고, 아래에 이름과 교과·단원, 옆에 주제와 어울리는 그림',
+  '수업 내용 → 궁금했던 점 → 탐구동기가 화살표로 이어지고, 마지막의 핵심 탐구질문을 강조 상자로',
+  '탐구 진행과정을 번호가 붙은 단계 흐름도로 보여 주고, 탐구방법은 아이콘과 함께',
+  '사용한 프롬프트는 말풍선으로, AI가 도움을 준 부분과 검증·수정한 내용은 좌우 두 칸으로',
+  '중요한 발견이 눈에 띄도록 내용별 카드로 나누어 배치',
+  '적어 준 결과를 큰 표나 그래프로 시각화하고, 아래에 자료 해석을 한 줄로',
+  '탐구질문에 대한 답을 크게 강조하고, 후속 탐구질문은 따로 상자에 넣어 마무리 느낌으로'
+];
+const slDesign = { style: 0, color: 0 };
+
+function slRenderDesign() {
+  [['slStyleBtns', SL_STYLES, 'style'], ['slColorBtns', SL_COLORS, 'color']].forEach(([id, list, key]) => {
+    tpButtons(id, list.map(([name], i) => [i, name]), slDesign[key], 'tp-choice-btn', i => {
+      slDesign[key] = i;
+      slRenderDesign();
+      slRefresh();
+    });
+  });
+}
+
+function slFilled(s) {
+  return SL_SLIDES[s][1].map((name, f) => [name, tpVal(`sl${s}_${f}`)]).filter(([, value]) => value);
+}
+
+function slPrompt(s) {
+  const content = slFilled(s)
+    .map(([name, value]) => `  · ${name}: ${value.replace(/\n/g, '\n    ')}`).join('\n');
+  const topic = tpVal('sl0_0') || tpVal('rpTopic') || tpVal('tpMyTopic') || tpVal('tpTopic');
+  const extra = tpVal('slExtra');
+  return [
+    '발표용 PPT 슬라이드 이미지를 딱 1장 만들어 줘.',
+    '',
+    '[공통 디자인] 모든 슬라이드에 똑같이 적용',
+    '- 크기: 16:9 가로',
+    `- 스타일: ${SL_STYLES[slDesign.style][1]}`,
+    `- 색상: ${SL_COLORS[slDesign.color][1]}`,
+    '- 글꼴: 제목은 굵은 고딕체, 본문은 읽기 쉬운 고딕체',
+    `- 배치: 왼쪽 위에 큰 제목, 오른쪽 위에 "${s + 1} / ${SL_SLIDES.length}", 여백은 넉넉하게`,
+    extra ? `- 추가 요청: ${extra}` : null,
+    topic ? `- 발표 전체 주제: ${topic}` : null,
+    '',
+    `[슬라이드 ${s + 1}] 제목: "${SL_SLIDES[s][0]}"`,
+    `- 화면 구성: ${SL_LAYOUTS[s]}`,
+    '- 들어갈 내용:',
+    content,
+    '',
+    '[꼭 지킬 것]',
+    '- 한글은 맞춤법에 맞게 또렷하게 써 줘. 글이 길면 뜻을 바꾸지 말고 짧게 줄여 줘.',
+    '- 위에 적지 않은 사실, 숫자, 그래프 값, 출처는 지어내지 마.'
+  ].filter(line => line !== null).join('\n');
+}
+
+function slShowPrompt(s) {
+  if (!slFilled(s).length) { tpShowToast('이 슬라이드에 넣을 내용을 먼저 적어 주세요!'); return; }
+  const result = document.getElementById(`slResult${s}`);
+  result.querySelector('.tp-prompt-box').textContent = slPrompt(s);
+  result.classList.remove('hidden');
+}
+
+// 이미 만들어 둔 프롬프트는 내용·디자인이 바뀌면 따라 바뀐다. 내용이 다 지워지면 감춘다.
+function slRefresh() {
+  SL_SLIDES.forEach((slide, s) => {
+    const result = document.getElementById(`slResult${s}`);
+    if (result.classList.contains('hidden')) return;
+    if (slFilled(s).length) result.querySelector('.tp-prompt-box').textContent = slPrompt(s);
+    else result.classList.add('hidden');
+  });
+}
+
+document.getElementById('viewSlides').addEventListener('input', slRefresh);
 
 function slImport() {
   const used = rpSheetUsed();
@@ -218,6 +320,7 @@ function slImport() {
     const el = document.getElementById(`sl${i}_${f}`);
     if (value && !el.value.trim()) { el.value = value; filled++; }
   }));
+  slRefresh();
   tpShowToast(filled ? '작성한 내용을 가져왔어요!' : '새로 가져올 내용이 없어요.');
 }
 
@@ -230,4 +333,5 @@ function slCopy() {
 rpBuildChecks('rpMethods', RP_METHODS);
 rpBuildChecks('rpVerify', RP_VERIFY);
 slBuild();
+slRenderDesign();
 </script>

@@ -117,13 +117,25 @@
   </div>
 </div>
 
-<!-- 첨부3. GAAT 기반 탐구 발표자료(ppt) 목차 -->
+<!-- 첨부3. GAAT 기반 탐구 발표자료(ppt) -->
 <div class="tp-view" id="viewSlides" hidden>
   <div class="tp-section">
-    <div class="tp-step-label">GAAT 기반 탐구 발표자료(PPT) 목차</div>
+    <div class="tp-step-label">GAAT 기반 탐구 발표자료(PPT)</div>
     <button type="button" class="tp-nav-btn" onclick="slImport()">⬆️ 활동지·보고서에서 가져오기</button>
-    <p class="tp-section-note" style="margin:10px 0 0;">슬라이드 7장에 넣을 내용을 정리해요. 비어 있는 칸만 채워요.</p>
+    <p class="tp-section-note" style="margin:10px 0 0;">① 디자인을 고르고 ② 슬라이드 7장의 내용을 적은 뒤 ③ 슬라이드별 이미지 프롬프트를 복사해 ChatGPT·Gemini 같은 이미지 생성 AI에 붙여넣어요.</p>
   </div>
+
+  <div class="tp-section">
+    <div class="tp-step-label">발표자료 디자인 (모든 슬라이드에 똑같이 적용)</div>
+    <div class="tp-field-label">스타일</div>
+    <div class="tp-btn-group" id="slStyleBtns"></div>
+    <div class="tp-field-label">색상</div>
+    <div class="tp-btn-group" id="slColorBtns"></div>
+    <div class="tp-field-label">추가로 원하는 디자인 (선택)</div>
+    <input type="text" id="slExtra" class="tp-input" placeholder="예: 식물 그림을 구석에 작게 넣어 줘">
+    <p class="tp-section-note" style="margin:12px 0 0;">같은 대화창에서 1번부터 차례로 붙여넣으면 디자인이 비슷하게 유지돼요. AI 이미지는 한글이 틀릴 수 있으니 꼭 확인하고, 프롬프트에 이름이 들어가는 것이 싫으면 지우고 붙여넣으세요.</p>
+  </div>
+
   <div id="slList"></div>
   <div class="rp-actions">
     <button type="button" class="tp-mini-generate-btn" onclick="slCopy()">📋 발표자료 내용 전체 복사하기</button>

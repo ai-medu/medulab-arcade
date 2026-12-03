@@ -19,6 +19,7 @@ function tpSave() {
     fields: Object.fromEntries(tpFields().filter(el => el.value).map(el => [el.id, el.value])),
     checks: tpCheckKeys(),
     imported: [...document.querySelectorAll('.rp-imported')].map(el => el.id),
+    design: slDesign,
     picker: { grade: tpGrade, subject: tpSubject, course: tpCourse, unit: tpUnit, item: tpItem, picked: [...tpPicked], key: tpPickedKey },
     step: tpCurrentStep,
     view: ['Sheet', 'Report', 'Slides'].find(v => !document.getElementById('view' + v).hidden),
@@ -56,6 +57,10 @@ function tpRestore() {
     }
   }
   tpRenderPicker();
+
+  if (SL_STYLES[data.design?.style]) slDesign.style = data.design.style;
+  if (SL_COLORS[data.design?.color]) slDesign.color = data.design.color;
+  slRenderDesign();
 
   Object.entries(data.fields || {}).forEach(([id, value]) => {
     const el = document.getElementById(id);
