@@ -17,7 +17,7 @@
     {% for c in courses %}
     <p class="iq-actions" style="margin:8px 0;">
       <a class="iq-btn plain" href="{% url 'inquiry_course' c.pk %}">{{ c.title }}</a>
-      <span class="iq-note" style="margin:0;">수업 코드 <b>{{ c.code }}</b> · 학생 {{ c.student_count }}명{% if not c.is_open %} · 입장 마감{% endif %}</span>
+      <span class="iq-note" style="margin:0;">{{ c.classes_label|default:"학년·반 미설정" }} · 강사용 코드 <b>{{ c.code }}</b> · 학생 {{ c.student_count }}명{% if not c.is_open %} · 입장 마감{% endif %}</span>
     </p>
     {% endfor %}
   </div>
@@ -29,6 +29,15 @@
     <h2>새 수업 만들기 (관리자)</h2>
     <label for="title">수업 이름</label>
     <input type="text" id="title" name="title" maxlength="60" required placeholder="예: 금호중앙중 AI융합캠프">
+    <label>학생이 들어올 학년·반 (쓰는 학년만 · 예: 1,2,3 또는 1-8)</label>
+    <div class="iq-row">
+      {% for grade, numbers in class_rows %}
+      <div>
+        <label for="classes_{{ forloop.counter0 }}">{{ grade }} 반</label>
+        <input type="text" id="classes_{{ forloop.counter0 }}" name="classes_{{ forloop.counter0 }}" value="{{ numbers }}" maxlength="90">
+      </div>
+      {% endfor %}
+    </div>
     <label for="password">외부 강사 비밀번호 (계정 없는 강사용, 6자 이상 · 선택)</label>
     <input type="text" id="password" name="password" minlength="6" autocomplete="off">
     <label>배정 강사 (승인된 강사회원)</label>
@@ -38,13 +47,13 @@
       {% empty %}<span class="iq-note">승인된 강사회원이 없어요.</span>{% endfor %}
     </div>
     <button type="submit" class="iq-btn">수업 만들기</button>
-    <p class="iq-note">만들면 학생에게 알려 줄 수업 코드가 생겨요.</p>
+    <p class="iq-note">학생은 여기 적은 학년·반으로 바로 입장해요. 강사용 코드는 만들면 생겨요.</p>
   </form>
   {% else %}
   <form class="iq-card" method="post" action="{% url 'inquiry_teacher_login' %}">
     {% csrf_token %}
     <h2>수업별 강사 비밀번호로 들어가기</h2>
-    <label for="code">수업 코드</label>
+    <label for="code">강사용 수업 코드</label>
     <input type="text" id="code" name="code" maxlength="6" required style="text-transform:uppercase;" autocomplete="off">
     <label for="password">강사 비밀번호</label>
     <input type="password" id="password" name="password" required autocomplete="current-password">

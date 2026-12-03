@@ -7,14 +7,19 @@
 {% block content %}
 <div class="iq-wrap narrow">
   <h1>📚 AI활용 교과연계탐구</h1>
-  <p class="iq-sub">선생님이 알려 주신 수업 코드로 들어오세요.</p>
+  <p class="iq-sub">학년·반·번호와 이름을 적고 들어오세요.</p>
 
   {% if error %}<div class="iq-error" role="alert">{{ error }}</div>{% endif %}
 
   <form class="iq-card" method="post" action="{% url 'inquiry_enter' %}" autocomplete="off">
     {% csrf_token %}
-    <label for="code">수업 코드 (6자리)</label>
-    <input type="text" id="code" name="code" maxlength="6" required value="{{ form.code }}" autocapitalize="characters" style="text-transform:uppercase; letter-spacing:4px;">
+    {% if choices %}
+    <label for="course">수업</label>
+    <select id="course" name="course" required>
+      <option value="">수업을 골라 주세요</option>
+      {% for c in choices %}<option value="{{ c.pk }}">{{ c.title }}</option>{% endfor %}
+    </select>
+    {% endif %}
 
     <div class="iq-row">
       <div>
@@ -46,7 +51,7 @@
 
   <div class="iq-links">
     <a href="{% url 'inquiry_teacher' %}">👩‍🏫 선생님 화면</a>
-    <a href="{% url 'subject_inquiry' %}?solo=1">수업 코드 없이 연습하기</a>
+    <a href="{% url 'subject_inquiry' %}?solo=1">저장 없이 연습하기</a>
   </div>
 </div>
 {% endblock %}

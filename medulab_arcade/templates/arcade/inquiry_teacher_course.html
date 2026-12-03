@@ -21,7 +21,7 @@
 {% block content %}
 <div class="iq-wrap">
   <h1>{{ course.title }}</h1>
-  <p class="iq-sub">학생 입장 주소 <b>{{ entry_url }}</b><br>수업 코드 <span class="iq-code">{{ course.code }}</span>{% if not course.is_open %}<br><b>지금은 입장 마감 상태예요.</b>{% endif %}</p>
+  <p class="iq-sub">학생 입장 주소 <b>{{ entry_url }}</b><br>대상 <b>{{ classes_label|default:"학년·반 미설정 (학생이 들어올 수 없어요)" }}</b><br>강사용 수업 코드 <span class="iq-code">{{ course.code }}</span>{% if not course.is_open %}<br><b>지금은 입장 마감 상태예요.</b>{% endif %}</p>
 
   {% if error %}<div class="iq-error" role="alert">{{ error }}</div>{% endif %}
 
@@ -52,6 +52,15 @@
       {% csrf_token %}
       <label for="title">수업 이름</label>
       <input type="text" id="title" name="title" maxlength="60" value="{{ course.title }}">
+    <label>학생이 들어올 학년·반 (쓰는 학년만 · 예: 1,2,3 또는 1-8)</label>
+    <div class="iq-row">
+      {% for grade, numbers in class_rows %}
+      <div>
+        <label for="classes_{{ forloop.counter0 }}">{{ grade }} 반</label>
+        <input type="text" id="classes_{{ forloop.counter0 }}" name="classes_{{ forloop.counter0 }}" value="{{ numbers }}" maxlength="90">
+      </div>
+      {% endfor %}
+    </div>
       <label for="password">외부 강사 비밀번호 {% if course.teacher_password %}(설정됨 · 바꿀 때만 입력){% else %}(없음){% endif %}</label>
       <input type="text" id="password" name="password" minlength="6" autocomplete="off">
       <div class="iq-checks">
@@ -84,6 +93,7 @@ const IQ_STATUS_URL = '{% url "inquiry_course_status" course.pk %}';
 const IQ_STUDENT_URL = '{% url "inquiry_student_page" 0 %}';
 const IQ_GRADES = ['중1', '중2', '중3', '고1', '고2', '고3'];
 let iqStudents = [];
+let iqClasses = [];   // 수업에 설정한 학년·반 (아직 아무도 안 들어온 반도 보인다)
 let iqGroup = new URLSearchParams(location.search).get('group') || '';   // '' 은 전체
 
 const iqKey = s => `${s.grade}-${s.classNo}`;
@@ -96,7 +106,7 @@ function iqEl(tag, text, parent) {
 }
 
 function iqRender() {
-  const keys = [...new Set(iqStudents.map(iqKey))].sort((a, b) => {
+  const keys = [...new Set([...iqClasses.map(c => c.join('-')), ...iqStudents.map(iqKey)])].sort((a, b) => {
     const [ga, ca] = a.split('-');
     const [gb, cb] = b.split('-');
     return IQ_GRADES.indexOf(ga) - IQ_GRADES.indexOf(gb) || ca - cb;
@@ -126,7 +136,8 @@ function iqRender() {
 
   const rows = document.getElementById('iqRows');
   rows.textContent = '';
-  shown.forEach(s => {
+  const order = s => IQ_GRADES.indexOf(s.grade) * 10000 + s.classNo * 100 + s.number;
+  [...shown].sort((a, b) => order(a) - order(b)).forEach(s => {
     const tr = iqEl('tr', '', rows);
     const state = iqEl('td', '', tr);
     iqEl('span', '', state).className = 'iq-dot' + (s.online ? ' on' : '');
@@ -145,7 +156,7 @@ async function iqLoad() {
   try {
     const res = await fetch(IQ_STATUS_URL, { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
-    iqStudents = (await res.json()).students;
+    ({ students: iqStudents, classes: iqClasses } = await res.json());
     iqRender();
   } catch (e) {
     document.getElementById('iqSummary').textContent = '목록을 불러오지 못했어요. 새로고침해 주세요.';

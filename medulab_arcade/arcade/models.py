@@ -2049,7 +2049,8 @@ def _inquiry_image_path(instance, filename):
 
 class InquiryCourse(models.Model):
     title = models.CharField('수업 이름', max_length=60)
-    code = models.CharField('수업 코드', max_length=6, unique=True)
+    code = models.CharField('수업 코드', max_length=6, unique=True)   # 외부 강사 입장에 쓴다
+    classes = models.JSONField('대상 학년·반', default=dict, blank=True)   # {"중2": [1, 2, 3]}
     teacher_password = models.CharField('외부 강사 비밀번호(해시)', max_length=128, blank=True)
     instructors = models.ManyToManyField(User, blank=True, related_name='inquiry_courses', verbose_name='배정 강사')
     is_open = models.BooleanField('학생 입장 허용', default=True)

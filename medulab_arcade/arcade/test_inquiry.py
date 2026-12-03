@@ -30,11 +30,11 @@ class InquiryTest(TestCase):
 
     def setUp(self):
         self.course = InquiryCourse.objects.create(
-            title='캠프', code='ABC234', teacher_password=make_password('teach-pass'))
+            title='캠프', code='ABC234', classes={'중2': [3, 4]}, teacher_password=make_password('teach-pass'))
 
     def enter(self, client=None, **over):
         client = client or Client()
-        data = {'code': 'abc234', 'grade': '중2', 'class_no': '3', 'number': '7', 'name': '김학생', 'pin': '1234'}
+        data = {'grade': '중2', 'class_no': '3', 'number': '7', 'name': '김학생', 'pin': '1234'}
         data.update(over)
         return client, client.post(reverse('inquiry_enter'), data)
 
@@ -51,7 +51,7 @@ class InquiryTest(TestCase):
         return user, client
 
     def test_entry_pin_lock_and_reset(self):
-        self.assertContains(Client().get(reverse('subject_inquiry')), '수업 코드')
+        self.assertNotContains(Client().get(reverse('subject_inquiry')), 'name="code"')
         client, res = self.enter()
         self.assertRedirects(res, reverse('subject_inquiry'))
         self.assertContains(client.get(reverse('subject_inquiry')), '김학생')
@@ -70,13 +70,24 @@ class InquiryTest(TestCase):
         self.assertEqual(InquiryStudent.objects.count(), 1)
 
     def test_bad_entry_and_closed_course(self):
-        self.assertContains(self.enter(code='ZZZZZZ')[1], '수업 코드를 다시')
+        self.assertContains(self.enter(class_no='5')[1], '들어갈 수 있는 수업이 없어요')
+        self.assertContains(self.enter(grade='중1')[1], '들어갈 수 있는 수업이 없어요')
         self.assertContains(self.enter(class_no='99')[1], '다시 확인')
         self.assertContains(self.enter(pin='12ab')[1], '숫자 4자리')
         self.course.is_open = False
         self.course.save()
-        self.assertContains(self.enter()[1], '입장할 수 없는')
+        self.assertContains(self.enter()[1], '들어갈 수 있는 수업이 없어요')
         self.assertEqual(InquiryStudent.objects.count(), 0)
+
+    def test_same_class_in_two_open_courses_asks_which(self):
+        other = InquiryCourse.objects.create(title='다른 학교', code='XYZ789', classes={'중2': [3]})
+        res = self.enter()[1]
+        self.assertContains(res, '수업을 골라 주세요')
+        self.assertContains(res, '다른 학교')
+        self.assertEqual(InquiryStudent.objects.count(), 0)
+        self.assertEqual(self.enter(course=str(other.pk))[1].status_code, 302)
+        self.assertEqual(InquiryStudent.objects.get().course, other)
+        self.assertEqual(self.enter(class_no='4')[1].status_code, 302)   # 겹치지 않는 반은 바로 입장
 
     def test_save_conflict_and_other_student(self):
         client, _ = self.enter()
@@ -161,15 +172,26 @@ class InquiryTest(TestCase):
         teacher, _ = self.user('t1', 'teacher')
         _, boss = self.user('boss', staff=True)
         self.assertContains(boss.get(reverse('inquiry_teacher')), '새 수업 만들기')
-        res = boss.post(reverse('inquiry_course_create'),
-                        {'title': '새 수업', 'password': 'abcdef', 'instructors': [teacher.pk]})
+        create = reverse('inquiry_course_create')
+        form = {'title': '새 수업', 'password': 'abcdef', 'instructors': [teacher.pk]}
+        self.assertContains(boss.post(create, form), '한 개 이상')
+        self.assertContains(boss.post(create, {**form, 'classes_0': '1,abc'}), '숫자로 적어')
+        self.assertContains(boss.post(create, {**form, 'classes_0': '31'}), '숫자로 적어')
+        res = boss.post(create, {**form, 'classes_0': '1-3, 5', 'classes_3': '2'})
         course = InquiryCourse.objects.get(title='새 수업')
         self.assertRedirects(res, reverse('inquiry_course', args=[course.pk]))
         self.assertEqual(list(course.instructors.all()), [teacher])
+        self.assertEqual(course.classes, {'중1': [1, 2, 3, 5], '고1': [2]})
+        page = boss.get(reverse('inquiry_course', args=[course.pk]))
+        self.assertContains(page, '중1 1-3,5반 · 고1 2반')
+        self.assertContains(page, 'value="1-3,5"')
+        status = boss.get(reverse('inquiry_course_status', args=[course.pk])).json()
+        self.assertEqual(status['classes'][-1], ['고1', 2])
         self.assertContains(boss.get(reverse('inquiry_course', args=[course.pk])), '수업 설정')
-        boss.post(reverse('inquiry_course_update', args=[course.pk]), {'title': '바꾼 이름'})
+        boss.post(reverse('inquiry_course_update', args=[course.pk]), {'title': '바꾼 이름', 'classes_1': '7'})
         course.refresh_from_db()
         self.assertEqual((course.title, course.is_open, course.instructors.count()), ('바꾼 이름', False, 0))
+        self.assertEqual(course.classes, {'중2': [7]})
 
         self.enter()
         self.enter(class_no='4')

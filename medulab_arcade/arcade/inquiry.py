@@ -1,7 +1,7 @@
-"""AI활용 교과연계탐구: 학생 입장(수업 코드 + 비밀번호), 서버 자동 저장, 강사 화면.
+"""AI활용 교과연계탐구: 학생 입장(학년·반 + 비밀번호), 서버 자동 저장, 강사 화면.
 
-학생은 계정을 만들지 않는다. 수업 코드와 학년·반·번호·이름·4자리 비밀번호로 들어오고,
-누구인지는 세션에 담는다. 강사 화면은 관리자, 배정된 강사회원, 또는 수업별 강사 비밀번호로 연다.
+학생은 계정을 만들지 않는다. 학년·반·번호·이름·4자리 비밀번호로 들어오면 그 학년·반이 설정된
+열린 수업에 속하게 되고, 누구인지는 세션에 담는다. 강사 화면은 관리자, 배정된 강사회원, 또는 수업별 강사 비밀번호로 연다.
 """
 import io
 import json
@@ -75,12 +75,11 @@ def subject_inquiry(request):
 
 @require_POST
 def enter(request):
-    form = {k: request.POST.get(k, '').strip() for k in ('code', 'grade', 'class_no', 'number', 'name', 'pin')}
-    form['code'] = form['code'].upper()
+    form = {k: request.POST.get(k, '').strip() for k in ('course', 'grade', 'class_no', 'number', 'name', 'pin')}
 
-    def fail(message):
+    def fail(message, choices=()):
         return render(request, 'arcade/inquiry_entry.html', {
-            'grades': GRADES, 'form': {**form, 'pin': ''}, 'error': message,
+            'grades': GRADES, 'form': {**form, 'pin': ''}, 'error': message, 'choices': choices,
         })
 
     name = ' '.join(form['name'].split())
@@ -96,11 +95,16 @@ def enter(request):
     if not (len(pin) == 4 and pin.isascii() and pin.isdigit()):
         return fail('비밀번호는 숫자 4자리예요.')
 
-    course = InquiryCourse.objects.filter(code=form['code']).first()
-    if not course:
-        return fail('수업 코드를 다시 확인해 주세요.')
-    if not course.is_open:
-        return fail('지금은 입장할 수 없는 수업이에요. 선생님께 말해 주세요.')
+    matches = [c for c in InquiryCourse.objects.filter(is_open=True)
+               if class_no in c.classes.get(form['grade'], [])]
+    if not matches:
+        return fail(f"지금 {form['grade']} {class_no}반이 들어갈 수 있는 수업이 없어요. 선생님께 말해 주세요.")
+    if len(matches) == 1:
+        course = matches[0]
+    else:   # 같은 학년·반의 수업이 함께 열려 있으면 학생이 고른다
+        course = next((c for c in matches if str(c.pk) == form['course']), None)
+        if not course:
+            return fail('같은 학년·반 수업이 여러 개 열려 있어요. 수업을 고르고 비밀번호를 다시 적어 주세요.', matches)
 
     key = {'course': course, 'grade': form['grade'], 'class_no': class_no, 'number': number}
     student = InquiryStudent.objects.filter(**key).first()
@@ -318,8 +322,11 @@ def _teacher_accounts():
 
 def teacher_home(request, error=None, notice=None):
     is_staff = request.user.is_authenticated and request.user.is_staff
+    courses = _my_courses(request)
+    for course in courses:
+        course.classes_label = _classes_label(course)
     return render(request, 'arcade/inquiry_teacher.html', {
-        'courses': _my_courses(request), 'is_staff': is_staff, 'error': error, 'notice': notice,
+        'class_rows': _class_rows(), 'courses': courses, 'is_staff': is_staff, 'error': error, 'notice': notice,
         'teachers': _teacher_accounts() if is_staff else [],
     })
 
@@ -366,6 +373,56 @@ def _new_code():
             return code
 
 
+def _parse_numbers(text):
+    """'1,2,5-7' → [1, 2, 5, 6, 7]. 잘못 적었으면 None."""
+    numbers = set()
+    for part in text.replace('~', '-').replace(' ', ',').split(','):
+        if not part:
+            continue
+        first, dash, last = part.partition('-')
+        try:
+            first, last = int(first), int(last if dash else first)
+        except ValueError:
+            return None
+        if not 1 <= first <= last <= 30:
+            return None
+        numbers.update(range(first, last + 1))
+    return sorted(numbers)
+
+
+def _numbers_text(numbers):
+    """[1, 2, 3, 5] → '1-3,5'"""
+    runs = []
+    for n in numbers:
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return ','.join(str(a) if a == b else f'{a}-{b}' for a, b in runs)
+
+
+def _classes_label(course):
+    return ' · '.join(f'{g} {_numbers_text(course.classes[g])}반' for g in GRADES if course.classes.get(g))
+
+
+def _class_rows(course=None):
+    return [(g, _numbers_text(course.classes.get(g, [])) if course else '') for g in GRADES]
+
+
+def _classes_form(request):
+    """(학년·반, 오류 안내)"""
+    classes = {}
+    for index, grade in enumerate(GRADES):
+        numbers = _parse_numbers(request.POST.get(f'classes_{index}', ''))
+        if numbers is None:
+            return None, f'{grade} 반은 1~30 사이 숫자로 적어 주세요. (예: 1,2,3 또는 1-8)'
+        if numbers:
+            classes[grade] = numbers
+    if not classes:
+        return None, '학생이 들어올 학년·반을 한 개 이상 적어 주세요.'
+    return classes, None
+
+
 def _course_form(request):
     title = ' '.join(request.POST.get('title', '').split())[:60]
     password = request.POST.get('password', '').strip()
@@ -380,8 +437,12 @@ def course_create(request):
         return teacher_home(request, error='수업 이름을 적어 주세요.')
     if password and len(password) < 6:
         return teacher_home(request, error='강사 비밀번호는 6자 이상으로 정해 주세요.')
+    classes, error = _classes_form(request)
+    if error:
+        return teacher_home(request, error=error)
     course = InquiryCourse.objects.create(
-        title=title, code=_new_code(), teacher_password=make_password(password) if password else '')
+        title=title, code=_new_code(), classes=classes,
+        teacher_password=make_password(password) if password else '')
     course.instructors.set(instructors)
     return redirect('inquiry_course', course.pk)
 
@@ -392,6 +453,10 @@ def course_update(request, pk):
     title, password, instructors = _course_form(request)
     if password and len(password) < 6:
         return course_page(request, pk, error='강사 비밀번호는 6자 이상이어야 해서 저장하지 않았어요.')
+    classes, error = _classes_form(request)
+    if error:
+        return course_page(request, pk, error=f'저장하지 않았어요. {error}')
+    course.classes = classes
     course.title = title or course.title
     course.is_open = bool(request.POST.get('is_open'))
     if request.POST.get('clear_password'):
@@ -423,6 +488,7 @@ def course_page(request, pk, error=None):
     is_staff = request.user.is_authenticated and request.user.is_staff
     return render(request, 'arcade/inquiry_teacher_course.html', {
         'course': course, 'is_staff': is_staff, 'error': error,
+        'classes_label': _classes_label(course), 'class_rows': _class_rows(course),
         'teachers': _teacher_accounts() if is_staff else [],
         'assigned': set(course.instructors.values_list('pk', flat=True)),
         'entry_url': request.build_absolute_uri(reverse('subject_inquiry')),
@@ -437,7 +503,8 @@ def course_status(request, pk):
     since = timezone.now() - ONLINE_WINDOW
     students = course.students.defer('data').annotate(
         slides=Count('images', filter=Q(images__kind='slide')))
-    return JsonResponse({'ok': True, 'students': [{
+    classes = [[g, n] for g in GRADES for n in course.classes.get(g, [])]
+    return JsonResponse({'ok': True, 'classes': classes, 'students': [{
         'id': s.pk, 'grade': s.grade, 'classNo': s.class_no, 'number': s.number, 'name': s.name,
         'online': bool(s.last_seen and s.last_seen >= since),
         'step': s.step, 'sheet': s.sheet_filled, 'report': s.report_filled, 'slides': s.slides,
