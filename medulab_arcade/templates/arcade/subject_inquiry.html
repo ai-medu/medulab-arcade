@@ -78,10 +78,18 @@
   .tp-nav-btn.primary { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
   .tp-nav-btn:disabled { opacity:0; pointer-events:none; }
 
+  .tp-compare { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+  .tp-compare-card { border:2px solid #E8E4FF; border-radius:12px; padding:12px 14px; background:#FAFAFF; min-width:0; }
+  .tp-compare-card.last { border-color:var(--c); background:#F3FAFF; }
+  .tp-compare-card b { display:block; font-size:13px; color:var(--c2); margin-bottom:6px; }
+  .tp-compare-card div { font-size:13.5px; line-height:1.7; white-space:pre-wrap; word-break:break-word; }
+  .tp-compare-card div.empty { color:#9d96bc; }
+
   .tp-toast { position:fixed; bottom:32px; left:50%; transform:translateX(-50%); background:#1f2430; color:#fff; padding:12px 24px; border-radius:999px; font-size:14px; font-weight:600; z-index:9999; pointer-events:none; opacity:0; transition:opacity .3s; white-space:nowrap; }
   .tp-toast.show { opacity:1; }
 
   @media (max-width:600px) {
+    .tp-compare { grid-template-columns:1fr; }
     .tp-hero h1 { font-size:24px; }
     .tp-section, .tp-prompt-section { padding:20px; }
   }
@@ -254,6 +262,10 @@
     <textarea id="reflect1" class="tp-textarea tp-short"></textarea>
 
     <div class="tp-field-label">처음 질문과 마지막 질문은 어떻게 달라졌나요?</div>
+    <div class="tp-compare">
+      <div class="tp-compare-card"><b>처음 질문 (2번)</b><div id="cmpFirst"></div></div>
+      <div class="tp-compare-card last"><b>마지막 질문 (STEP 2 완성 프롬프트)</b><div id="cmpLast"></div></div>
+    </div>
     <textarea id="reflect2" class="tp-textarea tp-short"></textarea>
 
     <div class="tp-field-label">다음에 AI에게 질문한다면 무엇을 더 구체적으로 입력하고 싶나요?</div>
@@ -284,6 +296,7 @@
 {% block extra_js %}
 {% include 'arcade/_curriculum_2022.html' %}
 {% include 'arcade/_keywords_mid.html' %}
+{% include 'arcade/_keywords_high.html' %}
 <script>
 const GRADES = ['중1', '중2', '중3', '고1', '고2', '고3'];
 
@@ -321,13 +334,13 @@ function tpCourses() {
   }));
 }
 
-// 중학교는 단원별 키워드를 고른다(여러 개 가능). 키워드가 없는 고등학교는 성취기준을 하나 고른다.
+// 단원별 키워드를 고른다(여러 개 가능). 키워드가 없는 단원은 성취기준을 하나 고른다.
 let tpPicked = new Set();
 let tpPickedKey = '';
 
 function tpKeywords(courseName, unitIndex, unitName) {
-  if (!MID_GRADES.includes(tpGrade)) return null;
-  const words = KEYWORDS_MID[courseName]?.[unitName];
+  const table = MID_GRADES.includes(tpGrade) ? KEYWORDS_MID : KEYWORDS_HIGH;
+  const words = table[courseName]?.[unitName];
   if (!words) return null;
   if (!Array.isArray(words[0])) return words;
   const g = MID_GRADES.indexOf(tpGrade);
@@ -339,7 +352,7 @@ function tpNote() {
   let note = '2022 개정 교육과정 원문(NCIC 국가교육과정정보센터, 2022.12 고시)의 단원(영역)과 성취기준이에요.';
   if (tpIsSplit(tpSubject)) note += ' 학년 구분은 원문에 없어 교과서 분권(1·2·3)을 정리한 나무위키를 참고했으니, 교과서와 다르면 직접 입력해 주세요.';
   else if (MID_GRADES.includes(tpGrade)) note += ' 이 교과는 학년별로 나누지 않아 중학교 1~3학년 내용이 함께 보여요. 지금 배우는 단원은 교과서를 보고 골라 주세요.';
-  if (MID_GRADES.includes(tpGrade)) note += ' 키워드는 성취기준 문장에서 골라 정리했고, 여러 개를 고를 수 있어요.';
+  note += ' 키워드는 성취기준 문장에서 골라 정리했고, 여러 개를 고를 수 있어요.';
   return note;
 }
 
@@ -444,6 +457,7 @@ function tpGoStep(n) {
   });
   document.getElementById('tpGenerateWrap').style.display = (n === TOTAL_STEPS) ? 'block' : 'none';
   tpRenderProgress();
+  if (n === TOTAL_STEPS) tpRenderCompare();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -483,18 +497,27 @@ function tpCopyStep1() {
   tpCopyText(q);
 }
 
+function tpCraftText() {
+  return ['craftRole', 'craftContext', 'craftAction', 'craftCondition', 'craftFormat', 'craftTone'].map(tpVal).filter(Boolean).join('\n');
+}
+
+function tpRenderCompare() {
+  const show = (id, text, emptyText) => {
+    const el = document.getElementById(id);
+    el.textContent = text || emptyText;
+    el.classList.toggle('empty', !text);
+  };
+  show('cmpFirst', tpVal('tpQuestion') || tpVal('tpStep1Question'), '2번에서 질문을 적으면 여기에 보여요.');
+  show('cmpLast', tpCraftText(), 'STEP 2의 맥락·역할·명령 등을 적으면 여기에 보여요.');
+}
+
 function tpGenerateCraft() {
-  const context = tpVal('craftContext');
   const role = tpVal('craftRole');
   const action = tpVal('craftAction');
-  const format = tpVal('craftFormat');
-  const condition = tpVal('craftCondition');
-  const tone = tpVal('craftTone');
 
   if (!role || !action) { tpShowToast('최소한 역할과 명령은 적어 주세요!'); return; }
 
-  const lines = [role, context, action, condition, format, tone].filter(Boolean);
-  const prompt = lines.join('\n');
+  const prompt = tpCraftText();
 
   document.getElementById('tpCraftBox').textContent = prompt;
   document.getElementById('tpCraftSection').classList.remove('hidden');
@@ -504,7 +527,7 @@ function tpGenerateSummary() {
   const unit = tpResolveUnit();
   if (!unit) { tpGoStep(1); tpShowToast('1번 단원·내용을 먼저 선택해 주세요!'); return; }
 
-  const craftLines = [tpVal('craftRole'), tpVal('craftContext'), tpVal('craftAction'), tpVal('craftCondition'), tpVal('craftFormat'), tpVal('craftTone')].filter(Boolean).join('\n');
+  const craftLines = tpCraftText();
 
   const summary =
 `[GAAT 프롬프트 기록 활동지]
