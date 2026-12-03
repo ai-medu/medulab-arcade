@@ -115,6 +115,11 @@
     <button type="button" class="tp-choice-btn" id="tabSlides" aria-pressed="false" onclick="tpShowView('Slides')">③ 발표자료 목차</button>
   </div>
 
+  <div class="tp-save-bar">
+    <span id="tpSaveNote">💾 입력한 내용은 이 컴퓨터에 자동 저장돼요. 공용 PC라면 끝나고 꼭 지워 주세요.</span>
+    <button type="button" class="tp-clear-btn" onclick="tpClearAll()">🗑️ 내용 모두 지우기</button>
+  </div>
+
   <div class="tp-view" id="viewSheet">
   <div class="tp-progress" id="tpProgress"></div>
 
@@ -666,4 +671,5 @@ function tpShowToast(msg) {
 }
 </script>
 {% include 'arcade/_inquiry_report_js.html' %}
+{% include 'arcade/_inquiry_autosave_js.html' %}
 {% endblock %}

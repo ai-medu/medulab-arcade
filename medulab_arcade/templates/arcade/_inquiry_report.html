@@ -1,6 +1,9 @@
 <style>
   .tp-tabs { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:22px; }
   .tp-view[hidden] { display:none; }
+  .tp-save-bar { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px 12px; margin:-8px 0 22px; font-size:12.5px; color:#6a6486; text-align:center; }
+  .tp-clear-btn { border:1.5px solid #E8E4FF; background:#fff; color:#6a6486; border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:700; cursor:pointer; }
+  .tp-clear-btn:hover { border-color:#e0647a; color:#c43d57; }
   .rp-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; }
   .rp-checks { display:flex; flex-wrap:wrap; gap:8px 18px; font-size:14px; }
   .rp-checks.column { flex-direction:column; }
@@ -40,7 +43,7 @@
   <div class="tp-section">
     <div class="tp-step-label">GAAT 기반 교과연계 탐구보고서</div>
     <button type="button" class="tp-nav-btn" onclick="rpImport()">⬆️ 활동지에서 가져오기</button>
-    <p class="tp-section-note" style="margin:10px 0 0;">비어 있는 칸만 채워요. 입력한 내용은 저장되지 않으니, 창을 닫거나 새로고침하기 전에 인쇄(PDF 저장)해 주세요.</p>
+    <p class="tp-section-note" style="margin:10px 0 0;">비어 있는 칸만 채워요. 아래에서 넣은 그림은 저장되지 않으니, 창을 닫기 전에 인쇄(PDF 저장)해 주세요.</p>
 
     <div class="tp-field-label">학년 · 반 · 번호 · 이름</div>
     <div class="rp-row">
@@ -117,7 +120,7 @@
   <div class="tp-section">
     <div class="tp-step-label">GAAT 기반 탐구 발표자료(PPT) 목차</div>
     <button type="button" class="tp-nav-btn" onclick="slImport()">⬆️ 활동지·보고서에서 가져오기</button>
-    <p class="tp-section-note" style="margin:10px 0 0;">슬라이드 7장에 넣을 내용을 정리해요. 비어 있는 칸만 채우고, 입력한 내용은 저장되지 않아요.</p>
+    <p class="tp-section-note" style="margin:10px 0 0;">슬라이드 7장에 넣을 내용을 정리해요. 비어 있는 칸만 채워요.</p>
   </div>
   <div id="slList"></div>
   <div class="rp-actions">
