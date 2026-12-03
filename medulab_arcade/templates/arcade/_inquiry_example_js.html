@@ -1,0 +1,89 @@
+<script>
+// 관리자 테스트용 예시 입력. is_staff 일 때만 페이지에 포함된다.
+const TP_EXAMPLE = {
+  tpReason: '평소에 식물을 키우는데 어떤 곳에 두어야 잘 자라는지 궁금했어.',
+  tpCuriosity: '빛의 세기가 달라지면 광합성 양도 달라질까?',
+  tpQuestion: '빛의 세기는 식물의 광합성에 어떤 영향을 줄까?',
+  tpStep1Question: '빛의 세기는 식물의 광합성에 어떤 영향을 줄까?',
+  tpStep1Answer: '(예시 응답) 빛이 강해질수록 광합성 양은 늘어나지만, 어느 세기를 넘으면 더 늘지 않습니다. 온도와 이산화 탄소 농도도 영향을 줍니다.',
+  tpStep1Interesting: '빛이 계속 강해져도 광합성이 끝없이 늘지는 않는다는 점',
+  craftContext: '나는 과학 시간에 식물의 광합성을 배우고 있어.',
+  craftRole: '너는 중학생의 과학 탐구를 도와주는 탐구코치야.',
+  craftAction: '빛의 세기와 광합성의 관계를 탐구할 수 있는 질문 5개를 제안해 줘.',
+  craftFormat: '표로 정리해 줘.',
+  craftCondition: '학교에서 직접 실험하거나 관찰할 수 있는 수준으로 만들어 줘.',
+  craftTone: '중학생도 이해하기 쉬운 말로 설명해 줘.',
+  tpStep2Answer: '(예시 응답)\n번호\t탐구 질문\t방법\n1\t전등과의 거리에 따라 검정말의 기포 수는 어떻게 달라질까?\t실험\n2\t빛의 색에 따라 기포 수가 달라질까?\t실험\n3\t그늘과 창가의 식물은 자라는 속도가 다를까?\t관찰',
+  ansDiff: '두 번째 응답은 표로 정리되었고, 바로 해 볼 수 있는 실험 방법이 함께 나왔다.',
+  ansHelp: '전등과의 거리를 바꾸는 실험은 학교에서 해 볼 수 있어서 도움이 되었다.',
+  ansUnclear: '기포 수만으로 광합성 양을 알 수 있는지 교과서에서 확인해야 한다.',
+  tpTopic: '전등과 검정말 사이의 거리에 따라 광합성 양은 어떻게 달라질까?',
+  tpTopicReason: '직접 실험해서 숫자로 비교할 수 있기 때문이다.',
+  tpAiTopic: '전등과의 거리에 따라 검정말의 기포 수는 어떻게 달라질까?',
+  tpMyTopic: '전등과의 거리를 10cm, 20cm, 30cm로 바꾸면 검정말의 기포 수는 어떻게 달라질까?',
+  reflect1: '질문에 조건을 넣으면 내가 할 수 있는 탐구로 좁혀진다는 것을 알았다.',
+  reflect2: '처음보다 대상, 조건, 결과 형식이 구체적으로 들어갔다.',
+  reflect3: '실험에 쓸 수 있는 준비물과 시간도 함께 적고 싶다.',
+  rpClass: '3',
+  rpNumber: '12',
+  rpName: '홍길동',
+  rpContent: '전등이 가까울수록 1분 동안 생기는 기포 수가 많았다. (예시 자료)',
+  rpLearn1: '빛의 세기는 광합성에 영향을 주는 요인 중 하나이다.',
+  rpFrom1: '과학 교과서',
+  rpLearn2: '거리별 1분 기포 수: 10cm 24개, 20cm 15개, 30cm 8개 (예시 값)',
+  rpFrom2: '직접 실험',
+  rpLearn3: '온도가 달라지면 결과가 달라질 수 있어 같게 해야 한다.',
+  rpFrom3: '생성형 AI 답변을 교과서로 확인',
+  rpResult: '거리 10cm: 24개 / 20cm: 15개 / 30cm: 8개 (예시 값)',
+  rpConclusion: '빛이 약해지면 기포 수가 줄었다. 조건을 같게 맞추는 것이 중요하다고 느꼈다.',
+  rpBook: '중학교 과학 2 / (예시 저자)',
+  rpWeb: '(예시) 식물의 광합성 / 과학관 누리집',
+  rpOther: '실험 기록표',
+  rpNewQ: '빛의 색이 달라지면 광합성 양도 달라질까',
+  rpNext: '빨간색, 초록색, 파란색 빛을 비교해 보고 싶다.'
+};
+const TP_EXAMPLE_SLIDES = {
+  sl2_1: '전등 거리 정하기 → 기포 수 세기 → 3번 반복 → 평균 비교',
+  sl3_2: '기포 수로 광합성 양을 비교해도 되는지 교과서로 확인함',
+  sl4_2: '전등이 가까울수록 기포 수가 많았다.',
+  sl5_1: '거리가 멀어질수록 기포 수가 줄어드는 경향이 보인다.',
+  sl6_0: '실험한 범위에서는 빛이 강할수록 광합성이 활발했다.',
+  sl6_2: '조건을 같게 맞추는 것이 중요하다.'
+};
+
+function tpPickExampleUnit() {
+  tpGrade = '중2';
+  tpSubject = '과학';
+  tpCourse = 0;
+  const course = tpCourses()[0];
+  const found = course.u.findIndex((u, i) => (tpKeywords(course.c, i, u.n) || []).includes('광합성'));
+  tpUnit = Math.max(found, 0);
+  tpItem = -1;
+  tpPickedKey = [tpIsSplit(tpSubject) ? tpGrade : '', tpSubject, tpCourse, tpUnit].join('|');
+  tpPicked = new Set(found < 0 ? [] : ['광합성']);
+  tpRenderPicker();
+}
+
+function tpFillExample() {
+  const typed = tpFields().some(el => el.value.trim());
+  if (typed && !confirm('지금 입력한 내용을 예시 내용으로 바꿀까요? 되돌릴 수 없어요.')) return;
+
+  tpFields().forEach(el => { el.value = ''; });
+  document.querySelectorAll('#rpMethods input, #rpVerify input').forEach(el => { el.checked = false; });
+  const put = values => Object.entries(values).forEach(([id, value]) => { document.getElementById(id).value = value; });
+
+  tpPickExampleUnit();
+  put(TP_EXAMPLE);
+  tpGenerateCraft();
+  rpImport();
+  document.querySelectorAll('#rpMethods input').forEach(el => {
+    if (['교과서 및 책 조사', '생성형 AI 활용', '관찰', '실험'].includes(el.value)) el.checked = true;
+  });
+  document.querySelectorAll('#rpVerify input').forEach(el => { el.checked = true; });
+  slImport();
+  put(TP_EXAMPLE_SLIDES);
+  tpGoStep(1);
+  tpSave();
+  tpShowToast('예시 내용을 채웠어요. 테스트 후 "내용 모두 지우기"를 눌러 주세요.');
+}
+</script>
