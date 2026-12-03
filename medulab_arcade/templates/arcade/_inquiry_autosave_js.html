@@ -18,6 +18,7 @@ function tpSave() {
   const data = {
     fields: Object.fromEntries(tpFields().filter(el => el.value).map(el => [el.id, el.value])),
     checks: tpCheckKeys(),
+    imported: [...document.querySelectorAll('.rp-imported')].map(el => el.id),
     picker: { grade: tpGrade, subject: tpSubject, course: tpCourse, unit: tpUnit, item: tpItem, picked: [...tpPicked], key: tpPickedKey },
     step: tpCurrentStep,
     view: ['Sheet', 'Report', 'Slides'].find(v => !document.getElementById('view' + v).hidden),
@@ -60,6 +61,7 @@ function tpRestore() {
     const el = document.getElementById(id);
     if (el) el.value = value;
   });
+  (data.imported || []).forEach(id => document.getElementById(id)?.classList.add('rp-imported'));
   document.querySelectorAll('#rpMethods input, #rpVerify input').forEach(el => {
     el.checked = (data.checks || []).includes(`${el.closest('.rp-checks').id}|${el.value}`);
   });

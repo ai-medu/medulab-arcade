@@ -10,6 +10,8 @@
   .rp-checks label { display:flex; align-items:center; gap:6px; cursor:pointer; }
   .rp-source { display:grid; grid-template-columns:56px 2fr 1fr; gap:8px; align-items:center; margin-bottom:8px; font-size:13.5px; font-weight:700; }
   .rp-source .tp-input, .rp-source .tp-textarea { min-width:0; }
+  .tp-input.rp-imported, .tp-textarea.rp-imported { background:#F1F8FF; }
+  .tp-input.rp-imported:not(:focus), .tp-textarea.rp-imported:not(:focus) { border-color:#C5E0F7; }
   #rpImages { max-width:100%; }
   .rp-thumbs { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
   .rp-thumbs figure { margin:0; text-align:center; }
@@ -43,7 +45,7 @@
   <div class="tp-section">
     <div class="tp-step-label">GAAT 기반 교과연계 탐구보고서</div>
     <button type="button" class="tp-nav-btn" onclick="rpImport()">⬆️ 활동지에서 가져오기</button>
-    <p class="tp-section-note" style="margin:10px 0 0;">비어 있는 칸만 채워요. 아래에서 넣은 그림은 저장되지 않으니, 창을 닫기 전에 인쇄(PDF 저장)해 주세요.</p>
+    <p class="tp-section-note" style="margin:10px 0 0;">비어 있는 칸만 채워요. 연한 파란색 칸은 활동지에서 가져온 내용이에요(고치면 흰색으로 바뀌어요). 아래에서 넣은 그림은 저장되지 않으니, 창을 닫기 전에 인쇄(PDF 저장)해 주세요.</p>
 
     <div class="tp-field-label">학년 · 반 · 번호 · 이름</div>
     <div class="rp-row">

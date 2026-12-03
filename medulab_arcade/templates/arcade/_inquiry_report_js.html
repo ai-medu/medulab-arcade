@@ -56,18 +56,22 @@ function rpSheetUsed() {
 function rpImport() {
   if (!rpSheetUsed()) { tpShowToast('먼저 활동지를 작성해 주세요!'); return; }
   const s = rpSheetUnit();
-  const set = (id, value) => rpFill(document.getElementById(id), value);
+  const set = (id, value) => {
+    const el = document.getElementById(id);
+    if (el.value.trim() || !value) return;
+    el.value = value;
+    el.classList.add('rp-imported');   // 가져온 칸은 연한 색으로 구별한다. 학생이 고치면 색이 없어진다.
+  };
   set('rpGrade', tpGrade);
   set('rpTopic', tpVal('tpMyTopic') || tpVal('tpTopic') || tpVal('tpQuestion'));
   set('rpMotive', [tpVal('tpReason'), tpVal('tpCuriosity')].filter(Boolean).join('\n'));
   set('rpSubject', s.course);
   set('rpUnit', s.unit);
   set('rpConcept', s.concept);
-  if (tpVal('tpStep1Question') || tpCraftText()) {
-    document.querySelector('#rpMethods input[value="생성형 AI 활용"]').checked = true;
-  }
   tpShowToast('활동지 내용을 가져왔어요!');
 }
+
+document.getElementById('viewReport').addEventListener('input', e => e.target.classList.remove('rp-imported'));
 
 function rpMethodList() {
   const etc = tpVal('rpMethodEtc');
