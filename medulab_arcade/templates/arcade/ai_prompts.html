@@ -163,7 +163,7 @@
     <p class="slogan">생각하는 아이가, 만드는 미래!</p>
     <h1>메듀테크 AI 교육 프로그램 20선</h1>
     <p>AI를 이해하고, 질문하고, 생성하고, 검증하는 기본 활용 역량을 키웁니다.</p>
-    <span class="ap-count">현재 이용 가능 {{ ready_count }} / 20 프로그램 · 나머지는 차근차근 준비 중이에요</span>
+    <span class="ap-count">현재 이용 가능 {{ ready_count }} / {{ total_count }} 프로그램{% if ready_count < total_count %} · 나머지는 차근차근 준비 중이에요{% endif %}</span>
   </div>
 
   {% if user.is_staff %}

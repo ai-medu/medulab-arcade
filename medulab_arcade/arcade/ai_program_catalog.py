@@ -62,4 +62,7 @@ AI_PROGRAMS = [
     {'no': 21, 'title': 'AI 활용 머그컵 만들기', 'tag': '굿즈 제작', 'icon': '☕', 'grades': '유아~성인', 'duration': '60분~90분',
      'desc': '대상에 맞게 그리고 싶은 그림을 정하면 AI가 머그컵(200×90mm) 인쇄용 이미지 생성 프롬프트를 만들어 줍니다.',
      'tools': ['mug_cup_maker']},
+    {'no': 22, 'title': 'AI활용 교과연계탐구', 'tag': '교과 탐구', 'icon': '📚', 'grades': '중·고', 'duration': '4차시',
+     'desc': '관심 교과에서 질문을 찾고 AI 답변을 비교·검증하며 나만의 탐구주제, 탐구보고서, 발표자료를 완성합니다.',
+     'tools': ['subject_inquiry']},
 ]
