@@ -67,7 +67,9 @@
   .tp-progress-dot { width:28px; height:28px; border-radius:50%; background:#fff; border:2px solid #E8E4FF; color:#b3acd1; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; transition:all .2s; flex-shrink:0; }
   .tp-progress-dot.active { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
   .tp-progress-dot.done { background:#E8F6FF; border-color:var(--c); color:var(--c2); }
-  .tp-progress-line { width:14px; height:2px; background:#E8E4FF; flex-shrink:0; }
+  button.tp-progress-dot { padding:0; cursor:pointer; font-family:inherit; }
+  button.tp-progress-dot:hover { border-color:var(--c2); transform:scale(1.12); }
+  .tp-progress-line {width:14px; height:2px; background:#E8E4FF; flex-shrink:0; }
 
   .tp-step { display:none; }
   .tp-step.active { display:block; }
@@ -493,7 +495,8 @@ function tpRenderProgress() {
   let html = '';
   for (let i = 1; i <= TOTAL_STEPS; i++) {
     const cls = i === tpCurrentStep ? 'active' : (i < tpCurrentStep ? 'done' : '');
-    html += `<div class="tp-progress-dot ${cls}">${i}</div>`;
+    const current = i === tpCurrentStep ? ' aria-current="step"' : '';
+    html += `<button type="button" class="tp-progress-dot ${cls}" aria-label="${i}단계로 이동"${current} onclick="tpGoStep(${i})">${i}</button>`;
     if (i < TOTAL_STEPS) html += '<div class="tp-progress-line"></div>';
   }
   wrap.innerHTML = html;
