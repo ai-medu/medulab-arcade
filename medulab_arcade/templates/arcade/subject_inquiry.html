@@ -41,6 +41,8 @@
   .tp-unit-tile.active { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
   .tp-item-list { display:flex; flex-direction:column; gap:8px; }
   .tp-item-list .tp-unit-tile { font-weight:600; line-height:1.6; }
+  .tp-item-list .tp-toc-head { font-weight:800; margin-top:8px; }
+  .tp-item-list .tp-toc-sub { margin-left:22px; }
 
   .tp-custom-input { margin-top:12px; display:none; }
   .tp-custom-input.show { display:block; }
@@ -320,10 +322,34 @@ function tpCourses() {
   }));
 }
 
+// 교과서 목차: 학년 > 교과 > 단원 > [큰 단원, [소단원]]. 목차를 받은 단원만 넣고, 나머지는 성취기준을 보여 준다.
+const TEXTBOOK_TOC = {
+  '중1': { '과학': {
+    '태양계': [
+      ['태양계 구성 천체와 태양의 활동', ['태양계 구성 천체', '태양계 행성 분류', '태양의 활동']],
+      ['지구와 달의 운동', ['지구의 자전과 천체의 겉보기 운동', '지구의 공전과 별자리 변화', '달의 위상 변화', '일식과 월식']]
+    ]
+  } }
+};
+
+function tpToc(unit) { return TEXTBOOK_TOC[tpGrade]?.[tpSubject]?.[unit.n]; }
+
+// '관심 있는 내용' 목록. label 은 버튼, text 는 활동지에 적히는 말.
+function tpItems(unit) {
+  const toc = tpToc(unit);
+  if (!toc) return unit.i.map(t => ({ label: t, text: t, cls: '' }));
+  return toc.flatMap(([title, subs], i) => [
+    { label: `${i + 1}. ${title}`, text: title, cls: 'tp-toc-head' },
+    ...subs.map((name, j) => ({ label: `${j + 1}) ${name}`, text: `${title} - ${name}`, cls: 'tp-toc-sub' }))
+  ]);
+}
+
 function tpNote() {
   let note = '2022 개정 교육과정 원문(NCIC 국가교육과정정보센터, 2022.12 고시)의 단원(영역)과 성취기준이에요.';
   if (tpIsSplit(tpSubject)) note += ' 학년 구분은 원문에 없어 교과서 분권(1·2·3)을 정리한 나무위키를 참고했으니, 교과서와 다르면 직접 입력해 주세요.';
   else if (MID_GRADES.includes(tpGrade)) note += ' 이 교과는 학년별로 나누지 않아 중학교 1~3학년 내용이 함께 보여요. 지금 배우는 단원은 교과서를 보고 골라 주세요.';
+  const unit = tpCourses()[tpCourse].u[tpUnit];
+  if (unit && tpToc(unit)) note += " 이 단원의 '관심 있는 내용'은 교과서 목차라서 출판사에 따라 다를 수 있어요.";
   return note;
 }
 
@@ -379,10 +405,13 @@ function tpRenderPicker() {
   document.getElementById('unitCustomWrap').classList.toggle('show', custom);
   document.getElementById('itemWrap').style.display = custom ? 'none' : '';
   if (!custom) {
-    tpButtons('itemList', [[-1, '단원 전체']].concat(units[tpUnit].i.map((t, i) => [i, t])), tpItem, 'tp-unit-tile', i => {
+    const items = tpItems(units[tpUnit]);
+    tpButtons('itemList', [[-1, '단원 전체']].concat(items.map((item, i) => [i, item.label])), tpItem, 'tp-unit-tile', i => {
       tpItem = i;
       tpRenderPicker();
     });
+    const buttons = document.getElementById('itemList').children;
+    items.forEach((item, i) => { if (item.cls) buttons[i + 1].classList.add(item.cls); });
   }
 }
 
@@ -420,7 +449,7 @@ function tpResolveUnit() {
   const course = tpCourses()[tpCourse];
   const unit = course.u[tpUnit];
   let text = course.c === tpSubject ? unit.n : `${course.c} > ${unit.n}`;
-  if (tpItem >= 0) text += ` - ${unit.i[tpItem]}`;
+  if (tpItem >= 0) text += ` - ${tpItems(unit)[tpItem].text}`;
   return text;
 }
 
