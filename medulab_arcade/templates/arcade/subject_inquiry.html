@@ -103,6 +103,10 @@
   <div class="tp-section tp-step active" data-step="1">
     <div class="tp-step-label">1. 나의 관심 교과 찾기</div>
 
+    <div class="tp-field-label">나의 학년</div>
+    <div class="tp-btn-group" id="gradeBtns"></div>
+    <p class="tp-section-note">2022 개정 교육과정을 기준으로 한 참고용 단원이에요. 학교·교과서에 따라 다르면 "✏️ 직접입력"을 이용해 주세요.</p>
+
     <div class="tp-field-label">내가 관심 있는 교과</div>
     <div class="tp-btn-group" id="subjectBtns"></div>
 
@@ -269,34 +273,123 @@
 
 {% block extra_js %}
 <script>
-const SUBJECT_UNITS = {
-  '국어': ['설명하는 글 쓰기', '토론과 논설문', '문학 작품 감상', '매체 자료 분석'],
-  '수학': ['비와 비율', '방정식과 부등식', '함수', '도형의 성질', '통계와 확률'],
-  '영어': ['일상 대화 표현', '글의 주제·요지 파악', '영어 글쓰기', '문화 비교'],
-  '사회': ['사회문제와 우리 생활', '인권과 법', '시장과 경제', '지역과 세계'],
-  '역사': ['조선의 정치와 사회', '근대화 운동', '일제강점기', '세계사의 흐름'],
-  '과학': ['물질의 상태 변화', '힘과 운동', '생명체의 구성과 기능', '전기와 자기', '지구와 우주'],
-  '기술·가정': ['발명과 기술', '에너지와 수송 기술', '식생활과 영양', '가정생활과 안전'],
-  '도덕': ['인간관계와 윤리', '환경과 생명 존중', '공정과 정의'],
-  '음악': ['음악과 사회', '국악의 이해', '대중음악 분석'],
-  '미술': ['디자인과 생활', '미술사 감상', '매체 미술'],
-  '체육': ['건강과 체력', '스포츠와 경쟁', '표현 활동'],
-  '정보': ['데이터와 분석', '알고리즘과 프로그래밍', 'AI와 사회'],
-};
-const SUBJECTS = Object.keys(SUBJECT_UNITS);
+const GRADES = ['중1', '중2', '중3', '고1', '고2', '고3'];
+const MID_SUBJECTS = ['국어', '수학', '영어', '사회', '역사', '과학', '기술·가정', '도덕', '음악', '미술', '체육', '정보'];
+const HIGH_SUBJECTS = ['국어', '수학', '영어', '사회', '한국사', '과학', '기술·가정', '도덕', '음악', '미술', '체육', '정보'];
 
-let tpSubject = SUBJECTS[0];
-let tpUnit = SUBJECT_UNITS[tpSubject][0];
+const HIGH_ELECTIVE_UNITS = {
+  '국어': ['문학', '독서와 작문', '언어와 매체', '화법과 작문', '주제탐구 독서'],
+  '수학': ['대수', '미적분Ⅰ', '확률과 통계', '미적분Ⅱ', '기하'],
+  '영어': ['영어Ⅰ', '영어Ⅱ', '영어 독해와 작문', '영미 문학 읽기'],
+  '사회': ['사회·문화', '정치와 법', '경제', '세계사', '세계지리', '한국지리', '윤리와 사상'],
+  '한국사': ['한국사 심화 탐구', '근현대사 쟁점 탐구'],
+  '과학': ['물리학', '화학', '생명과학', '지구과학', '과학탐구실험'],
+  '기술·가정': ['창의공학설계', '가정과학', '생애설계와 자립'],
+  '도덕': ['생활과 윤리', '윤리와 사상', '인간과 철학'],
+  '음악': ['음악 연주', '음악 감상과 비평', '음악과 매체'],
+  '미술': ['미술 창작', '미술 감상과 비평', '미술과 매체'],
+  '체육': ['체육 탐구', '운동과 건강', '스포츠 생활'],
+  '정보': ['정보', '인공지능 기초', '데이터 과학과 머신러닝'],
+};
+
+const UNIT_DATA = {
+  '중1': {
+    '국어': ['설명하는 글 쓰기', '비유와 상징', '통일성 있는 글쓰기', '대화와 공감'],
+    '수학': ['소인수분해', '정수와 유리수', '문자와 식', '좌표평면과 그래프', '기본 도형'],
+    '영어': ['일상생활 표현', '자기소개와 경험 말하기', '짧은 글 읽기', '간단한 글쓰기'],
+    '사회': ['내가 사는 세계', '인권과 헌법', '개인과 사회생활', '문화의 이해'],
+    '역사': ['선사 시대와 고대 국가의 형성', '세계 여러 지역의 역사', '고대 세계의 형성'],
+    '과학': ['지권의 변화', '여러 가지 힘', '생물의 다양성', '기체의 성질', '빛과 파동'],
+    '기술·가정': ['발명과 기술', '에너지와 수송 기술', '식생활과 영양', '가정생활과 안전', '청소년의 자기관리'],
+    '도덕': ['인간관계와 윤리', '환경과 생명 존중', '공정과 정의', '자아정체성과 가치관'],
+    '음악': ['음악과 사회', '국악의 이해', '대중음악 분석', '음악과 매체'],
+    '미술': ['디자인과 생활', '미술사 감상', '매체 미술', '미술과 사회'],
+    '체육': ['건강과 체력', '스포츠와 경쟁', '표현 활동', '안전과 응급처치'],
+    '정보': ['데이터와 분석', '알고리즘과 프로그래밍', 'AI와 사회', '정보 보호와 윤리'],
+  },
+  '중2': {
+    '국어': ['토론과 논설문', '문학과 사회', '요약하며 읽기', '매체 자료 분석'],
+    '수학': ['유리수와 순환소수', '식의 계산', '일차부등식과 연립방정식', '일차함수', '확률'],
+    '영어': ['의견 표현하기', '글의 주제·요지 파악', '비교와 대조 글쓰기', '문화 비교'],
+    '사회': ['인구 변화와 영향', '사회문제와 우리 생활', '시장경제와 가격', '정치과정과 시민참여'],
+    '역사': ['지역 세계의 교류와 변화', '조선의 성립과 발전', '근세 사회의 변동'],
+    '과학': ['물질의 특성', '전기와 자기', '태양계', '식물과 에너지', '수권과 해수의 순환'],
+    '기술·가정': ['발명과 기술', '에너지와 수송 기술', '식생활과 영양', '가정생활과 안전', '청소년의 자기관리'],
+    '도덕': ['인간관계와 윤리', '환경과 생명 존중', '공정과 정의', '자아정체성과 가치관'],
+    '음악': ['음악과 사회', '국악의 이해', '대중음악 분석', '음악과 매체'],
+    '미술': ['디자인과 생활', '미술사 감상', '매체 미술', '미술과 사회'],
+    '체육': ['건강과 체력', '스포츠와 경쟁', '표현 활동', '안전과 응급처치'],
+    '정보': ['데이터와 분석', '알고리즘과 프로그래밍', 'AI와 사회', '정보 보호와 윤리'],
+  },
+  '중3': {
+    '국어': ['문학 작품 감상', '논리적 글쓰기', '발표와 매체 활용', '고전문학의 이해'],
+    '수학': ['제곱근과 실수', '다항식의 곱셈과 인수분해', '이차방정식', '이차함수', '삼각비와 원의 성질'],
+    '영어': ['설득하는 말하기', '요약문 쓰기', '다양한 장르 읽기', '영어 에세이 쓰기'],
+    '사회': ['인권과 법', '시장경제와 금융', '국제 사회와 국제정치', '세계화와 지역화'],
+    '역사': ['근대화 운동과 국권 수호', '일제강점기와 민족운동', '대한민국의 발전과 현대사'],
+    '과학': ['화학 반응', '운동과 에너지', '생식과 유전', '별과 우주', '자극과 반응'],
+    '기술·가정': ['발명과 기술', '에너지와 수송 기술', '식생활과 영양', '가정생활과 안전', '청소년의 자기관리'],
+    '도덕': ['인간관계와 윤리', '환경과 생명 존중', '공정과 정의', '자아정체성과 가치관'],
+    '음악': ['음악과 사회', '국악의 이해', '대중음악 분석', '음악과 매체'],
+    '미술': ['디자인과 생활', '미술사 감상', '매체 미술', '미술과 사회'],
+    '체육': ['건강과 체력', '스포츠와 경쟁', '표현 활동', '안전과 응급처치'],
+    '정보': ['데이터와 분석', '알고리즘과 프로그래밍', 'AI와 사회', '정보 보호와 윤리'],
+  },
+  '고1': {
+    '국어': ['화법과 언어', '독서와 매체', '문학의 수용과 생산', '매체를 활용한 소통'],
+    '수학': ['다항식과 방정식', '도형의 방정식', '집합과 명제', '함수와 그래프', '경우의 수'],
+    '영어': ['듣기와 말하기', '읽기와 쓰기', '실생활 의사소통', '정보 전달 글 읽기'],
+    '사회': ['행복과 삶의 의미', '자연환경과 인간', '문화와 다양성', '인권 보장과 헌법', '시장경제와 금융', '세계화와 평화'],
+    '한국사': ['전근대 한국사의 이해', '근대 국민국가 수립', '일제강점기와 민족운동', '대한민국의 발전'],
+    '과학': ['물질과 규칙성', '시스템과 상호작용', '변화와 다양성', '환경과 에너지'],
+    '기술·가정': ['기술과 공학의 세계', '가정생활과 안전', '창의적 문제 해결', '진로와 자립'],
+    '도덕': ['인간과 윤리적 삶', '사회 정의와 공동체', '자아정체성과 가치관'],
+    '음악': ['음악의 요소와 구조', '국악과 전통음악', '다양한 장르의 음악 감상'],
+    '미술': ['조형 요소와 원리', '미술사의 흐름', '매체 미술과 디자인'],
+    '체육': ['건강과 체력 관리', '스포츠와 경쟁', '신체 표현 활동'],
+    '정보': ['컴퓨팅 사고력', '데이터와 자료구조', '알고리즘과 프로그래밍', 'AI와 미래사회'],
+  },
+};
+UNIT_DATA['고2'] = HIGH_ELECTIVE_UNITS;
+UNIT_DATA['고3'] = HIGH_ELECTIVE_UNITS;
+
+function subjectsForGrade(grade) {
+  return grade.startsWith('중') ? MID_SUBJECTS : HIGH_SUBJECTS;
+}
+
+let tpGrade = GRADES[0];
+let tpSubject = subjectsForGrade(tpGrade)[0];
+let tpUnit = (UNIT_DATA[tpGrade][tpSubject] || [])[0];
+
+function tpRenderGrades() {
+  const wrap = document.getElementById('gradeBtns');
+  wrap.innerHTML = GRADES.map(g =>
+    `<button type="button" class="tp-choice-btn${g === tpGrade ? ' active' : ''}" data-value="${g}">${g}</button>`
+  ).join('');
+  wrap.querySelectorAll('.tp-choice-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      tpGrade = btn.dataset.value;
+      const subjects = subjectsForGrade(tpGrade);
+      if (!subjects.includes(tpSubject)) tpSubject = subjects[0];
+      tpUnit = (UNIT_DATA[tpGrade][tpSubject] || [])[0];
+      document.getElementById('unitCustomWrap').classList.remove('show');
+      tpRenderGrades();
+      tpRenderSubjects();
+      tpRenderUnits();
+    });
+  });
+}
 
 function tpRenderSubjects() {
   const wrap = document.getElementById('subjectBtns');
-  wrap.innerHTML = SUBJECTS.map(s =>
+  const subjects = subjectsForGrade(tpGrade);
+  wrap.innerHTML = subjects.map(s =>
     `<button type="button" class="tp-choice-btn${s === tpSubject ? ' active' : ''}" data-value="${s}">${s}</button>`
   ).join('');
   wrap.querySelectorAll('.tp-choice-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       tpSubject = btn.dataset.value;
-      tpUnit = SUBJECT_UNITS[tpSubject][0];
+      tpUnit = (UNIT_DATA[tpGrade][tpSubject] || [])[0];
       document.getElementById('unitCustomWrap').classList.remove('show');
       tpRenderSubjects();
       tpRenderUnits();
@@ -306,7 +399,7 @@ function tpRenderSubjects() {
 
 function tpRenderUnits() {
   const grid = document.getElementById('unitGrid');
-  const units = SUBJECT_UNITS[tpSubject] || [];
+  const units = (UNIT_DATA[tpGrade] && UNIT_DATA[tpGrade][tpSubject]) || [];
   grid.innerHTML = units.map(u =>
     `<button type="button" class="tp-unit-tile${u === tpUnit ? ' active' : ''}" data-value="${u}">${u}</button>`
   ).join('') + `<button type="button" class="tp-unit-tile${tpUnit === '__custom__' ? ' active' : ''}" data-value="__custom__">✏️ 직접입력</button>`;
@@ -325,6 +418,7 @@ function tpRenderUnits() {
   });
 }
 
+tpRenderGrades();
 tpRenderSubjects();
 tpRenderUnits();
 
@@ -407,6 +501,7 @@ function tpGenerateSummary() {
 `[GAAT 프롬프트 기록 활동지]
 
 1. 나의 관심 교과 찾기
+- 학년: ${tpGrade}
 - 내가 관심 있는 교과: ${tpSubject}
 - 관심 있는 단원 또는 내용: ${unit}
 - 이 내용을 선택한 이유: ${tpVal('tpReason')}
