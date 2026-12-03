@@ -106,7 +106,7 @@
 
     <div class="tp-field-label">나의 학년</div>
     <div class="tp-btn-group" id="gradeBtns"></div>
-    <p class="tp-section-note" style="margin-top:10px;">2022 개정 교육과정 원문(NCIC 국가교육과정정보센터, 2022.12 고시)의 단원(영역)과 성취기준이에요. 중학교는 원문에 학년 구분이 없어 1~3학년 전체가 보이니, 지금 배우는 단원은 교과서를 보고 골라 주세요.</p>
+    <p class="tp-section-note" id="curriculumNote" style="margin-top:10px;"></p>
 
     <div class="tp-field-label">내가 관심 있는 교과</div>
     <div class="tp-btn-group" id="subjectBtns"></div>
@@ -297,6 +297,36 @@ function tpLevel() {
   return tpGrade === '고1' ? CURRICULUM.high1 : CURRICULUM.high23;
 }
 
+// 중학교 학년 구분. 공식 교육과정은 1~3학년군 통합이라, 나무위키(2022 개정 교육과정 수학과·과학과 중학교)에
+// 정리된 교과서 분권(1·2·3)을 따른다. 값은 [중1이 끝나는 위치, 중2가 끝나는 위치]이며 NCIC 목록 순서 기준.
+const MID_GRADES = ['중1', '중2', '중3'];
+const MID_UNIT_SPLIT = { '과학': [7, 15] };                                  // 단원 위치
+const MID_ITEM_SPLIT = { '수학': [[5, 6], [7, 18], [8, 15], [4, 6]] };       // 영역별 성취기준 위치
+
+function tpIsSplit(subject) {
+  return MID_GRADES.includes(tpGrade) && (subject in MID_UNIT_SPLIT || subject in MID_ITEM_SPLIT);
+}
+
+function tpCourses() {
+  const courses = tpLevel()[tpSubject];
+  if (!tpIsSplit(tpSubject)) return courses;
+  const g = MID_GRADES.indexOf(tpGrade);
+  const cut = (list, ends) => list.slice([0, ...ends][g], [...ends, list.length][g]);
+  return courses.map(course => ({
+    c: course.c,
+    u: tpSubject in MID_UNIT_SPLIT
+      ? cut(course.u, MID_UNIT_SPLIT[tpSubject])
+      : course.u.map((unit, i) => ({ n: unit.n, i: cut(unit.i, MID_ITEM_SPLIT[tpSubject][i]) }))
+  }));
+}
+
+function tpNote() {
+  let note = '2022 개정 교육과정 원문(NCIC 국가교육과정정보센터, 2022.12 고시)의 단원(영역)과 성취기준이에요.';
+  if (tpIsSplit(tpSubject)) note += ' 학년 구분은 원문에 없어 교과서 분권(1·2·3)을 정리한 나무위키를 참고했으니, 교과서와 다르면 직접 입력해 주세요.';
+  else if (MID_GRADES.includes(tpGrade)) note += ' 이 교과는 학년별로 나누지 않아 중학교 1~3학년 내용이 함께 보여요. 지금 배우는 단원은 교과서를 보고 골라 주세요.';
+  return note;
+}
+
 function tpButtons(id, options, current, cls, onPick) {
   const wrap = document.getElementById(id);
   wrap.textContent = '';
@@ -314,12 +344,17 @@ function tpButtons(id, options, current, cls, onPick) {
 function tpRenderPicker() {
   const subjects = Object.keys(tpLevel());
   if (!subjects.includes(tpSubject)) { tpSubject = subjects[0]; tpCourse = 0; tpUnit = 0; tpItem = -1; }
-  const courses = tpLevel()[tpSubject];
+  const courses = tpCourses();
+  document.getElementById('curriculumNote').textContent = tpNote();
 
   tpButtons('gradeBtns', GRADES.map(g => [g, g]), tpGrade, 'tp-choice-btn', g => {
+    if (g === tpGrade) return;
     const before = tpLevel();
+    const wasSplit = tpIsSplit(tpSubject);
     tpGrade = g;
-    if (tpLevel() !== before) { tpCourse = 0; tpUnit = 0; tpItem = -1; }
+    const levelChanged = tpLevel() !== before;
+    if (levelChanged) tpCourse = 0;
+    if (levelChanged || ((wasSplit || tpIsSplit(tpSubject)) && tpUnit !== '__custom__')) { tpUnit = 0; tpItem = -1; }
     tpRenderPicker();
   });
   tpButtons('subjectBtns', subjects.map(s => [s, s]), tpSubject, 'tp-choice-btn', s => {
@@ -382,7 +417,7 @@ document.getElementById('tpGenerateWrap').style.display = 'none';
 
 function tpResolveUnit() {
   if (tpUnit === '__custom__') return document.getElementById('unitCustom').value.trim();
-  const course = tpLevel()[tpSubject][tpCourse];
+  const course = tpCourses()[tpCourse];
   const unit = course.u[tpUnit];
   let text = course.c === tpSubject ? unit.n : `${course.c} > ${unit.n}`;
   if (tpItem >= 0) text += ` - ${unit.i[tpItem]}`;
