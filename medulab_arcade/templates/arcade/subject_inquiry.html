@@ -106,6 +106,13 @@
     <p>GAAT 프롬프트 기록 활동지와 똑같은 순서로, 관심 교과 찾기부터 탐구주제 완성·돌아보기까지 한 번에 작성해 보세요!</p>
   </div>
 
+  <div class="tp-tabs">
+    <button type="button" class="tp-choice-btn active" id="tabSheet" aria-pressed="true" onclick="tpShowView('Sheet')">① 활동지</button>
+    <button type="button" class="tp-choice-btn" id="tabReport" aria-pressed="false" onclick="tpShowView('Report')">② 탐구보고서</button>
+    <button type="button" class="tp-choice-btn" id="tabSlides" aria-pressed="false" onclick="tpShowView('Slides')">③ 발표자료 목차</button>
+  </div>
+
+  <div class="tp-view" id="viewSheet">
   <div class="tp-progress" id="tpProgress"></div>
 
   <!-- 1. 나의 관심 교과 찾기 -->
@@ -289,6 +296,9 @@
     <div id="tpPromptBox" class="tp-prompt-box"></div>
     <button type="button" class="tp-copy-btn" onclick="tpCopyPrompt()">📋 전체 내용 복사하기</button>
   </div>
+  </div>
+
+  {% include 'arcade/_inquiry_report.html' %}
 </div>
 <div id="tpToast" class="tp-toast"></div>
 {% endblock %}
@@ -600,4 +610,5 @@ function tpShowToast(msg) {
   setTimeout(() => el.classList.remove('show'), 3000);
 }
 </script>
+{% include 'arcade/_inquiry_report_js.html' %}
 {% endblock %}

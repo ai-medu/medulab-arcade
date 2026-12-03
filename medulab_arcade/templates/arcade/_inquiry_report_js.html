@@ -1,0 +1,229 @@
+<script>
+// 첨부2(탐구보고서)·첨부3(발표자료 목차). 활동지 스크립트의 tpVal 등을 함께 쓴다.
+const RP_METHODS = ['교과서 및 책 조사', '인터넷 자료 조사', '생성형 AI 활용', '관찰', '실험', '설문조사', '자료·데이터 분석', '사례 비교', '기타'];
+const RP_VERIFY = ['누가 만든 자료인지 확인했다.', '자료가 언제 만들어졌는지 확인했다.', '다른 자료와 내용을 비교했다.', 'AI가 알려준 정보도 다른 자료에서 확인했다.', '실제로 존재하는 출처인지 확인했다.'];
+const SL_SLIDES = [
+  ['나의 탐구주제', ['탐구주제', '이름', '관심 교과·단원']],
+  ['왜 이 주제를 선택했을까?', ['수업에서 배운 내용', '궁금했던 점', '탐구동기', '핵심 탐구질문']],
+  ['어떻게 탐구했을까?', ['탐구방법(자료조사·실험·관찰·설문·비교 등)', '진행과정']],
+  ['생성형 AI를 어떻게 활용했을까?', ['사용한 프롬프트', 'AI가 도움을 준 부분', 'AI 답변 중 검증·수정한 내용']],
+  ['탐구해서 무엇을 발견했을까?', ['핵심 탐구내용', '조사·실험 결과', '중요한 발견']],
+  ['결과를 한눈에!', ['시각화 자료(표·그래프·사진·이미지)', '자료 해석']],
+  ['나의 결론 & 다음 질문', ['탐구질문에 대한 나의 답', '새롭게 알게 된 점', '느낀 점', '후속 탐구질문']]
+];
+const RP_MAX_IMAGES = 4;
+let rpPhotos = [];
+
+function tpShowView(name) {
+  ['Sheet', 'Report', 'Slides'].forEach(v => {
+    document.getElementById('view' + v).hidden = v !== name;
+    const tab = document.getElementById('tab' + v);
+    tab.classList.toggle('active', v === name);
+    tab.setAttribute('aria-pressed', v === name);
+  });
+}
+
+function rpBuildChecks(id, labels) {
+  labels.forEach(text => {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = text;
+    label.append(box, text);
+    document.getElementById(id).appendChild(label);
+  });
+}
+
+function rpChecked(id) {
+  return [...document.querySelectorAll(`#${id} input:checked`)].map(el => el.value);
+}
+
+function rpFill(el, value) {
+  if (el && !el.value.trim() && value) el.value = value;
+}
+
+function rpSheetUnit() {
+  if (tpUnit === '__custom__') return { course: tpSubject, unit: tpVal('unitCustom'), concept: '' };
+  const course = tpCourses()[tpCourse];
+  return { course: course.c, unit: course.u[tpUnit].n, concept: [...tpPicked].join(', ') };
+}
+
+// 활동지를 전혀 쓰지 않았으면 기본 선택값(첫 교과·단원)을 가져오지 않는다.
+function rpSheetUsed() {
+  return tpPicked.size > 0 || [...document.querySelectorAll('#viewSheet textarea, #unitCustom')].some(el => el.value.trim());
+}
+
+function rpImport() {
+  if (!rpSheetUsed()) { tpShowToast('먼저 활동지를 작성해 주세요!'); return; }
+  const s = rpSheetUnit();
+  const set = (id, value) => rpFill(document.getElementById(id), value);
+  set('rpGrade', tpGrade);
+  set('rpTopic', tpVal('tpMyTopic') || tpVal('tpTopic') || tpVal('tpQuestion'));
+  set('rpMotive', [tpVal('tpReason'), tpVal('tpCuriosity')].filter(Boolean).join('\n'));
+  set('rpSubject', s.course);
+  set('rpUnit', s.unit);
+  set('rpConcept', s.concept);
+  if (tpVal('tpStep1Question') || tpCraftText()) {
+    document.querySelector('#rpMethods input[value="생성형 AI 활용"]').checked = true;
+  }
+  tpShowToast('활동지 내용을 가져왔어요!');
+}
+
+function rpMethodList() {
+  const etc = tpVal('rpMethodEtc');
+  const list = rpChecked('rpMethods').filter(m => m !== '기타');
+  if (etc) list.push(`기타: ${etc}`);
+  else if (rpChecked('rpMethods').includes('기타')) list.push('기타');
+  return list.join(', ');
+}
+
+function rpRenderThumbs() {
+  const wrap = document.getElementById('rpThumbs');
+  wrap.textContent = '';
+  rpPhotos.forEach((url, i) => {
+    const figure = document.createElement('figure');
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = `탐구결과 그림 ${i + 1}`;
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = '빼기';
+    del.addEventListener('click', () => {
+      URL.revokeObjectURL(url);
+      rpPhotos.splice(i, 1);
+      rpRenderThumbs();
+    });
+    figure.append(img, del);
+    wrap.appendChild(figure);
+  });
+}
+
+document.getElementById('rpImages').addEventListener('change', e => {
+  const files = [...e.target.files].filter(f => f.type.startsWith('image/'));
+  const room = RP_MAX_IMAGES - rpPhotos.length;
+  if (files.length > room) tpShowToast(`그림은 ${RP_MAX_IMAGES}장까지 넣을 수 있어요.`);
+  rpPhotos.push(...files.slice(0, room).map(f => URL.createObjectURL(f)));
+  e.target.value = '';
+  rpRenderThumbs();
+});
+
+function rpEl(tag, text, parent) {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  if (parent) parent.appendChild(el);
+  return el;
+}
+
+function rpBuildPrint() {
+  const root = document.getElementById('rpPrint');
+  document.body.appendChild(root);   // 인쇄할 때 다른 영역을 숨길 수 있게 body 바로 아래에 둔다.
+  root.textContent = '';
+  rpEl('h1', 'GAAT 기반 교과연계 탐구보고서', root);
+  const blank = id => tpVal(id) || '______';
+  rpEl('div', `학년: ${blank('rpGrade')}   반: ${blank('rpClass')}   번호: ${blank('rpNumber')}   이름: ${blank('rpName')}`, root).className = 'info';
+  const body = rpEl('tbody', '', rpEl('table', '', root));
+  const row = (title, text) => {
+    const tr = rpEl('tr', '', body);
+    rpEl('th', title, tr);
+    return rpEl('td', text, tr);
+  };
+  const checks = (id, items, sep) => {
+    const on = rpChecked(id);
+    return items.map(t => `${on.includes(t) ? '☑' : '☐'} ${t}`).join(sep);
+  };
+
+  row('탐구주제\n(제목)', tpVal('rpTopic'));
+  row('탐구동기 및\n목적', tpVal('rpMotive'));
+  row('교과연계', `관련 교과: ${tpVal('rpSubject')}\n관련 단원: ${tpVal('rpUnit')}\n관련 개념: ${tpVal('rpConcept')}`);
+  const etc = tpVal('rpMethodEtc');
+  row('탐구방법', checks('rpMethods', RP_METHODS, '   ') + (etc ? `: ${etc}` : ''));
+  row('탐구내용', tpVal('rpContent'));
+
+  const analysis = row('자료분석', '');
+  const inner = rpEl('tbody', '', rpEl('table', '', analysis));
+  const head = rpEl('tr', '', inner);
+  ['자료', '알게 된 내용', '출처'].forEach((t, i) => { rpEl('th', t, head).style.width = ['18%', '54%', '28%'][i]; });
+  ['①', '②', '③'].forEach((mark, i) => {
+    const tr = rpEl('tr', '', inner);
+    rpEl('td', `자료 ${mark}`, tr);
+    rpEl('td', tpVal(`rpLearn${i + 1}`), tr);
+    rpEl('td', tpVal(`rpFrom${i + 1}`), tr);
+  });
+  rpEl('div', `자료를 찾을 때 확인한 것\n${checks('rpVerify', RP_VERIFY, '\n')}`, analysis);
+
+  const result = row('탐구결과', tpVal('rpResult'));
+  if (rpPhotos.length) {
+    const box = rpEl('div', '', result);
+    rpPhotos.forEach(url => { rpEl('img', '', box).src = url; });
+  }
+  row('결론 및\n느낀점', tpVal('rpConclusion'));
+  row('참고자료', `• 책(도서명 / 저자): ${tpVal('rpBook')}\n• 인터넷 자료(자료명 / 기관): ${tpVal('rpWeb')}\n• 기타 자료: ${tpVal('rpOther')}`);
+  row('후속탐구', `새로운 질문\nQ. ${tpVal('rpNewQ')}\n다음 탐구에서 알아보고 싶은 것\n${tpVal('rpNext')}`);
+  return root;
+}
+
+async function rpPrintReport() {
+  const root = rpBuildPrint();
+  await Promise.all([...root.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+  document.body.classList.add('rp-printing');
+  window.print();
+}
+
+window.addEventListener('afterprint', () => document.body.classList.remove('rp-printing'));
+
+function slBuild() {
+  const list = document.getElementById('slList');
+  SL_SLIDES.forEach(([title, fields], s) => {
+    const section = rpEl('div', '', list);
+    section.className = 'tp-section';
+    rpEl('div', `슬라이드 ${s + 1}. ${title}`, section).className = 'tp-step-label';
+    fields.forEach((name, f) => {
+      const label = rpEl('label', name, section);
+      label.className = 'tp-field-label';
+      label.style.display = 'block';
+      label.htmlFor = `sl${s}_${f}`;
+      const area = rpEl('textarea', '', section);
+      area.id = `sl${s}_${f}`;
+      area.className = 'tp-textarea tp-short';
+    });
+  });
+}
+
+function slImport() {
+  const used = rpSheetUsed();
+  const s = used ? rpSheetUnit() : { course: '', unit: '', concept: '' };
+  const subject = tpVal('rpSubject') || s.course;
+  const unit = tpVal('rpUnit') || s.unit;
+  const sources = [1, 2, 3]
+    .map(i => [tpVal(`rpLearn${i}`), tpVal(`rpFrom${i}`)])
+    .filter(([learn]) => learn)
+    .map(([learn, from]) => from ? `${learn} (출처: ${from})` : learn).join('\n');
+  const changed = tpVal('tpAiTopic') && tpVal('tpMyTopic')
+    ? `AI가 제안한 주제: ${tpVal('tpAiTopic')}\n내가 수정한 주제: ${tpVal('tpMyTopic')}` : '';
+  const values = [
+    [tpVal('rpTopic') || tpVal('tpMyTopic') || tpVal('tpTopic'), tpVal('rpName'), [subject, unit].filter(Boolean).join(' · ')],
+    [tpVal('rpConcept') || s.concept, tpVal('tpCuriosity'), tpVal('rpMotive') || tpVal('tpReason'), tpVal('tpQuestion')],
+    [rpMethodList(), ''],
+    [tpCraftText() || tpVal('tpStep1Question'), tpVal('tpStep1Interesting'), changed],
+    [tpVal('rpContent'), sources, ''],
+    [tpVal('rpResult'), ''],
+    ['', tpVal('rpConclusion'), '', tpVal('rpNewQ')]
+  ];
+  let filled = 0;
+  values.forEach((fields, i) => fields.forEach((value, f) => {
+    const el = document.getElementById(`sl${i}_${f}`);
+    if (value && !el.value.trim()) { el.value = value; filled++; }
+  }));
+  tpShowToast(filled ? '작성한 내용을 가져왔어요!' : '새로 가져올 내용이 없어요.');
+}
+
+function slCopy() {
+  const blocks = SL_SLIDES.map(([title, fields], s) =>
+    `[슬라이드 ${s + 1}] ${title}\n` + fields.map((name, f) => `- ${name}: ${tpVal(`sl${s}_${f}`)}`).join('\n'));
+  tpCopyText(blocks.join('\n\n'));
+}
+
+rpBuildChecks('rpMethods', RP_METHODS);
+rpBuildChecks('rpVerify', RP_VERIFY);
+slBuild();
+</script>
