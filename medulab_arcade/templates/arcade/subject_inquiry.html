@@ -52,7 +52,22 @@
   .tp-prompt-section { background:#fff; border-radius:20px; padding:26px 28px; box-shadow:0 4px 20px rgba(140,107,250,.08); border:2px dashed rgba(63,169,245,.25); margin-bottom:18px; }
   .tp-prompt-header span { font-size:17px; font-weight:800; color:var(--ink); display:block; margin-bottom:4px; }
   .tp-prompt-header small { color:#9d96bc; font-size:13px; }
-  .tp-prompt-box { background:#F3FAFF; border-radius:12px; padding:16px; font-size:13px; line-height:1.8; color:#5a5475; white-space:pre-wrap; margin:14px 0 16px; border:1px solid #DFF0FF; word-break:break-word; max-height:400px; overflow-y:auto; }
+  .tp-prompt-box { background:#F3FAFF; border-radius:12px; padding:16px; font-size:13px; line-height:1.8; color:#5a5475; white-space:pre-wrap; margin:14px 0 16px; border:1px solid #DFF0FF; word-break:break-word; }
+
+  .tp-progress { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:22px; }
+  .tp-progress-dot { width:30px; height:30px; border-radius:50%; background:#fff; border:2px solid #E8E4FF; color:#b3acd1; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; transition:all .2s; }
+  .tp-progress-dot.active { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
+  .tp-progress-dot.done { background:#E8F6FF; border-color:var(--c); color:var(--c2); }
+  .tp-progress-line { width:24px; height:2px; background:#E8E4FF; }
+
+  .tp-step { display:none; }
+  .tp-step.active { display:block; }
+
+  .tp-step-nav { display:flex; justify-content:space-between; margin-top:20px; }
+  .tp-nav-btn { padding:11px 26px; border-radius:999px; font-size:14.5px; font-weight:700; cursor:pointer; border:2px solid #E8E4FF; background:#fff; color:#6a6486; transition:all .18s; }
+  .tp-nav-btn:hover { border-color:var(--c2); color:var(--c2); }
+  .tp-nav-btn.primary { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
+  .tp-nav-btn:disabled { opacity:0; pointer-events:none; }
   .tp-copy-btn { padding:12px 32px; background:linear-gradient(120deg,var(--c2),var(--c)); color:#fff; border:none; border-radius:999px; font-size:15px; font-weight:700; cursor:pointer; box-shadow:0 4px 16px rgba(63,169,245,.3); transition:transform .2s; }
   .tp-copy-btn:hover { transform:translateY(-2px); }
 
@@ -76,8 +91,10 @@
     <p>관심 있는 교과와 단원을 고르고 궁금한 점을 적으면, 교과와 연결된 탐구 주제·질문을 AI에게 추천받는 프롬프트를 만들어 드려요!</p>
   </div>
 
+  <div class="tp-progress" id="tpProgress"></div>
+
   <!-- ① 나의 관심 교과 찾기 -->
-  <div class="tp-section">
+  <div class="tp-section tp-step active" data-step="1">
     <div class="tp-step-label">① 나의 관심 교과 찾기 - 교과를 선택해 주세요</div>
     <div class="tp-btn-group" id="subjectBtns"></div>
 
@@ -86,20 +103,28 @@
     <div class="tp-custom-input" id="unitCustomWrap">
       <input type="text" id="unitCustom" class="tp-input" placeholder="관심 있는 단원이나 내용을 직접 적어 주세요">
     </div>
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" disabled>이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(2)">다음 →</button>
+    </div>
   </div>
 
   <!-- ② 궁금한 점 -->
-  <div class="tp-section">
+  <div class="tp-section tp-step" data-step="2">
     <div class="tp-step-label">② 이 단원에서 궁금한 점은 무엇인가요?</div>
     <p class="tp-section-note">배운 개념을 내 관심사나 생활 속 경험과 연결해서 적어 보세요.</p>
     <textarea id="tpQuestion" class="tp-textarea" placeholder="예: 포장 용량이 다른 두 상품 중 어느 것이 더 저렴한지 비율로 비교하고 싶어."></textarea>
     <div style="margin-top:12px;">
       <input type="text" id="tpInterest" class="tp-input" placeholder="(선택) 나의 관심 분야나 희망 진로를 적어 주세요. 예: 환경, 게임 개발, 디자인">
     </div>
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(1)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(3)">다음 →</button>
+    </div>
   </div>
 
   <!-- ③ 어떤 도움이 필요한가요 -->
-  <div class="tp-section">
+  <div class="tp-section tp-step" data-step="3">
     <div class="tp-step-label">③ AI에게 어떤 도움을 받고 싶나요?</div>
     <div class="tp-btn-group" id="actionBtns">
       <button type="button" class="tp-choice-btn active" data-value="topic">🔍 탐구 주제 추천해줘</button>
@@ -107,19 +132,27 @@
       <button type="button" class="tp-choice-btn" data-value="method">🧪 확인(조사·실험) 방법 알려줘</button>
       <button type="button" class="tp-choice-btn" data-value="compare">⚖️ 비교할 자료 찾는 법 알려줘</button>
     </div>
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(2)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(4)">다음 →</button>
+    </div>
   </div>
 
   <!-- ④ 설명 수준 -->
-  <div class="tp-section">
+  <div class="tp-section tp-step" data-step="4">
     <div class="tp-step-label">④ 어떤 수준으로 설명해 줄까요?</div>
     <div class="tp-btn-group" id="toneBtns">
       <button type="button" class="tp-choice-btn active" data-value="easy">🧒 아주 쉽게</button>
       <button type="button" class="tp-choice-btn" data-value="middle">🏫 중학생 수준으로</button>
       <button type="button" class="tp-choice-btn" data-value="detail">🔬 자세하고 구체적으로</button>
     </div>
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(3)">← 이전</button>
+      <button type="button" class="tp-nav-btn" disabled></button>
+    </div>
   </div>
 
-  <div class="tp-generate-wrap">
+  <div class="tp-generate-wrap" id="tpGenerateWrap">
     <button type="button" class="tp-generate-btn" onclick="tpGenerate()">✨ 교과연계탐구 프롬프트 만들기</button>
   </div>
 
@@ -209,6 +242,33 @@ tpRenderSubjects();
 tpRenderUnits();
 tpSetupChoice('actionBtns', v => tpAction = v);
 tpSetupChoice('toneBtns', v => tpTone = v);
+
+const TOTAL_STEPS = 4;
+let tpCurrentStep = 1;
+
+function tpRenderProgress() {
+  const wrap = document.getElementById('tpProgress');
+  let html = '';
+  for (let i = 1; i <= TOTAL_STEPS; i++) {
+    const cls = i === tpCurrentStep ? 'active' : (i < tpCurrentStep ? 'done' : '');
+    html += `<div class="tp-progress-dot ${cls}">${i}</div>`;
+    if (i < TOTAL_STEPS) html += '<div class="tp-progress-line"></div>';
+  }
+  wrap.innerHTML = html;
+}
+
+function tpGoStep(n) {
+  tpCurrentStep = n;
+  document.querySelectorAll('.tp-step').forEach(el => {
+    el.classList.toggle('active', Number(el.dataset.step) === n);
+  });
+  document.getElementById('tpGenerateWrap').style.display = (n === TOTAL_STEPS) ? 'block' : 'none';
+  tpRenderProgress();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+tpRenderProgress();
+document.getElementById('tpGenerateWrap').style.display = 'none';
 
 function tpResolveUnit() {
   if (tpUnit === '__custom__') return document.getElementById('unitCustom').value.trim();
