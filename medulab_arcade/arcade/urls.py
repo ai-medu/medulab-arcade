@@ -45,6 +45,7 @@ urlpatterns = [
     path('tools/carbon-invention/', views.carbon_invention, name='carbon_invention'),
     path('tools/problem-finder/', views.problem_finder, name='problem_finder'),
     path('tools/ai-explorer/', views.ai_explorer, name='ai_explorer'),
+    path('tools/subject-inquiry/', views.subject_inquiry, name='subject_inquiry'),
     path('tools/ai-image-creator/', views.ai_image_creator, name='ai_image_creator'),
     path('tools/ai-ad-creator/', views.ai_ad_creator, name='ai_ad_creator'),
     path('tools/ai-movie-director/', views.ai_movie_director, name='ai_movie_director'),

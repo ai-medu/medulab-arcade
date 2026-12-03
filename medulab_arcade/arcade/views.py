@@ -265,6 +265,11 @@ AI_PROMPT_CARDS = [
         'desc': '로봇 종류와 센서, 임무를 정하면 로봇을 설계하고 동작 코드를 만드는 프롬프트를 만들어 줘요.',
     },
     {
+        'key': 'subject_inquiry', 'url_name': 'subject_inquiry', 'icon_class': 'icon-idea', 'icon': '📚',
+        'title': 'AI활용 교과연계탐구',
+        'desc': '관심 교과와 단원을 고르고 궁금한 점을 적으면, 교과와 연결된 탐구 주제를 AI에게 추천받는 프롬프트를 만들어 줘요.',
+    },
+    {
         'key': 'mug_cup_maker', 'url_name': 'mug_cup_maker', 'icon_class': 'icon-mug', 'icon': '☕',
         'title': 'AI 활용 머그컵 만들기',
         'desc': '대상(유아~대학일반)을 고르고 그리고 싶은 그림을 정하면, 머그컵 인쇄(200×90mm)에 바로 쓸 이미지 생성 프롬프트를 만들어 줘요.',
@@ -666,6 +671,10 @@ def problem_finder(request):
 
 def ai_explorer(request):
     return render(request, 'arcade/ai_explorer.html')
+
+
+def subject_inquiry(request):
+    return render(request, 'arcade/subject_inquiry.html')
 
 
 def ai_image_creator(request):
