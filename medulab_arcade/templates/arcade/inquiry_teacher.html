@@ -48,6 +48,14 @@
   {% if error %}<div class="iq-error" role="alert">{{ error }}</div>{% endif %}
   {% if notice %}<div class="iq-notice" role="status">{{ notice }}</div>{% endif %}
 
+  {% if external_names %}
+  <form class="iq-actions" method="post" action="{% url 'inquiry_teacher_logout' %}" style="justify-content:flex-end; margin-bottom:10px;">
+    {% csrf_token %}
+    <span class="iq-note" style="margin:0;"><b>{{ external_names }}</b> 강사님으로 들어와 있어요.</span>
+    <button type="submit" class="iq-btn plain">나가기</button>
+  </form>
+  {% endif %}
+
   {% if courses or is_staff %}
   <div class="iq-card">
     <div class="iq-head">
@@ -176,14 +184,16 @@
       </div>
     </form>
   </dialog>
-  {% else %}
-  <form class="iq-card" method="post" action="{% url 'inquiry_teacher_login' %}">
+  {% endif %}
+
+  {% if show_login %}
+  <form class="iq-card" method="post" action="{% url 'inquiry_teacher_login' %}" autocomplete="off">
     {% csrf_token %}
     <h2>외부 강사 들어가기</h2>
     <label for="name">이름</label>
-    <input type="text" id="name" name="name" maxlength="20" required autocomplete="username">
+    <input type="text" id="name" name="name" maxlength="20" required autocomplete="off">
     <label for="password">비밀번호</label>
-    <input type="password" id="password" name="password" required autocomplete="current-password">
+    <input type="password" id="password" name="password" required autocomplete="new-password">
     <button type="submit" class="iq-btn">들어가기</button>
     <p class="iq-note">관리자가 배치하면서 알려 준 이름과 비밀번호를 적어 주세요.</p>
   </form>

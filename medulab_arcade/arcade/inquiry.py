@@ -344,8 +344,13 @@ def _teacher_accounts():
 def teacher_home(request, error=None):
     is_staff = _is_staff(request)
     flash = request.session.pop(FLASH_KEY, {})
+    courses = _my_courses(request)
+    external = InquiryExternalTeacher.objects.filter(pk__in=_external_ids(request))
+    external_names = ', '.join(t.name for t in external)
     return render(request, 'arcade/inquiry_teacher.html', {
-        'courses': _my_courses(request), 'is_staff': is_staff, 'grades': GRADES,
+        'courses': courses, 'is_staff': is_staff, 'grades': GRADES, 'external_names': external_names,
+        # 이미 들어와 볼 반이 있는 사람에게는 외부 강사 입력칸을 보이지 않는다.
+        'show_login': not is_staff and not external_names and not courses,
         'error': error or flash.get('error'), 'notice': flash.get('notice'),
         'teachers': _teacher_accounts() if is_staff else [],
     })
@@ -384,6 +389,13 @@ def teacher_login(request):
     allowed = dict(request.session.get(TEACHER_KEY, {}))
     allowed[str(teacher.pk)] = _password_stamp(teacher)
     request.session[TEACHER_KEY] = allowed
+    return redirect('inquiry_teacher')
+
+
+@require_POST
+def teacher_logout(request):
+    """외부 강사 나가기 (여럿이 쓰는 컴퓨터에서)."""
+    request.session.pop(TEACHER_KEY, None)
     return redirect('inquiry_teacher')
 
 
