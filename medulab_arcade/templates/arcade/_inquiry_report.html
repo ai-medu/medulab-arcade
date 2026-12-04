@@ -122,7 +122,7 @@
 </div>
 
 <!-- 첨부3. GAAT 기반 탐구 발표자료(ppt) -->
-<div class="tp-view" id="viewSlides" hidden>
+<div class="tp-view" id="viewSlides"{% if inquiry_teacher %} data-teacher="1"{% endif %} hidden>
   <div class="tp-section">
     <div class="tp-step-label">GAAT 기반 탐구 발표자료(PPT)</div>
     <button type="button" class="tp-nav-btn" onclick="slImport()">⬆️ 활동지·보고서에서 가져오기</button>

@@ -264,15 +264,17 @@ function slBuild() {
     copy.className = 'tp-copy-btn';
     copy.addEventListener('click', () => tpCopyText(slPrompt(s)));
 
-    if (TP_BOOT) slBuildUpload(section, s);
+    if (TP_BOOT || document.getElementById('viewSlides').dataset.teacher) slBuildUpload(section, s);
   });
 }
 
-// 학생이 AI로 만든 슬라이드 그림을 올리는 칸 (슬라이드마다 1장)
+// 학생이 AI로 만든 슬라이드 그림을 올리는 칸 (슬라이드마다 1장).
+// 선생님 화면에서는 같은 칸을 미리보기로만 보여 주고 서버에 올리지 않는다.
 function slBuildUpload(section, s) {
   const wrap = rpEl('div', '', section);
   wrap.className = 'sl-upload';
-  const label = rpEl('label', '완성한 슬라이드 이미지 올리기 (선생님이 볼 수 있어요)', wrap);
+  const label = rpEl('label', TP_BOOT ? '완성한 슬라이드 이미지 올리기 (선생님이 볼 수 있어요)'
+    : '완성한 슬라이드 이미지 올리기 (미리보기만 되고 저장되지 않아요)', wrap);
   label.className = 'tp-field-label';
   label.style.display = 'block';
   const input = rpEl('input', '', wrap);
@@ -291,16 +293,16 @@ function slBuildUpload(section, s) {
     if (url) img.src = url;
     else img.removeAttribute('src');
   };
-  show(TP_BOOT.images.find(i => i.kind === 'slide' && i.slot === s + 1)?.url);
+  show(TP_BOOT?.images.find(i => i.kind === 'slide' && i.slot === s + 1)?.url);
   input.addEventListener('change', async () => {
     const file = input.files[0];
     input.value = '';
     if (!file) return;
-    const url = await tpUploadImage('slide', s + 1, file);
+    const url = TP_BOOT ? await tpUploadImage('slide', s + 1, file) : URL.createObjectURL(file);
     if (url) show(url);
   });
   del.addEventListener('click', async () => {
-    if (await tpDeleteImage('slide', s + 1)) show(null);
+    if (!TP_BOOT || await tpDeleteImage('slide', s + 1)) show(null);
   });
 }
 
