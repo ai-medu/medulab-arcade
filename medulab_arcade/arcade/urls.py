@@ -58,6 +58,7 @@ urlpatterns = [
     path('tools/subject-inquiry/teacher/login/', inquiry.teacher_login, name='inquiry_teacher_login'),
     path('tools/subject-inquiry/teacher/create/', inquiry.course_create, name='inquiry_course_create'),
     path('tools/subject-inquiry/teacher/delete/', inquiry.courses_delete, name='inquiry_courses_delete'),
+    path('tools/subject-inquiry/teacher/open/', inquiry.courses_open, name='inquiry_courses_open'),
     path('tools/subject-inquiry/teacher/assign/', inquiry.courses_assign, name='inquiry_courses_assign'),
     path('tools/subject-inquiry/teacher/<int:pk>/', inquiry.course_page, name='inquiry_course'),
     path('tools/subject-inquiry/teacher/<int:pk>/status/', inquiry.course_status, name='inquiry_course_status'),

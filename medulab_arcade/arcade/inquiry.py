@@ -459,6 +459,18 @@ def courses_delete(request):
 
 
 @_staff_only
+def courses_open(request):
+    """고른 반들의 학생 입장을 켜거나 끈다."""
+    courses = _selected_courses(request)
+    if not courses:
+        return _back(request, error='학생 입장을 바꿀 반을 먼저 골라 주세요.')
+    is_open = request.POST.get('is_open') == '1'
+    InquiryCourse.objects.filter(pk__in=[c.pk for c in courses]).update(is_open=is_open)
+    target = courses[0].label if len(courses) == 1 else f'{len(courses)}개 반'
+    return _back(request, notice=f"{target}의 학생 입장을 {'켰' if is_open else '껐'}어요.")
+
+
+@_staff_only
 def courses_assign(request):
     """고른 반들에 강사를 더 배치한다 (원래 배치된 강사는 그대로)."""
     courses = _selected_courses(request)

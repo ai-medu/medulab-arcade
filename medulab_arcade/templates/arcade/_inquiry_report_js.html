@@ -344,32 +344,83 @@ function slFilled(s) {
   return SL_SLIDES[s][1].map((name, f) => [name, tpVal(`sl${s}_${f}`)]).filter(([, value]) => value);
 }
 
-function slPrompt(s) {
-  const content = slFilled(s)
-    .map(([name, value]) => `  · ${name}: ${value.replace(/\n/g, '\n    ')}`).join('\n');
+// 모든 슬라이드에 똑같이 들어가는 디자인 설명
+function slDesignLines(pageNumber) {
   const topic = tpVal('sl0_0') || tpVal('rpTopic') || tpVal('tpMyTopic') || tpVal('tpTopic');
   const extra = tpVal('slExtra');
   return [
-    '발표용 PPT 슬라이드 이미지를 딱 1장 만들어 줘.',
-    '',
     '[공통 디자인] 모든 슬라이드에 똑같이 적용',
     '- 크기: 16:9 가로',
     `- 스타일: ${SL_STYLES[slDesign.style][1]}`,
     `- 색상: ${SL_COLORS[slDesign.color][1]}`,
     '- 글꼴: 제목은 굵은 고딕체, 본문은 읽기 쉬운 고딕체',
-    `- 배치: 왼쪽 위에 큰 제목, 오른쪽 위에 "${s + 1} / ${SL_SLIDES.length}", 여백은 넉넉하게`,
+    `- 배치: 왼쪽 위에 큰 제목, 오른쪽 위에 ${pageNumber}, 여백은 넉넉하게`,
     extra ? `- 추가 요청: ${extra}` : null,
-    topic ? `- 발표 전체 주제: ${topic}` : null,
-    '',
+    topic ? `- 발표 전체 주제: ${topic}` : null
+  ].filter(line => line !== null);
+}
+
+function slBlock(s) {
+  const content = slFilled(s)
+    .map(([name, value]) => `  · ${name}: ${value.replace(/\n/g, '\n    ')}`).join('\n');
+  return [
     `[슬라이드 ${s + 1}] 제목: "${SL_SLIDES[s][0]}"`,
     `- 화면 구성: ${SL_LAYOUTS[s]}`,
     '- 들어갈 내용:',
-    content,
+    content
+  ];
+}
+
+const SL_RULES = [
+  '[꼭 지킬 것]',
+  '- 한글은 맞춤법에 맞게 또렷하게 써 줘. 글이 길면 뜻을 바꾸지 말고 짧게 줄여 줘.',
+  '- 위에 적지 않은 사실, 숫자, 그래프 값, 출처는 지어내지 마.'
+];
+
+function slPrompt(s) {
+  return [
+    '발표용 PPT 슬라이드 이미지를 딱 1장 만들어 줘.',
     '',
-    '[꼭 지킬 것]',
-    '- 한글은 맞춤법에 맞게 또렷하게 써 줘. 글이 길면 뜻을 바꾸지 말고 짧게 줄여 줘.',
-    '- 위에 적지 않은 사실, 숫자, 그래프 값, 출처는 지어내지 마.'
-  ].filter(line => line !== null).join('\n');
+    ...slDesignLines(`"${s + 1} / ${SL_SLIDES.length}"`),
+    '',
+    ...slBlock(s),
+    '',
+    ...SL_RULES
+  ].join('\n');
+}
+
+// 내용을 적은 슬라이드 번호(0부터)
+function slWritten() {
+  return SL_SLIDES.map((slide, s) => s).filter(s => slFilled(s).length);
+}
+
+function slAllPrompt() {
+  const written = slWritten();
+  return [
+    `발표용 PPT 슬라이드 이미지를 모두 ${written.length}장 만들어 줘.`,
+    '- 슬라이드마다 따로 된 이미지 1장씩 만들고, 여러 장을 한 그림에 모아 붙이지 마.',
+    '- 아래 순서대로 만들어 줘. 한 번에 다 만들 수 없으면 한 장씩 만들고, 내가 "다음"이라고 하면 이어서 만들어 줘.',
+    '',
+    ...slDesignLines(`각 슬라이드의 번호 / ${SL_SLIDES.length}`),
+    '',
+    ...written.flatMap(s => [...slBlock(s), '']),
+    ...SL_RULES
+  ].join('\n');
+}
+
+// 비어 있는 슬라이드는 프롬프트에서 빠지므로 알려 준다
+function slRenderAll() {
+  const written = slWritten();
+  const missing = SL_SLIDES.map((slide, s) => s + 1).filter(n => !written.includes(n - 1));
+  document.getElementById('slAllNote').textContent = missing.length
+    ? `내용이 없는 슬라이드(${missing.join(', ')}번)는 빠졌어요.` : `슬라이드 ${written.length}장이 모두 들어갔어요.`;
+  document.getElementById('slAllBox').textContent = slAllPrompt();
+}
+
+function slShowAll() {
+  if (!slWritten().length) { tpShowToast('슬라이드에 넣을 내용을 먼저 적어 주세요!'); return; }
+  slRenderAll();
+  document.getElementById('slAllResult').classList.remove('hidden');
 }
 
 function slShowPrompt(s) {
@@ -387,6 +438,10 @@ function slRefresh() {
     if (slFilled(s).length) result.querySelector('.tp-prompt-box').textContent = slPrompt(s);
     else result.classList.add('hidden');
   });
+  const all = document.getElementById('slAllResult');
+  if (all.classList.contains('hidden')) return;
+  if (slWritten().length) slRenderAll();
+  else all.classList.add('hidden');
 }
 
 document.getElementById('viewSlides').addEventListener('input', slRefresh);

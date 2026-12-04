@@ -141,6 +141,18 @@
   </div>
 
   <div id="slList"></div>
+
+  <div class="tp-section">
+    <div class="tp-step-label">전체 슬라이드 한 번에 만들기</div>
+    <p class="tp-section-note">내용을 적은 슬라이드를 모두 담은 프롬프트예요. AI가 한 장씩 만들면 "다음"이라고 입력하면 돼요.</p>
+    <button type="button" class="tp-mini-generate-btn" onclick="slShowAll()">🖼️ 전체 슬라이드 프롬프트 만들기</button>
+    <div id="slAllResult" class="tp-prompt-section hidden">
+      <p class="tp-section-note" id="slAllNote"></p>
+      <div class="tp-prompt-box" id="slAllBox"></div>
+      <button type="button" class="tp-copy-btn" onclick="tpCopyText(slAllPrompt())">📋 전체 프롬프트 복사하기</button>
+    </div>
+  </div>
+
   <div class="rp-actions">
     <button type="button" class="tp-mini-generate-btn" onclick="slCopy()">📋 발표자료 내용 전체 복사하기</button>
   </div>

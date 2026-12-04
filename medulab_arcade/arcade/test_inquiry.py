@@ -243,6 +243,22 @@ class InquiryTest(TestCase):
         post(reverse('inquiry_courses_delete'), courses=[self.course.pk])
         self.assertFalse(InquiryCourse.objects.filter(pk=self.course.pk).exists())
 
+    def test_staff_turns_entry_off_and_on(self):
+        second = InquiryCourse.objects.create(title='캠프', grade='중2', class_no=4)
+        teacher, other_client = self.user('t1', 'teacher')
+        self.course.instructors.add(teacher)
+        _, boss = self.user('boss', staff=True)
+        url = reverse('inquiry_courses_open')
+        both = [self.course.pk, second.pk]
+        self.assertEqual(other_client.post(url, {'courses': both, 'is_open': '0'}).status_code, 403)
+        self.assertContains(boss.post(url, {'is_open': '0'}, follow=True), '먼저 골라')
+        self.assertContains(boss.post(url, {'courses': both, 'is_open': '0'}, follow=True), '2개 반의 학생 입장을 껐어요')
+        self.assertContains(self.enter()[1], '들어갈 수 있는 수업이 없어요')
+        res = boss.post(url, {'courses': [self.course.pk], 'is_open': '1'}, follow=True)
+        self.assertContains(res, 'aria-checked="true"')
+        self.assertContains(res, 'aria-checked="false"')
+        self.assertEqual(self.enter()[1].status_code, 302)
+
     def test_teacher_view_escapes_and_labels(self):
         client, _ = self.enter(name='<b>x</b>')
         student = InquiryStudent.objects.get()
