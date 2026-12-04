@@ -10,6 +10,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
+from .inquiry import RP_METHODS, RP_VERIFY
 from .models import InquiryCourse, InquiryExternalTeacher, InquiryImage, InquiryStudent
 
 MEDIA = tempfile.mkdtemp(prefix='inquiry-test-')
@@ -125,7 +126,7 @@ class InquiryTest(TestCase):
         # 같은 칸에 다시 올리면 바뀌고 늘지 않는다
         client.post(url, {**form, 'image': png((100, 100))})
         self.assertEqual(InquiryImage.objects.count(), 1)
-        self.assertEqual(client.post(url, {**form, 'slot': 8, 'image': png()}).status_code, 400)
+        self.assertEqual(client.post(url, {**form, 'slot': 17, 'image': png()}).status_code, 400)
         fake = SimpleUploadedFile('a.png', b'<script>', content_type='image/png')
         self.assertEqual(client.post(url, {**form, 'image': fake}).status_code, 400)
 
@@ -283,7 +284,7 @@ class InquiryTest(TestCase):
 
         def check(client, is_teacher):
             res = client.get(solo)
-            for needle in (teacher_home, 'tpExampleBtn', 'const TP_EXAMPLE', 'id="viewSlides" data-teacher'):
+            for needle in (teacher_home, 'tpExampleBtn', 'const TP_EXAMPLE', 'id="slGallery"'):
                 (self.assertContains if is_teacher else self.assertNotContains)(res, needle)
             (self.assertContains if is_teacher else self.assertNotContains)(client.get(home), '발표자료 보기')
 
@@ -308,7 +309,8 @@ class InquiryTest(TestCase):
     def test_teacher_view_escapes_and_labels(self):
         client, _ = self.enter(name='<b>x</b>')
         student = InquiryStudent.objects.get()
-        data = {'fields': {'tpReason': '<script>alert(1)</script>'}, 'checks': ['rpMethods|인터넷 조사'],
+        data = {'fields': {'tpReason': '<script>alert(1)</script>', 'rpTopic': '<i>빛과 식물</i>'},
+                'checks': ['rpMethods|인터넷 자료 조사'],
                 'summary': {'subject': '과학', 'unit': '빛'}}
         self.post_json(client, 'inquiry_save', {'student': student.pk, 'rev': 0, 'data': data})
         _, boss = self.user('boss', staff=True)
@@ -316,4 +318,12 @@ class InquiryTest(TestCase):
         self.assertNotContains(res, '<script>alert(1)')
         self.assertNotContains(res, '<b>x</b>')
         self.assertContains(res, '과학 · 빛')
-        self.assertContains(res, '인터넷 조사')
+        # 보고서는 학생이 인쇄하는 양식 그대로 보인다
+        self.assertContains(res, 'GAAT 기반 교과연계 탐구보고서')
+        self.assertContains(res, '&lt;i&gt;빛과 식물&lt;/i&gt;')
+        self.assertContains(res, '☑ 인터넷 자료 조사')
+        self.assertContains(res, '☐ 관찰')
+        # 서버의 선택 항목이 학생 화면의 목록과 같은지
+        page = client.get(reverse('subject_inquiry'))
+        for label in RP_METHODS + RP_VERIFY:
+            self.assertContains(page, f"'{label}'")

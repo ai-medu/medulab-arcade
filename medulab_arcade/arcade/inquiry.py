@@ -34,7 +34,7 @@ MIN_PASSWORD = 6
 MAX_DATA_BYTES = 300 * 1024
 MAX_IMAGE_BYTES = 6 * 1024 * 1024
 MAX_IMAGE_PIXELS = 30_000_000
-IMAGE_SLOTS = {'slide': 7, 'result': 4}
+IMAGE_SLOTS = {'slide': 16, 'result': 4}
 MAX_FAILS = 5
 LOCK_TIME = timedelta(minutes=5)
 ONLINE_WINDOW = timedelta(seconds=90)   # 학생 화면이 30초마다 알려 온다
@@ -591,17 +591,11 @@ SHEET_SECTIONS = [
     ('6. 나의 프롬프트 돌아보기', [('새롭게 생각하게 된 것', 'reflect1'), ('처음·마지막 질문의 차이', 'reflect2'),
                             ('다음에 더 구체적으로 입력할 것', 'reflect3')]),
 ]
-REPORT_SECTIONS = [
-    ('기본 정보', [('탐구주제(제목)', 'rpTopic'), ('탐구동기 및 목적', 'rpMotive')]),
-    ('교과연계', [('관련 교과', 'rpSubject'), ('관련 단원', 'rpUnit'), ('관련 개념', 'rpConcept')]),
-    ('탐구', [('탐구방법', '@rpMethods'), ('기타 방법', 'rpMethodEtc'), ('탐구내용', 'rpContent')]),
-    ('자료분석', [('자료 ① 알게 된 내용', 'rpLearn1'), ('자료 ① 출처', 'rpFrom1'),
-              ('자료 ② 알게 된 내용', 'rpLearn2'), ('자료 ② 출처', 'rpFrom2'),
-              ('자료 ③ 알게 된 내용', 'rpLearn3'), ('자료 ③ 출처', 'rpFrom3'), ('확인한 것', '@rpVerify')]),
-    ('결과와 결론', [('탐구결과', 'rpResult'), ('결론 및 느낀점', 'rpConclusion')]),
-    ('참고자료·후속탐구', [('책', 'rpBook'), ('인터넷 자료', 'rpWeb'), ('기타 자료', 'rpOther'),
-                    ('새로운 질문', 'rpNewQ'), ('다음에 알아보고 싶은 것', 'rpNext')]),
-]
+# 보고서의 선택 항목. 화면(_inquiry_report_js.html)의 목록과 같아야 한다.
+RP_METHODS = ['교과서 및 책 조사', '인터넷 자료 조사', '생성형 AI 활용', '관찰', '실험', '설문조사',
+              '자료·데이터 분석', '사례 비교', '기타']
+RP_VERIFY = ['누가 만든 자료인지 확인했다.', '자료가 언제 만들어졌는지 확인했다.', '다른 자료와 내용을 비교했다.',
+             'AI가 알려준 정보도 다른 자료에서 확인했다.', '실제로 존재하는 출처인지 확인했다.']
 
 
 def _text(value):
@@ -610,15 +604,20 @@ def _text(value):
 
 def _sections(layout, data):
     fields = data.get('fields') or {}
-    checks = [c for c in data.get('checks') or [] if isinstance(c, str)]
+    return [(title, [(label, _text(fields.get(key))) for label, key in rows]) for title, rows in layout]
 
-    def value(key):
-        if key.startswith('@'):
-            prefix = key[1:] + '|'
-            return '\n'.join(c[len(prefix):] for c in checks if c.startswith(prefix))
-        return _text(fields.get(key))
 
-    return [(title, [(label, value(key)) for label, key in rows]) for title, rows in layout]
+def _report_sheet(data):
+    """학생이 인쇄(PDF 저장)할 때 보는 보고서 양식에 넣을 값."""
+    fields = {key: _text(value) for key, value in (data.get('fields') or {}).items()}
+    checks = {c for c in data.get('checks') or [] if isinstance(c, str)}
+    return {
+        'f': fields,
+        'methods': [(f'rpMethods|{m}' in checks, m) for m in RP_METHODS],
+        'verify': [(f'rpVerify|{v}' in checks, v) for v in RP_VERIFY],
+        'sources': [(mark, fields.get(f'rpLearn{i}', ''), fields.get(f'rpFrom{i}', ''))
+                    for i, mark in enumerate('①②③', 1)],
+    }
 
 
 def student_page(request, pk):
@@ -631,7 +630,7 @@ def student_page(request, pk):
     return render(request, 'arcade/inquiry_teacher_student.html', {
         'course': student.course, 'student': student,
         'subject': _text(summary.get('subject')), 'unit': _text(summary.get('unit')),
-        'sheet': _sections(SHEET_SECTIONS, data), 'report': _sections(REPORT_SECTIONS, data),
+        'sheet': _sections(SHEET_SECTIONS, data), 'report': _report_sheet(data),
         'slides': [(slot, url) for kind, slot, url in images if kind == 'slide'],
         'results': [(slot, url) for kind, slot, url in images if kind == 'result'],
     })

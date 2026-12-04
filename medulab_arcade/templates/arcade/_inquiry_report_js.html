@@ -263,47 +263,133 @@ function slBuild() {
     copy.type = 'button';
     copy.className = 'tp-copy-btn';
     copy.addEventListener('click', () => tpCopyText(slPrompt(s)));
-
-    if (TP_BOOT || document.getElementById('viewSlides').dataset.teacher) slBuildUpload(section, s);
   });
 }
 
-// 학생이 AI로 만든 슬라이드 그림을 올리는 칸 (슬라이드마다 1장).
-// 선생님 화면에서는 같은 칸을 미리보기로만 보여 주고 서버에 올리지 않는다.
-function slBuildUpload(section, s) {
-  const wrap = rpEl('div', '', section);
-  wrap.className = 'sl-upload';
-  const label = rpEl('label', TP_BOOT ? '완성한 슬라이드 이미지 올리기 (선생님이 볼 수 있어요)'
-    : '완성한 슬라이드 이미지 올리기 (미리보기만 되고 저장되지 않아요)', wrap);
-  label.className = 'tp-field-label';
-  label.style.display = 'block';
-  const input = rpEl('input', '', wrap);
-  input.type = 'file';
-  input.accept = 'image/png,image/jpeg,image/webp';
-  input.id = `slFile${s}`;
-  label.htmlFor = input.id;
-  const img = rpEl('img', '', wrap);
-  img.alt = `슬라이드 ${s + 1} 이미지`;
-  const del = rpEl('button', '이 이미지 빼기', wrap);
-  del.type = 'button';
-  del.className = 'tp-clear-btn';
+// ── 완성한 슬라이드 이미지 올리기 ──
+// 학생은 서버에 저장하고, 선생님 화면은 같은 칸을 미리보기로만 쓴다.
+const SL_BASE_SLOTS = 8;
+const SL_MAX_SLOTS = 16;   // inquiry.py 의 IMAGE_SLOTS['slide'] 와 같아야 한다
+const slImages = {};       // 칸 번호 → 그림 주소
+const slBusy = new Set();  // 올리는 중인 칸
+let slSlotCount = SL_BASE_SLOTS;
+let slSelected = 0;        // 붙여넣을 칸. 0이면 첫 빈 칸
+let slPickSlot = 0;
 
-  const show = url => {
-    img.hidden = del.hidden = !url;
-    if (url) img.src = url;
-    else img.removeAttribute('src');
-  };
-  show(TP_BOOT?.images.find(i => i.kind === 'slide' && i.slot === s + 1)?.url);
-  input.addEventListener('change', async () => {
-    const file = input.files[0];
+function slSelect(n) {
+  slSelected = n;
+  [...document.getElementById('slGallery').children].forEach((box, i) => box.classList.toggle('selected', i + 1 === n));
+}
+
+function slPick(n) {
+  slPickSlot = n;
+  document.getElementById('slFileInput').click();
+}
+
+function slButton(text, parent, onClick) {
+  const button = rpEl('button', text, parent);
+  button.type = 'button';
+  button.className = 'tp-clear-btn';
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function slRenderGallery() {
+  const grid = document.getElementById('slGallery');
+  grid.textContent = '';
+  for (let n = 1; n <= slSlotCount; n++) {
+    const box = rpEl('div', '', grid);
+    box.className = n === slSelected ? 'sl-slot selected' : 'sl-slot';
+    box.tabIndex = 0;
+    box.addEventListener('click', () => slSelect(n));
+    rpEl('div', `슬라이드 ${n}`, box).className = 'tp-field-label';
+    const frame = rpEl('div', '', box);
+    frame.className = 'sl-frame';
+    if (slBusy.has(n)) frame.textContent = '올리는 중…';
+    else if (slImages[n]) {
+      const img = rpEl('img', '', frame);
+      img.src = slImages[n];
+      img.alt = `슬라이드 ${n} 이미지`;
+    } else frame.textContent = '비어 있어요';
+    const actions = rpEl('div', '', box);
+    actions.className = 'sl-actions';
+    slButton('📁 파일 선택', actions, () => slPick(n));
+    slButton('📋 붙여넣기', actions, () => slPasteInto(n));
+    if (slImages[n]) slButton('빼기', actions, () => slRemove(n));
+    actions.querySelectorAll('button').forEach(b => { b.disabled = slBusy.has(n); });
+  }
+  document.getElementById('slMore').disabled = slSlotCount >= SL_MAX_SLOTS;
+}
+
+// 첫 장은 고른 칸(있던 그림은 바뀜)에, 나머지는 빈 칸에 차례로 넣는다.
+async function slAddFiles(files, first) {
+  const images = [...files].filter(f => f.type.startsWith('image/'));
+  if (!images.length) return;
+  const targets = first && !slBusy.has(first) ? [first] : [];
+  for (let n = 1; n <= SL_MAX_SLOTS && targets.length < images.length; n++) {
+    if (!slImages[n] && !slBusy.has(n) && !targets.includes(n)) targets.push(n);
+  }
+  if (targets.length < images.length) tpShowToast(`슬라이드 이미지는 ${SL_MAX_SLOTS}장까지 올릴 수 있어요.`);
+  if (!targets.length) return;
+  targets.forEach(n => slBusy.add(n));
+  slSlotCount = Math.max(slSlotCount, ...targets);
+  slSelected = 0;
+  slRenderGallery();
+  for (const [i, n] of targets.entries()) {
+    const url = TP_BOOT ? await tpUploadImage('slide', n, images[i]) : URL.createObjectURL(images[i]);
+    if (url) slImages[n] = url;
+    slBusy.delete(n);
+    slRenderGallery();
+  }
+}
+
+async function slPasteInto(n) {
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type) {
+        slAddFiles([new File([await item.getType(type)], 'paste', { type })], n);
+        return;
+      }
+    }
+    tpShowToast('복사한 이미지가 없어요. 이미지를 먼저 복사해 주세요.');
+  } catch (e) {   // 브라우저가 클립보드 읽기를 막으면 단축키로 안내
+    slSelect(n);
+    tpShowToast('이 칸이 선택됐어요. Ctrl+V를 눌러 붙여넣으세요.');
+  }
+}
+
+async function slRemove(n) {
+  if (TP_BOOT && !(await tpDeleteImage('slide', n))) return;
+  delete slImages[n];
+  slRenderGallery();
+}
+
+function slBuildGallery() {
+  if (!document.getElementById('slGallery')) return;
+  (TP_BOOT?.images || []).filter(i => i.kind === 'slide').forEach(({ slot, url }) => {
+    slImages[slot] = url;
+    slSlotCount = Math.max(slSlotCount, slot);
+  });
+  const input = document.getElementById('slFileInput');
+  input.addEventListener('change', () => {
+    slAddFiles([...input.files], slPickSlot);
     input.value = '';
-    if (!file) return;
-    const url = TP_BOOT ? await tpUploadImage('slide', s + 1, file) : URL.createObjectURL(file);
-    if (url) show(url);
   });
-  del.addEventListener('click', async () => {
-    if (!TP_BOOT || await tpDeleteImage('slide', s + 1)) show(null);
+  document.getElementById('slMany').addEventListener('click', () => slPick(0));
+  document.getElementById('slMore').addEventListener('click', () => {
+    slSlotCount = Math.min(SL_MAX_SLOTS, slSlotCount + 1);
+    slRenderGallery();
   });
+  document.addEventListener('paste', e => {
+    if (document.getElementById('viewSlides').hidden) return;
+    const files = [...e.clipboardData.files].filter(f => f.type.startsWith('image/'));
+    // 글 칸에 글을 붙여넣을 때는 그대로 둔다
+    if (!files.length || (e.target.closest?.('textarea, input') && e.clipboardData.getData('text/plain'))) return;
+    e.preventDefault();
+    slAddFiles(files, slSelected);
+  });
+  slRenderGallery();
 }
 
 // 발표자료 디자인. [버튼 이름, 프롬프트에 넣을 설명]
@@ -486,6 +572,7 @@ function slCopy() {
 rpBuildChecks('rpMethods', RP_METHODS);
 rpBuildChecks('rpVerify', RP_VERIFY);
 slBuild();
+slBuildGallery();
 slRenderDesign();
 if (TP_BOOT) {
   rpPhotos = TP_BOOT.images.filter(i => i.kind === 'result').map(({ slot, url }) => ({ slot, url }));

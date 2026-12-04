@@ -13,36 +13,25 @@
   .tp-input.rp-imported, .tp-textarea.rp-imported { background:#F1F8FF; }
   .tp-input.rp-imported:not(:focus), .tp-textarea.rp-imported:not(:focus) { border-color:#C5E0F7; }
   #rpImages { max-width:100%; }
-  .sl-upload { margin-top:16px; border-top:1px dashed #E8E4FF; padding-top:12px; }
-  .sl-upload input { max-width:100%; }
-  .sl-upload img { display:block; width:100%; max-width:420px; border-radius:10px; border:1px solid #E8E4FF; margin:10px 0 6px; }
-  .sl-upload img[hidden], .sl-upload button[hidden] { display:none; }
+  .sl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; margin:12px 0; }
+  .sl-slot { border:2px solid #E8E4FF; border-radius:12px; padding:10px; cursor:pointer; min-width:0; }
+  .sl-slot.selected { border-color:var(--c2); background:#F8F6FF; }
+  .sl-slot .tp-field-label { margin-top:0; }
+  .sl-frame { aspect-ratio:16/9; display:flex; align-items:center; justify-content:center; border:1.5px dashed #D5CFF5; border-radius:8px; overflow:hidden; font-size:12.5px; color:#a8a2c4; }
+  .sl-frame img { width:100%; height:100%; object-fit:contain; }
+  .sl-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .sl-actions .tp-clear-btn { padding:5px 10px; font-size:12px; }
   .rp-thumbs { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
   .rp-thumbs figure { margin:0; text-align:center; }
   .rp-thumbs img { width:130px; height:100px; object-fit:cover; border-radius:10px; border:1px solid #E8E4FF; display:block; margin-bottom:4px; }
   .rp-thumbs button { border:none; background:none; color:var(--c2); font-size:12.5px; font-weight:700; cursor:pointer; }
   .rp-actions { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:24px 0; }
-  #rpPrint { display:none; }
 
   @media (max-width:600px) {
     .rp-source { grid-template-columns:1fr; }
   }
-
-  @media print {
-    @page { size:A4; margin:12mm; }
-    body.rp-printing { background:#fff !important; padding:0 !important; margin:0 !important; }
-    body.rp-printing > *:not(#rpPrint) { display:none !important; }
-    body.rp-printing #rpPrint { display:block; color:#000; font-size:10.5pt; line-height:1.55; }
-    #rpPrint h1 { font-size:15pt; margin:0 0 6px; color:#000; }
-    #rpPrint .info { text-align:center; font-weight:700; margin-bottom:8px; }
-    #rpPrint table { width:100%; border-collapse:collapse; table-layout:fixed; }
-    #rpPrint th, #rpPrint td { border:1px solid #000; padding:5px 8px; vertical-align:top; white-space:pre-wrap; word-break:break-word; color:#000; }
-    #rpPrint th { background:#f0f0f0; text-align:center; vertical-align:middle; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-    #rpPrint > table > tbody > tr > th { width:28mm; }
-    #rpPrint table table { margin:4px 0 8px; }
-    #rpPrint img { max-width:48%; max-height:60mm; margin:4px 4px 0 0; }
-  }
 </style>
+{% include 'arcade/_inquiry_sheet_css.html' %}
 
 <!-- 첨부2. GAAT 기반 교과연계 탐구보고서 -->
 <div class="tp-view" id="viewReport" hidden>
@@ -122,11 +111,11 @@
 </div>
 
 <!-- 첨부3. GAAT 기반 탐구 발표자료(ppt) -->
-<div class="tp-view" id="viewSlides"{% if inquiry_teacher %} data-teacher="1"{% endif %} hidden>
+<div class="tp-view" id="viewSlides" hidden>
   <div class="tp-section">
     <div class="tp-step-label">GAAT 기반 탐구 발표자료(PPT)</div>
     <button type="button" class="tp-nav-btn" onclick="slImport()">⬆️ 활동지·보고서에서 가져오기</button>
-    <p class="tp-section-note" style="margin:10px 0 0;">① 디자인을 고르고 ② 슬라이드 7장의 내용을 적은 뒤 ③ 슬라이드별 이미지 프롬프트를 복사해 ChatGPT·Gemini 같은 이미지 생성 AI에 붙여넣어요.</p>
+    <p class="tp-section-note" style="margin:10px 0 0;">① 디자인을 고르고 ② 슬라이드 7장의 내용을 적은 뒤 ③ 슬라이드별 이미지 프롬프트를 복사해 ChatGPT·Gemini 같은 이미지 생성 AI에 붙여넣어요.{% if inquiry_student or inquiry_teacher %} ④ 만든 이미지는 아래쪽 "완성한 슬라이드 이미지 올리기"에 올려요.{% endif %}</p>
   </div>
 
   <div class="tp-section">
@@ -153,9 +142,21 @@
     </div>
   </div>
 
+  {% if inquiry_student or inquiry_teacher %}
+  <div class="tp-section">
+    <div class="tp-step-label">완성한 슬라이드 이미지 올리기</div>
+    <p class="tp-section-note">{% if inquiry_student %}올린 이미지는 저장되고 선생님이 볼 수 있어요.{% else %}선생님 화면은 미리보기만 되고 저장되지 않아요.{% endif %}
+      "파일 선택"을 누르거나, 이미지를 복사한 뒤 "붙여넣기"(또는 칸을 누르고 Ctrl+V)를 하세요.</p>
+    <input type="file" id="slFileInput" accept="image/png,image/jpeg,image/webp" multiple hidden>
+    <button type="button" class="tp-nav-btn" id="slMany">📁 여러 장 한 번에 올리기</button>
+    <div class="sl-grid" id="slGallery"></div>
+    <button type="button" class="tp-nav-btn" id="slMore">＋ 칸 추가</button>
+  </div>
+  {% endif %}
+
   <div class="rp-actions">
     <button type="button" class="tp-mini-generate-btn" onclick="slCopy()">📋 발표자료 내용 전체 복사하기</button>
   </div>
 </div>
 
-<div id="rpPrint"></div>
+<div id="rpPrint" class="rp-sheet rp-print-root"></div>
