@@ -62,20 +62,27 @@ def current_student(request):
 # ── 학생 ──────────────────────────────────────────────
 
 def subject_inquiry(request):
-    """들어온 학생에게는 활동 화면, ?solo=1 은 저장하지 않는 연습 화면, 그 밖에는 입장 화면."""
+    """들어온 학생에게는 활동 화면, ?solo=1 은 저장하지 않는 연습 화면, 그 밖에는 입장 화면.
+
+    선생님은 ?solo=1 로 활동 화면을 둘러보고 예시 입력을 쓸 수 있다.
+    """
+    solo = bool(request.GET.get('solo'))
+    teacher = _is_inquiry_teacher(request)
     student = current_student(request)
-    if student:
+    if student and not (solo and teacher):
         images = [_image_info(img) for img in student.images.all()]
         return render(request, 'arcade/subject_inquiry.html', {
-            'inquiry_student': student,
+            'inquiry_student': student, 'show_example': _is_staff(request),
             'inquiry_boot': {
                 'id': student.pk, 'rev': student.rev, 'data': student.data, 'images': images,
                 'grade': student.grade, 'classNo': student.class_no,
                 'number': student.number, 'name': student.name,
             },
         })
-    if request.GET.get('solo'):
-        return render(request, 'arcade/subject_inquiry.html')
+    if solo:
+        return render(request, 'arcade/subject_inquiry.html', {
+            'inquiry_teacher': teacher, 'show_example': teacher,
+        })
     return render(request, 'arcade/inquiry_entry.html', {'grades': GRADES, 'form': {}})
 
 
@@ -311,6 +318,11 @@ def _external_ids(request):
             if constant_time_compare(stamps[str(t.pk)], _password_stamp(t))]
 
 
+def _is_inquiry_teacher(request):
+    """관리자, 승인된 강사회원, 들어와 있는 외부 강사."""
+    return _is_staff(request) or _is_teacher_account(request.user) or bool(_external_ids(request))
+
+
 def can_manage(request, course):
     if _is_staff(request):
         return True
@@ -349,6 +361,7 @@ def teacher_home(request, error=None):
     external_names = ', '.join(t.name for t in external)
     return render(request, 'arcade/inquiry_teacher.html', {
         'courses': courses, 'is_staff': is_staff, 'grades': GRADES, 'external_names': external_names,
+        'is_teacher': _is_inquiry_teacher(request),
         # 이미 들어와 볼 반이 있는 사람에게는 외부 강사 입력칸을 보이지 않는다.
         'show_login': not is_staff and not external_names and not courses,
         'error': error or flash.get('error'), 'notice': flash.get('notice'),

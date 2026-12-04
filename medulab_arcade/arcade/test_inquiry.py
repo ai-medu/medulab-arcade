@@ -3,6 +3,7 @@ import json
 import shutil
 import tempfile
 
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
@@ -266,6 +267,35 @@ class InquiryTest(TestCase):
         self.assertContains(res, 'aria-checked="true"')
         self.assertContains(res, 'aria-checked="false"')
         self.assertEqual(self.enter()[1].status_code, 302)
+
+    def test_teachers_browse_tool_with_example_button(self):
+        solo = reverse('subject_inquiry') + '?solo=1'
+        home = reverse('inquiry_teacher')
+        teacher_home = f'href="{home}">← 선생님 화면'
+
+        def check(client, is_teacher):
+            res = client.get(solo)
+            for needle in (teacher_home, 'tpExampleBtn', 'const TP_EXAMPLE'):
+                (self.assertContains if is_teacher else self.assertNotContains)(res, needle)
+            (self.assertContains if is_teacher else self.assertNotContains)(client.get(home), '발표자료 보기')
+
+        check(Client(), False)
+        check(self.user('kid', 'student')[1], False)
+        check(self.user('boss', staff=True)[1], True)
+        check(self.user('t1', 'teacher')[1], True)
+
+        outside = InquiryExternalTeacher.objects.create(name='박강사', password=make_password('teach-pass'))
+        outside.courses.add(self.course)
+        guest = Client()
+        guest.post(reverse('inquiry_teacher_login'), {'name': '박강사', 'password': 'teach-pass'})
+        check(guest, True)
+        # 같은 컴퓨터에 학생이 들어와 있어도 선생님은 연습 화면을 보고, 학생에게는 예시 입력이 없다
+        self.enter(client=guest)
+        check(guest, True)
+        self.assertNotContains(guest.get(reverse('subject_inquiry')), 'tpExampleBtn')
+        student, _ = self.enter(number='8', name='이학생')
+        self.assertContains(student.get(solo), '이학생')
+        self.assertNotContains(student.get(solo), 'tpExampleBtn')
 
     def test_teacher_view_escapes_and_labels(self):
         client, _ = self.enter(name='<b>x</b>')

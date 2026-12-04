@@ -5,7 +5,7 @@
 {% block extra_css %}
 {% include 'arcade/_inquiry_pages_css.html' %}
 <style>
-  .iq-top { display:flex; justify-content:flex-end; margin-bottom:10px; }
+  .iq-top { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
   .iq-top .iq-btn { margin-top:0; }
   .iq-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
   .iq-head h2 { margin:0; }
@@ -39,8 +39,11 @@
 
 {% block content %}
 <div class="iq-wrap">
-  {% if is_staff %}
-  <div class="iq-top"><button type="button" class="iq-btn" data-open="iqCreate">＋ 수업 만들기</button></div>
+  {% if is_teacher %}
+  <div class="iq-top">
+    <a class="iq-btn plain" href="{% url 'subject_inquiry' %}?solo=1">📝 활동지·탐구보고서·발표자료 보기</a>
+    {% if is_staff %}<button type="button" class="iq-btn" data-open="iqCreate">＋ 수업 만들기</button>{% endif %}
+  </div>
   {% endif %}
   <h1>👩‍🏫 교과연계탐구 선생님 화면</h1>
   <p class="iq-sub">반을 누르면 접속한 학생과 결과물을 볼 수 있어요.</p>

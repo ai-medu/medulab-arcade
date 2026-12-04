@@ -125,10 +125,11 @@
     <form id="tpLeaveForm" method="post" action="{% url 'inquiry_leave' %}">{% csrf_token %}</form>
     {% else %}
     <span id="tpSaveNote">💾 연습 화면이에요. 이 컴퓨터에만 저장되고 선생님은 볼 수 없어요.</span>
-    <a class="tp-clear-btn" href="{% url 'subject_inquiry' %}">🏫 수업 입장</a>
+    {% if inquiry_teacher %}<a class="tp-clear-btn" href="{% url 'inquiry_teacher' %}">← 선생님 화면</a>
+    {% else %}<a class="tp-clear-btn" href="{% url 'subject_inquiry' %}">🏫 수업 입장</a>{% endif %}
     <button type="button" class="tp-clear-btn" onclick="tpClearAll()">🗑️ 내용 모두 지우기</button>
     {% endif %}
-    {% if user.is_staff %}<button type="button" class="tp-clear-btn" id="tpExampleBtn" onclick="tpFillExample()">🧪 예시 입력 (관리자)</button>{% endif %}
+    {% if show_example %}<button type="button" class="tp-clear-btn" id="tpExampleBtn" onclick="tpFillExample()">🧪 예시 입력 (선생님)</button>{% endif %}
   </div>
 
   <div class="tp-view" id="viewSheet">
@@ -681,5 +682,5 @@ function tpShowToast(msg) {
 </script>
 {% include 'arcade/_inquiry_report_js.html' %}
 {% include 'arcade/_inquiry_autosave_js.html' %}
-{% if user.is_staff %}{% include 'arcade/_inquiry_example_js.html' %}{% endif %}
+{% if show_example %}{% include 'arcade/_inquiry_example_js.html' %}{% endif %}
 {% endblock %}

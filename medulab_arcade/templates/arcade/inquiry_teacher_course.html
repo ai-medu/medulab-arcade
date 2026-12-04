@@ -38,7 +38,10 @@
     <p class="iq-note">10초마다 새로 고쳐져요. 이름을 누르면 활동지·탐구보고서·PPT 이미지를 볼 수 있어요.</p>
   </div>
 
-  <div class="iq-links"><a href="{% url 'inquiry_teacher' %}">← 수업 목록</a></div>
+  <div class="iq-links">
+    <a href="{% url 'inquiry_teacher' %}">← 수업 목록</a>
+    <a href="{% url 'subject_inquiry' %}?solo=1">📝 활동지·탐구보고서·발표자료 보기</a>
+  </div>
 </div>
 {% endblock %}
 
