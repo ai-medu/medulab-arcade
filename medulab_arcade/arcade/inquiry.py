@@ -1,7 +1,6 @@
 """AI활용 교과연계탐구: 학생 입장(학년·반 + 비밀번호), 서버 자동 저장, 강사 화면.
 
-학생은 계정을 만들지 않는다. 학년·반·번호·이름·4자리 비밀번호로 들어오면 그 학년·반이 설정된
-열린 수업에 속하게 되고, 누구인지는 세션에 담는다. 강사 화면은 관리자, 배정된 강사회원, 또는 수업별 강사 비밀번호로 연다.
+수업 한 개는 한 학교의 한 반이다. 학생은 계정 없이 학년·반·번호·이름·4자리 비밀번호로 들어오고, 누구인지는 세션에 담는다. 강사 화면은 관리자, 그 반에 배치된 강사회원, 또는 배치된 외부 강사(이름 + 비밀번호)가 연다.
 """
 import io
 import json
@@ -21,15 +20,17 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.http import require_POST
 
-from .models import InquiryCourse, InquiryImage, InquiryStudent
+from .models import InquiryCourse, InquiryExternalTeacher, InquiryImage, InquiryStudent
 
 GRADES = ['중1', '중2', '중3', '고1', '고2', '고3']
 STUDENT_KEY = 'inquiry_student'
-TEACHER_KEY = 'inquiry_teacher_courses'
-CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'   # 헷갈리는 I·O·0·1 제외
+TEACHER_KEY = 'inquiry_external_teachers'
+FLASH_KEY = 'inquiry_flash'
 TEACHER_TYPES = ('teacher', 'medulab_teacher', 'medulab_staff')
 
-MAX_STUDENTS_PER_COURSE = 600
+MAX_STUDENTS_PER_COURSE = 100
+MAX_CLASS_NO = 30
+MIN_PASSWORD = 6
 MAX_DATA_BYTES = 300 * 1024
 MAX_IMAGE_BYTES = 6 * 1024 * 1024
 MAX_IMAGE_PIXELS = 30_000_000
@@ -42,8 +43,13 @@ ONLINE_WINDOW = timedelta(seconds=90)   # 학생 화면이 30초마다 알려 �
 def _pin_hash(student, pin):
     # 4자리 비밀번호는 느린 해시로도 지켜지지 않고, 백여 명이 한꺼번에 입장하면 서버(1코어)가 밀린다.
     # SECRET_KEY 를 섞은 HMAC 으로 저장하고, 무차별 대입은 잠금으로 막는다.
-    value = f'{student.course_id}:{student.grade}:{student.class_no}:{student.number}:{pin}'
+    value = f'{student.pin_salt}:{pin}'
     return salted_hmac('inquiry.pin', value, algorithm='sha256').hexdigest()
+
+
+def _set_pin(student, pin):
+    student.pin_salt = student.pin_salt or secrets.token_hex(16)
+    student.pin_hash = _pin_hash(student, pin)
 
 
 def current_student(request):
@@ -87,7 +93,7 @@ def enter(request):
         class_no, number = int(form['class_no']), int(form['number'])
     except ValueError:
         return fail('반과 번호는 숫자로 적어 주세요.')
-    if form['grade'] not in GRADES or not 1 <= class_no <= 30 or not 1 <= number <= 60:
+    if form['grade'] not in GRADES or not 1 <= class_no <= MAX_CLASS_NO or not 1 <= number <= 60:
         return fail('학년·반·번호를 다시 확인해 주세요.')
     if not 1 <= len(name) <= 20:
         return fail('이름을 적어 주세요.')
@@ -95,8 +101,7 @@ def enter(request):
     if not (len(pin) == 4 and pin.isascii() and pin.isdigit()):
         return fail('비밀번호는 숫자 4자리예요.')
 
-    matches = [c for c in InquiryCourse.objects.filter(is_open=True)
-               if class_no in c.classes.get(form['grade'], [])]
+    matches = list(InquiryCourse.objects.filter(is_open=True, grade=form['grade'], class_no=class_no))
     if not matches:
         return fail(f"지금 {form['grade']} {class_no}반이 들어갈 수 있는 수업이 없어요. 선생님께 말해 주세요.")
     if len(matches) == 1:
@@ -112,7 +117,7 @@ def enter(request):
         if course.students.count() >= MAX_STUDENTS_PER_COURSE:
             return fail('이 수업은 인원이 가득 찼어요. 선생님께 말해 주세요.')
         student = InquiryStudent(name=name, **key)
-        student.pin_hash = _pin_hash(student, pin)
+        _set_pin(student, pin)
         try:
             with transaction.atomic():
                 student.save()
@@ -129,7 +134,7 @@ def enter(request):
                 student.pin_fail_count, student.locked_until = 0, now + LOCK_TIME
             student.save(update_fields=['pin_fail_count', 'locked_until'])
             return fail('이름이나 비밀번호가 처음 입장할 때와 달라요. 번호도 확인해 주세요.')
-        student.pin_hash = _pin_hash(student, pin)   # 강사가 초기화했으면 이번 것이 새 비밀번호
+        _set_pin(student, pin)   # 강사가 초기화했으면 이번 것이 새 비밀번호
         student.pin_fail_count, student.locked_until = 0, None
 
     student.last_seen = timezone.now()
@@ -288,30 +293,46 @@ def _is_teacher_account(user):
                 and profile.is_approved)
 
 
-def _password_stamp(course):
-    # 세션에 함께 담아, 강사 비밀번호를 바꾸면 이전에 들어온 사람은 다시 입력해야 한다.
-    return salted_hmac('inquiry.teacher', course.teacher_password).hexdigest()
+def _is_staff(request):
+    return bool(request.user.is_authenticated and request.user.is_staff)
+
+
+def _password_stamp(teacher):
+    # 세션에 함께 담아, 비밀번호를 바꾸면 이전에 들어온 사람은 다시 입력해야 한다.
+    return salted_hmac('inquiry.teacher', teacher.password).hexdigest()
+
+
+def _external_ids(request):
+    """이 화면에 들어와 있는 외부 강사들의 pk."""
+    stamps = request.session.get(TEACHER_KEY, {})
+    if not stamps:
+        return []
+    return [t.pk for t in InquiryExternalTeacher.objects.filter(pk__in=[int(k) for k in stamps])
+            if constant_time_compare(stamps[str(t.pk)], _password_stamp(t))]
 
 
 def can_manage(request, course):
-    user = request.user
-    if user.is_authenticated and user.is_staff:
+    if _is_staff(request):
         return True
-    if _is_teacher_account(user) and course.instructors.filter(pk=user.pk).exists():
+    if _is_teacher_account(request.user) and course.instructors.filter(pk=request.user.pk).exists():
         return True
-    stamp = request.session.get(TEACHER_KEY, {}).get(str(course.pk))
-    return bool(course.teacher_password and stamp and constant_time_compare(stamp, _password_stamp(course)))
+    ids = _external_ids(request)
+    return bool(ids) and course.external_teachers.filter(pk__in=ids).exists()
+
+
+def _sorted_courses(courses):
+    return sorted(courses, key=lambda c: (
+        c.title, GRADES.index(c.grade) if c.grade in GRADES else -1, c.class_no))
 
 
 def _my_courses(request):
-    qs = InquiryCourse.objects.all()
-    if request.user.is_authenticated and request.user.is_staff:
-        return list(qs.annotate(student_count=Count('students')))
-    ids = {int(k) for k in request.session.get(TEACHER_KEY, {})}
-    if _is_teacher_account(request.user):
-        ids |= set(request.user.inquiry_courses.values_list('pk', flat=True))
-    courses = qs.filter(pk__in=ids).annotate(student_count=Count('students'))
-    return [c for c in courses if can_manage(request, c)]
+    qs = InquiryCourse.objects.annotate(student_count=Count('students'))
+    if not _is_staff(request):
+        mine = Q(external_teachers__in=_external_ids(request))
+        if _is_teacher_account(request.user):
+            mine |= Q(instructors=request.user)
+        qs = qs.filter(pk__in=InquiryCourse.objects.filter(mine).values('pk'))
+    return _sorted_courses(qs.prefetch_related('instructors__profile', 'external_teachers'))
 
 
 def _teacher_accounts():
@@ -320,160 +341,170 @@ def _teacher_accounts():
     ).select_related('profile').order_by('profile__real_name', 'username')
 
 
-def teacher_home(request, error=None, notice=None):
-    is_staff = request.user.is_authenticated and request.user.is_staff
-    courses = _my_courses(request)
-    for course in courses:
-        course.classes_label = _classes_label(course)
+def teacher_home(request, error=None):
+    is_staff = _is_staff(request)
+    flash = request.session.pop(FLASH_KEY, {})
     return render(request, 'arcade/inquiry_teacher.html', {
-        'class_rows': _class_rows(), 'courses': courses, 'is_staff': is_staff, 'error': error, 'notice': notice,
+        'courses': _my_courses(request), 'is_staff': is_staff, 'grades': GRADES,
+        'error': error or flash.get('error'), 'notice': flash.get('notice'),
         'teachers': _teacher_accounts() if is_staff else [],
     })
 
 
+def _back(request, **flash):
+    """안내를 남기고 선생님 화면으로 돌아간다 (새로고침해도 다시 실행되지 않게)."""
+    request.session[FLASH_KEY] = flash
+    return redirect('inquiry_teacher')
+
+
+def _clean_name(value, limit):
+    return ' '.join(value.split())[:limit]
+
+
 @require_POST
 def teacher_login(request):
-    """계정 없는 외부 강사: 수업 코드 + 수업별 강사 비밀번호."""
-    code = request.POST.get('code', '').strip().upper()
+    """계정 없는 외부 강사: 관리자가 배치하면서 정해 준 이름 + 비밀번호."""
+    name = _clean_name(request.POST.get('name', ''), 20)
     password = request.POST.get('password', '')
-    course = InquiryCourse.objects.filter(code=code).first()
-    wrong = '수업 코드나 강사 비밀번호가 맞지 않아요.'
-    if not course or not course.teacher_password:
+    teacher = InquiryExternalTeacher.objects.filter(name=name).first()
+    wrong = '이름이나 비밀번호가 맞지 않아요.'
+    if not teacher:
         return teacher_home(request, error=wrong)
     now = timezone.now()
-    if course.teacher_locked_until and course.teacher_locked_until > now:
+    if teacher.locked_until and teacher.locked_until > now:
         return teacher_home(request, error='여러 번 틀려서 5분 동안 잠겼어요.')
-    if not check_password(password, course.teacher_password):
-        course.teacher_fail_count += 1
-        if course.teacher_fail_count >= MAX_FAILS:
-            course.teacher_fail_count, course.teacher_locked_until = 0, now + LOCK_TIME
-        course.save(update_fields=['teacher_fail_count', 'teacher_locked_until'])
+    if not check_password(password, teacher.password):
+        teacher.fail_count += 1
+        if teacher.fail_count >= MAX_FAILS:
+            teacher.fail_count, teacher.locked_until = 0, now + LOCK_TIME
+        teacher.save(update_fields=['fail_count', 'locked_until'])
         return teacher_home(request, error=wrong)
-    course.teacher_fail_count, course.teacher_locked_until = 0, None
-    course.save(update_fields=['teacher_fail_count', 'teacher_locked_until'])
+    teacher.fail_count, teacher.locked_until = 0, None
+    teacher.save(update_fields=['fail_count', 'locked_until'])
     allowed = dict(request.session.get(TEACHER_KEY, {}))
-    allowed[str(course.pk)] = _password_stamp(course)
+    allowed[str(teacher.pk)] = _password_stamp(teacher)
     request.session[TEACHER_KEY] = allowed
-    return redirect('inquiry_course', course.pk)
+    return redirect('inquiry_teacher')
 
 
 def _staff_only(view):
     @wraps(view)
     def wrapper(request, *args, **kwargs):
-        if not (request.user.is_authenticated and request.user.is_staff):
+        if not _is_staff(request):
             return HttpResponseForbidden('관리자만 할 수 있어요.')
         return view(request, *args, **kwargs)
     return require_POST(wrapper)
 
 
-def _new_code():
-    while True:
-        code = ''.join(secrets.choice(CODE_LETTERS) for _ in range(6))
-        if not InquiryCourse.objects.filter(code=code).exists():
-            return code
+def _int_in(value, low, high):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if low <= number <= high else None
 
 
-def _parse_numbers(text):
-    """'1,2,5-7' → [1, 2, 5, 6, 7]. 잘못 적었으면 None."""
-    numbers = set()
-    for part in text.replace('~', '-').replace(' ', ',').split(','):
-        if not part:
-            continue
-        first, dash, last = part.partition('-')
-        try:
-            first, last = int(first), int(last if dash else first)
-        except ValueError:
-            return None
-        if not 1 <= first <= last <= 30:
-            return None
-        numbers.update(range(first, last + 1))
-    return sorted(numbers)
-
-
-def _numbers_text(numbers):
-    """[1, 2, 3, 5] → '1-3,5'"""
-    runs = []
-    for n in numbers:
-        if runs and n == runs[-1][1] + 1:
-            runs[-1][1] = n
-        else:
-            runs.append([n, n])
-    return ','.join(str(a) if a == b else f'{a}-{b}' for a, b in runs)
-
-
-def _classes_label(course):
-    return ' · '.join(f'{g} {_numbers_text(course.classes[g])}반' for g in GRADES if course.classes.get(g))
-
-
-def _class_rows(course=None):
-    return [(g, _numbers_text(course.classes.get(g, [])) if course else '') for g in GRADES]
-
-
-def _classes_form(request):
-    """(학년·반, 오류 안내)"""
-    classes = {}
-    for index, grade in enumerate(GRADES):
-        numbers = _parse_numbers(request.POST.get(f'classes_{index}', ''))
-        if numbers is None:
-            return None, f'{grade} 반은 1~30 사이 숫자로 적어 주세요. (예: 1,2,3 또는 1-8)'
-        if numbers:
-            classes[grade] = numbers
-    if not classes:
-        return None, '학생이 들어올 학년·반을 한 개 이상 적어 주세요.'
-    return classes, None
-
-
-def _course_form(request):
-    title = ' '.join(request.POST.get('title', '').split())[:60]
-    password = request.POST.get('password', '').strip()
-    ids = [i for i in request.POST.getlist('instructors') if i.isdigit()]
-    return title, password, _teacher_accounts().filter(pk__in=ids)
+def _drop_unused_teachers():
+    InquiryExternalTeacher.objects.filter(courses__isnull=True).delete()
 
 
 @_staff_only
 def course_create(request):
-    title, password, instructors = _course_form(request)
-    if not title:
-        return teacher_home(request, error='수업 이름을 적어 주세요.')
-    if password and len(password) < 6:
-        return teacher_home(request, error='강사 비밀번호는 6자 이상으로 정해 주세요.')
-    classes, error = _classes_form(request)
-    if error:
-        return teacher_home(request, error=error)
-    course = InquiryCourse.objects.create(
-        title=title, code=_new_code(), classes=classes,
-        teacher_password=make_password(password) if password else '')
-    course.instructors.set(instructors)
-    return redirect('inquiry_course', course.pk)
+    """수업 이름 + 학년 + 반 개수 → 1반부터 그 개수만큼 만든다."""
+    title = _clean_name(request.POST.get('title', ''), 60)
+    grade = request.POST.get('grade', '')
+    count = _int_in(request.POST.get('count'), 1, MAX_CLASS_NO)
+    if not title or grade not in GRADES or not count:
+        return _back(request, error=f'수업 이름, 학년, 반 개수(1~{MAX_CLASS_NO})를 확인해 주세요.')
+    have = set(InquiryCourse.objects.filter(title=title, grade=grade).values_list('class_no', flat=True))
+    new = [InquiryCourse(title=title, grade=grade, class_no=n) for n in range(1, count + 1) if n not in have]
+    if not new:
+        return _back(request, error=f'{title} {grade} 1~{count}반은 이미 모두 있어요.')
+    InquiryCourse.objects.bulk_create(new)
+    skipped = f' (이미 있던 {count - len(new)}개 반은 그대로)' if len(new) < count else ''
+    return _back(request, notice=f'{title} {grade} 반 {len(new)}개를 만들었어요.{skipped}')
 
 
 @_staff_only
 def course_update(request, pk):
     course = get_object_or_404(InquiryCourse, pk=pk)
-    title, password, instructors = _course_form(request)
-    if password and len(password) < 6:
-        return course_page(request, pk, error='강사 비밀번호는 6자 이상이어야 해서 저장하지 않았어요.')
-    classes, error = _classes_form(request)
-    if error:
-        return course_page(request, pk, error=f'저장하지 않았어요. {error}')
-    course.classes = classes
-    course.title = title or course.title
+    title = _clean_name(request.POST.get('title', ''), 60)
+    grade = request.POST.get('grade', '')
+    class_no = _int_in(request.POST.get('class_no'), 1, MAX_CLASS_NO)
+    if not title or grade not in GRADES or not class_no:
+        return _back(request, error='저장하지 않았어요. 수업 이름, 학년, 반을 확인해 주세요.')
+    if InquiryCourse.objects.filter(title=title, grade=grade, class_no=class_no).exclude(pk=pk).exists():
+        return _back(request, error=f'저장하지 않았어요. {title} {grade} {class_no}반이 이미 있어요.')
+    course.title, course.grade, course.class_no = title, grade, class_no
     course.is_open = bool(request.POST.get('is_open'))
-    if request.POST.get('clear_password'):
-        course.teacher_password = ''
-    elif password:
-        course.teacher_password = make_password(password)
-        course.teacher_fail_count, course.teacher_locked_until = 0, None
-    course.save()
-    course.instructors.set(instructors)
-    return redirect('inquiry_course', course.pk)
+    with transaction.atomic():
+        course.save()
+        course.students.update(grade=grade, class_no=class_no)   # 학생도 바뀐 학년·반으로 들어온다
+    return _back(request, notice=f'{course.label} 저장했어요.')
+
+
+def _selected_courses(request):
+    ids = [i for i in request.POST.getlist('courses') if i.isdigit()]
+    return list(InquiryCourse.objects.filter(pk__in=ids))
 
 
 @_staff_only
-def course_delete(request, pk):
+def courses_delete(request):
+    courses = _selected_courses(request)
+    if not courses:
+        return _back(request, error='지울 반을 먼저 골라 주세요.')
+    InquiryCourse.objects.filter(pk__in=[c.pk for c in courses]).delete()
+    _drop_unused_teachers()
+    return _back(request, notice=f'{len(courses)}개 반을 지웠어요.')
+
+
+@_staff_only
+def courses_assign(request):
+    """고른 반들에 강사를 더 배치한다 (원래 배치된 강사는 그대로)."""
+    courses = _selected_courses(request)
+    if not courses:
+        return _back(request, error='강사를 배치할 반을 먼저 골라 주세요.')
+    ids = [i for i in request.POST.getlist('instructors') if i.isdigit()]
+    accounts = list(_teacher_accounts().filter(pk__in=ids))
+    name = _clean_name(request.POST.get('external_name', ''), 20)
+    password = request.POST.get('external_password', '').strip()
+    external, changed = None, False
+    if name or password:
+        if not name:
+            return _back(request, error='외부 강사 이름을 적어 주세요.')
+        external = InquiryExternalTeacher.objects.filter(name=name).first()
+        if password and len(password) < MIN_PASSWORD:
+            return _back(request, error=f'외부 강사 비밀번호는 {MIN_PASSWORD}자 이상으로 정해 주세요.')
+        if not external and not password:
+            return _back(request, error='처음 배치하는 외부 강사는 비밀번호도 정해 주세요.')
+        if password:
+            changed = bool(external) and not check_password(password, external.password)
+            external = external or InquiryExternalTeacher(name=name)
+            external.password = make_password(password)
+            external.fail_count, external.locked_until = 0, None
+    if not accounts and not external:
+        return _back(request, error='배치할 강사를 골라 주세요.')
+    with transaction.atomic():
+        if external:
+            external.save()
+            external.courses.add(*courses)
+        for course in courses:
+            course.instructors.add(*accounts)
+    note = f' {name} 강사의 비밀번호는 새 것으로 바뀌었어요.' if changed else ''
+    return _back(request, notice=f'{len(courses)}개 반에 강사를 배치했어요.{note}')
+
+
+@_staff_only
+def course_unassign(request, pk):
     course = get_object_or_404(InquiryCourse, pk=pk)
-    course.delete()
-    return redirect('inquiry_teacher')
+    account = request.POST.get('account', '')
+    external = request.POST.get('external', '')
+    if account.isdigit():
+        course.instructors.remove(int(account))
+    elif external.isdigit():
+        course.external_teachers.remove(int(external))
+        _drop_unused_teachers()
+    return _back(request, notice=f'{course.label} 강사 배치를 뺐어요.')
 
 
 def _managed_course(request, pk):
@@ -481,17 +512,12 @@ def _managed_course(request, pk):
     return course if can_manage(request, course) else None
 
 
-def course_page(request, pk, error=None):
+def course_page(request, pk):
     course = _managed_course(request, pk)
     if not course:
         return redirect('inquiry_teacher')
-    is_staff = request.user.is_authenticated and request.user.is_staff
     return render(request, 'arcade/inquiry_teacher_course.html', {
-        'course': course, 'is_staff': is_staff, 'error': error,
-        'classes_label': _classes_label(course), 'class_rows': _class_rows(course),
-        'teachers': _teacher_accounts() if is_staff else [],
-        'assigned': set(course.instructors.values_list('pk', flat=True)),
-        'entry_url': request.build_absolute_uri(reverse('subject_inquiry')),
+        'course': course, 'entry_url': request.build_absolute_uri(reverse('subject_inquiry')),
     })
 
 
@@ -502,10 +528,9 @@ def course_status(request, pk):
         return JsonResponse({'ok': False}, status=403)
     since = timezone.now() - ONLINE_WINDOW
     students = course.students.defer('data').annotate(
-        slides=Count('images', filter=Q(images__kind='slide')))
-    classes = [[g, n] for g in GRADES for n in course.classes.get(g, [])]
-    return JsonResponse({'ok': True, 'classes': classes, 'students': [{
-        'id': s.pk, 'grade': s.grade, 'classNo': s.class_no, 'number': s.number, 'name': s.name,
+        slides=Count('images', filter=Q(images__kind='slide'))).order_by('number')
+    return JsonResponse({'ok': True, 'students': [{
+        'id': s.pk, 'number': s.number, 'name': s.name,
         'online': bool(s.last_seen and s.last_seen >= since),
         'step': s.step, 'sheet': s.sheet_filled, 'report': s.report_filled, 'slides': s.slides,
     } for s in students]})
@@ -597,12 +622,10 @@ def student_delete(request, pk):
 
 
 @require_POST
-def class_delete(request, pk):
+def students_clear(request, pk):
+    """반은 두고 학생 자료만 모두 지운다."""
     course = _managed_course(request, pk)
     if not course:
         return HttpResponseForbidden('권한이 없어요.')
-    grade, class_no = request.POST.get('grade', ''), request.POST.get('class_no', '')
-    if grade not in GRADES or not class_no.isdigit():
-        return course_page(request, pk, error='지울 반을 먼저 골라 주세요.')
-    course.students.filter(grade=grade, class_no=int(class_no)).delete()
+    course.students.all().delete()
     return redirect('inquiry_course', pk)

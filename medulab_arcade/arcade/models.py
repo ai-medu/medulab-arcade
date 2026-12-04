@@ -2048,23 +2048,44 @@ def _inquiry_image_path(instance, filename):
 
 
 class InquiryCourse(models.Model):
+    """수업 한 개 = 학교(수업 이름)의 한 반."""
     title = models.CharField('수업 이름', max_length=60)
-    code = models.CharField('수업 코드', max_length=6, unique=True)   # 외부 강사 입장에 쓴다
-    classes = models.JSONField('대상 학년·반', default=dict, blank=True)   # {"중2": [1, 2, 3]}
-    teacher_password = models.CharField('외부 강사 비밀번호(해시)', max_length=128, blank=True)
+    grade = models.CharField('학년', max_length=4, blank=True)
+    class_no = models.PositiveSmallIntegerField('반', default=0)
     instructors = models.ManyToManyField(User, blank=True, related_name='inquiry_courses', verbose_name='배정 강사')
     is_open = models.BooleanField('학생 입장 허용', default=True)
-    teacher_fail_count = models.PositiveSmallIntegerField(default=0)
-    teacher_locked_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name = '교과연계탐구 수업'
         verbose_name_plural = '교과연계탐구 수업'
-        ordering = ['-created_at']
+        ordering = ['title', 'grade', 'class_no']
+
+    @property
+    def label(self):
+        if not self.grade:
+            return f'{self.title} (학년·반 미설정)'
+        return f'{self.title} {self.grade} {self.class_no}반'
 
     def __str__(self):
-        return f'{self.title} ({self.code})'
+        return self.label
+
+
+class InquiryExternalTeacher(models.Model):
+    """계정 없는 외부 강사. 이름과 비밀번호로 들어와 배치된 반만 본다."""
+    name = models.CharField('이름', max_length=20, unique=True)
+    password = models.CharField('비밀번호(해시)', max_length=128)
+    courses = models.ManyToManyField(InquiryCourse, blank=True, related_name='external_teachers')
+    fail_count = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = '교과연계탐구 외부강사'
+        verbose_name_plural = '교과연계탐구 외부강사'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
 
 
 class InquiryStudent(models.Model):
@@ -2073,6 +2094,7 @@ class InquiryStudent(models.Model):
     class_no = models.PositiveSmallIntegerField('반')
     number = models.PositiveSmallIntegerField('번호')
     name = models.CharField('이름', max_length=20)
+    pin_salt = models.CharField(max_length=32, blank=True)
     pin_hash = models.CharField(max_length=64, blank=True)   # 비어 있으면 다음 입장 때 새로 정한다
     pin_fail_count = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)

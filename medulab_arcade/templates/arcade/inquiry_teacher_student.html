@@ -23,7 +23,7 @@
   {% if request.GET.reset %}<div class="iq-notice">비밀번호를 초기화했어요. 학생이 다음에 입장할 때 적는 4자리가 새 비밀번호가 돼요.</div>{% endif %}
 
   <div class="iq-actions" style="justify-content:center; margin-bottom:16px;">
-    <a class="iq-btn plain" href="{% url 'inquiry_course' course.pk %}?group={{ student.grade|urlencode }}-{{ student.class_no }}">← 반 목록</a>
+    <a class="iq-btn plain" href="{% url 'inquiry_course' course.pk %}">← 반 목록</a>
     <button type="button" class="iq-btn plain" onclick="location.reload()">🔄 새로 보기</button>
     <form method="post" action="{% url 'inquiry_reset_pin' student.pk %}">{% csrf_token %}<button type="submit" class="iq-btn plain">🔑 비밀번호 초기화</button></form>
     <form method="post" action="{% url 'inquiry_student_delete' student.pk %}" onsubmit="return confirm('이 학생의 자료와 그림을 모두 지울까요? 되돌릴 수 없어요.');">{% csrf_token %}<button type="submit" class="iq-btn danger">🗑️ 학생 삭제</button></form>
