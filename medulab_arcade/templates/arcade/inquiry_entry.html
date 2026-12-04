@@ -7,19 +7,17 @@
 {% block content %}
 <div class="iq-wrap narrow">
   <h1>📚 AI활용 교과연계탐구</h1>
-  <p class="iq-sub">학년·반·번호와 이름을 적고 들어오세요.</p>
+  <p class="iq-sub">수업 이름(학교)을 고르고, 학년·반·번호와 이름을 적고 들어오세요.</p>
 
   {% if error %}<div class="iq-error" role="alert">{{ error }}</div>{% endif %}
 
   <form class="iq-card" method="post" action="{% url 'inquiry_enter' %}" autocomplete="off">
     {% csrf_token %}
-    {% if choices %}
-    <label for="course">수업</label>
-    <select id="course" name="course" required>
-      <option value="">수업을 골라 주세요</option>
-      {% for c in choices %}<option value="{{ c.pk }}">{{ c.title }}</option>{% endfor %}
+    <label for="title">수업 이름 (학교)</label>
+    <select id="title" name="title" required>
+      <option value="">{% if titles %}우리 학교(수업)를 골라 주세요{% else %}지금 열린 수업이 없어요{% endif %}</option>
+      {% for t in titles %}<option value="{{ t }}"{% if form.title == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
     </select>
-    {% endif %}
 
     <div class="iq-row">
       <div>

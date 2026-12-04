@@ -83,17 +83,23 @@ def subject_inquiry(request):
         return render(request, 'arcade/subject_inquiry.html', {
             'inquiry_teacher': teacher, 'show_example': teacher,
         })
-    return render(request, 'arcade/inquiry_entry.html', {'grades': GRADES, 'form': {}})
+    return _entry_page(request)
+
+
+def _entry_page(request, form=None, error=''):
+    titles = (InquiryCourse.objects.filter(is_open=True)
+              .order_by('title').values_list('title', flat=True).distinct())
+    return render(request, 'arcade/inquiry_entry.html', {
+        'grades': GRADES, 'titles': list(titles), 'form': form or {}, 'error': error,
+    })
 
 
 @require_POST
 def enter(request):
-    form = {k: request.POST.get(k, '').strip() for k in ('course', 'grade', 'class_no', 'number', 'name', 'pin')}
+    form = {k: request.POST.get(k, '').strip() for k in ('title', 'grade', 'class_no', 'number', 'name', 'pin')}
 
-    def fail(message, choices=()):
-        return render(request, 'arcade/inquiry_entry.html', {
-            'grades': GRADES, 'form': {**form, 'pin': ''}, 'error': message, 'choices': choices,
-        })
+    def fail(message):
+        return _entry_page(request, {**form, 'pin': ''}, message)
 
     name = ' '.join(form['name'].split())
     try:
@@ -108,15 +114,13 @@ def enter(request):
     if not (len(pin) == 4 and pin.isascii() and pin.isdigit()):
         return fail('비밀번호는 숫자 4자리예요.')
 
-    matches = list(InquiryCourse.objects.filter(is_open=True, grade=form['grade'], class_no=class_no))
-    if not matches:
-        return fail(f"지금 {form['grade']} {class_no}반이 들어갈 수 있는 수업이 없어요. 선생님께 말해 주세요.")
-    if len(matches) == 1:
-        course = matches[0]
-    else:   # 같은 학년·반의 수업이 함께 열려 있으면 학생이 고른다
-        course = next((c for c in matches if str(c.pk) == form['course']), None)
-        if not course:
-            return fail('같은 학년·반 수업이 여러 개 열려 있어요. 수업을 고르고 비밀번호를 다시 적어 주세요.', matches)
+    # 학년·반만으로는 다른 학교 수업에 들어갈 수 있어, 수업 이름(학교)까지 맞아야 한다.
+    if not form['title']:
+        return fail('수업 이름(학교)을 골라 주세요.')
+    course = InquiryCourse.objects.filter(
+        is_open=True, title=form['title'], grade=form['grade'], class_no=class_no).first()
+    if not course:
+        return fail(f"지금 {form['title']} {form['grade']} {class_no}반은 들어갈 수 없어요. 선생님께 말해 주세요.")
 
     key = {'course': course, 'grade': form['grade'], 'class_no': class_no, 'number': number}
     student = InquiryStudent.objects.filter(**key).first()

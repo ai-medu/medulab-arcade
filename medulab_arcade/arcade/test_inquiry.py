@@ -33,7 +33,7 @@ class InquiryTest(TestCase):
 
     def enter(self, client=None, **over):
         client = client or Client()
-        data = {'grade': '중2', 'class_no': '3', 'number': '7', 'name': '김학생', 'pin': '1234'}
+        data = {'title': '캠프', 'grade': '중2', 'class_no': '3', 'number': '7', 'name': '김학생', 'pin': '1234'}
         data.update(over)
         return client, client.post(reverse('inquiry_enter'), data)
 
@@ -69,23 +69,31 @@ class InquiryTest(TestCase):
         self.assertEqual(InquiryStudent.objects.count(), 1)
 
     def test_bad_entry_and_closed_course(self):
-        self.assertContains(self.enter(class_no='5')[1], '들어갈 수 있는 수업이 없어요')
-        self.assertContains(self.enter(grade='중1')[1], '들어갈 수 있는 수업이 없어요')
+        self.assertContains(self.enter(class_no='5')[1], '들어갈 수 없어요')
+        self.assertContains(self.enter(grade='중1')[1], '들어갈 수 없어요')
+        self.assertContains(self.enter(title='없는 학교')[1], '들어갈 수 없어요')
+        self.assertContains(self.enter(title='')[1], '골라 주세요')
         self.assertContains(self.enter(class_no='99')[1], '다시 확인')
         self.assertContains(self.enter(pin='12ab')[1], '숫자 4자리')
         self.course.is_open = False
         self.course.save()
-        self.assertContains(self.enter()[1], '들어갈 수 있는 수업이 없어요')
+        self.assertContains(self.enter()[1], '들어갈 수 없어요')
         self.assertEqual(InquiryStudent.objects.count(), 0)
 
-    def test_same_class_in_two_open_courses_asks_which(self):
+    def test_course_name_decides_which_class(self):
         other = InquiryCourse.objects.create(title='다른 학교', grade='중2', class_no=3)
-        res = self.enter()[1]
-        self.assertContains(res, '수업을 골라 주세요')
-        self.assertContains(res, '다른 학교')
-        self.assertEqual(InquiryStudent.objects.count(), 0)
-        self.assertEqual(self.enter(course=str(other.pk))[1].status_code, 302)
+        InquiryCourse.objects.create(title='닫힌 학교', grade='중2', class_no=3, is_open=False)
+        page = Client().get(reverse('subject_inquiry'))
+        self.assertContains(page, '<option value="캠프">')
+        self.assertContains(page, '<option value="다른 학교">')
+        self.assertNotContains(page, '닫힌 학교')
+        self.assertEqual(self.enter(title='다른 학교')[1].status_code, 302)
         self.assertEqual(InquiryStudent.objects.get().course, other)
+        # 내 학교 입장이 꺼져 있으면 같은 학년·반의 다른 학교로 들어가지 않는다
+        self.course.is_open = False
+        self.course.save()
+        self.assertContains(self.enter(number='8')[1], '들어갈 수 없어요')
+        self.assertEqual(InquiryStudent.objects.count(), 1)
 
     def test_save_conflict_and_other_student(self):
         client, _ = self.enter()
@@ -244,7 +252,7 @@ class InquiryTest(TestCase):
         student.refresh_from_db()
         self.assertEqual((self.course.label, student.grade, student.class_no), ('새 이름 중3 8반', '중3', 8))
         # 반을 고친 뒤에도 같은 비밀번호로 들어온다
-        self.assertEqual(self.enter(grade='중3', class_no='8')[1].status_code, 302)
+        self.assertEqual(self.enter(title='새 이름', grade='중3', class_no='8')[1].status_code, 302)
         self.assertEqual(InquiryStudent.objects.count(), 1)
 
         boss.post(reverse('inquiry_students_clear', args=[self.course.pk]))
@@ -262,7 +270,7 @@ class InquiryTest(TestCase):
         self.assertEqual(other_client.post(url, {'courses': both, 'is_open': '0'}).status_code, 403)
         self.assertContains(boss.post(url, {'is_open': '0'}, follow=True), '먼저 골라')
         self.assertContains(boss.post(url, {'courses': both, 'is_open': '0'}, follow=True), '2개 반의 학생 입장을 껐어요')
-        self.assertContains(self.enter()[1], '들어갈 수 있는 수업이 없어요')
+        self.assertContains(self.enter()[1], '들어갈 수 없어요')
         res = boss.post(url, {'courses': [self.course.pk], 'is_open': '1'}, follow=True)
         self.assertContains(res, 'aria-checked="true"')
         self.assertContains(res, 'aria-checked="false"')
