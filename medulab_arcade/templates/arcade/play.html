@@ -302,7 +302,19 @@ function toggleFullscreen() {
     } else {
         document.exitFullscreen();
     }
+    focusGame();
 }
+
+// 전체화면 버튼에 선택이 남으면 스페이스·엔터가 버튼을 다시 눌러 버리므로, 선택을 게임으로 넘긴다
+function focusGame() {
+    const button = document.querySelector('.fullscreen-btn');
+    if (button) button.blur();
+    const frame = document.getElementById('projectFrame');
+    if (!frame) return;
+    frame.focus({ preventScroll: true });
+    try { frame.contentWindow.focus(); } catch (error) {}
+}
+document.addEventListener('fullscreenchange', focusGame);
 
 function fitProjectFrame() {
     const wrap = document.getElementById('gameWrap');
