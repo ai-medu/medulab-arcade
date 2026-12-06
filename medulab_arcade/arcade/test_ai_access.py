@@ -51,3 +51,10 @@ class AIToolAccessTests(TestCase):
         bad = self.client.post(reverse('ai_prompts_access'), data='{"key":"nope","mode":"private"}',
                                content_type='application/json')
         self.assertEqual(bad.status_code, 400)
+
+    def test_setting_selects_are_on_each_card_for_staff_only(self):
+        self.assertNotContains(self.client.get(reverse('ai_prompts')), 'apSaveAccess')
+        self.client.force_login(self.staff)
+        hub = self.client.get(reverse('ai_prompts'))
+        self.assertContains(hub, 'data-key="ai_explorer"')
+        self.assertContains(hub, 'data-key="mug_cup_maker"')
