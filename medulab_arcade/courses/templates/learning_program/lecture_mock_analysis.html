@@ -49,6 +49,21 @@
     .ma .qtext { max-width: 460px; line-height: 1.5; }
     .ma .ans { color: #15803d; font-weight: 700; }
     .ma-note { font-size: 13px; margin-top: 10px; }
+    .qlist { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; }
+    .q { border: 1px solid var(--border); border-left: 5px solid #94a3b8; border-radius: 12px; padding: 12px 14px; background: var(--bg-card); }
+    .q.q-hi { border-left-color: #16a34a; } .q.q-mid { border-left-color: #f59e0b; } .q.q-lo { border-left-color: #dc2626; background: rgba(220, 38, 38, .04); }
+    .q-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .q-no { font-size: 18px; font-weight: 900; }
+    .q-rate { margin-left: auto; text-align: right; min-width: 120px; }
+    .q-rate b { font-size: 22px; } .q-rate .bar { margin-left: auto; max-width: 120px; height: 6px; }
+    .q-text { margin: 8px 0; font-size: 13px; line-height: 1.55; color: var(--text-secondary); }
+    .q-text summary { color: var(--text-secondary); font-weight: 500; }
+    .q-text div { margin-top: 6px; color: var(--text-primary); }
+    .q-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; font-size: 13px; }
+    .q-lab { display: block; font-size: 11px; font-weight: 800; color: var(--text-secondary); margin-bottom: 2px; }
+    .q-names span { display: inline-block; margin: 2px 4px 0 0; padding: 1px 8px; border-radius: 999px; background: rgba(220, 38, 38, .12); color: #b91c1c; font-weight: 700; }
+    .q-gain { margin-top: 10px; padding: 7px 10px; border-radius: 8px; background: rgba(245, 158, 11, .14); font-size: 13px; }
+    @media (max-width: 520px) { .qlist { grid-template-columns: 1fr; } .q-grid { grid-template-columns: 1fr; } }
     .ma-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--text-secondary); margin: -4px 0 12px; }
     .ma-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
     .ma-st td { vertical-align: middle; }
@@ -135,30 +150,40 @@
 
     <div class="ma-card">
         <h2>📝 문항별 분석</h2>
-        <div class="ma-scroll">
-        <table>
-            <thead><tr><th>번호</th><th>영역</th><th>문제</th><th>배점</th><th style="min-width:140px">정답률</th><th>오답</th><th>정답</th><th>많이 나온 오답</th><th>합격 도움</th></tr></thead>
-            <tbody>
-            {% for q in data.questions %}
-                <tr>
-                    <td><b>{{ q.number }}</b></td>
-                    <td><span class="skill">{{ q.skill }}</span></td>
-                    <td class="qtext"><details><summary>{{ q.text|truncatechars:70 }}</summary><div style="margin-top:6px">{{ q.text }}</div></details></td>
-                    <td>{{ q.points|floatformat:"-1" }}</td>
-                    <td>{% if q.rate is None %}<span class="muted">-</span>{% else %}<b class="{% if q.rate >= 85 %}rate-hi{% elif q.rate >= 60 %}rate-mid{% else %}rate-lo{% endif %}">{{ q.rate }}%</b>
-                        <div class="bar"><i style="width:{{ q.rate }}%" class="{% if q.rate >= 85 %}bg-hi{% elif q.rate >= 60 %}bg-mid{% else %}bg-lo{% endif %}"></i></div>{% endif %}</td>
-                    <td>{% if q.wrong %}<details><summary>{{ q.wrong }}명</summary>{{ q.wrong_names|join:", " }}</details>{% else %}<span class="muted">0명</span>{% endif %}</td>
-                    <td class="ans">{{ q.answer }}</td>
-                    <td>{% for text, n in q.top_wrong %}<div>‘{{ text|truncatechars:40 }}’ <small>{{ n }}명</small></div>{% empty %}<span class="muted">-</span>{% endfor %}</td>
-                    <td>{% if q.near_gain %}<b class="rate-mid">{{ q.near_gain }}명</b> <small>이 문제로 합격선</small>{% else %}<span class="muted">-</span>{% endif %}</td>
-                </tr>
-            {% empty %}
-                <tr><td colspan="9">이 모의고사에서 문항을 찾을 수 없어요.</td></tr>
-            {% endfor %}
-            </tbody>
-        </table>
+        <div class="ma-legend">
+            <span><i class="bg-hi"></i>정답률 85%↑ 잘 풀었어요</span>
+            <span><i class="bg-mid"></i>60~84%</span>
+            <span><i class="bg-lo"></i>60% 미만 · 다시 짚어 주세요</span>
         </div>
-        <div class="ma-note muted">정답률은 이 코드에서 제출한 학생 기준이에요. ‘합격 도움’은 60~79점 학생이 그 문제만 맞혔다면 80점 이상이 됐을 학생 수예요.</div>
+        <div class="qlist">
+        {% for q in data.questions %}
+            <div class="q {% if q.rate is None %}q-none{% elif q.rate >= 85 %}q-hi{% elif q.rate >= 60 %}q-mid{% else %}q-lo{% endif %}">
+                <div class="q-head">
+                    <span class="q-no">{{ q.number }}번</span>
+                    <span class="skill">{{ q.skill }}</span>
+                    <small class="muted">{{ q.points|floatformat:"-1" }}점</small>
+                    <span class="q-rate">
+                        {% if q.rate is None %}<span class="muted">-</span>
+                        {% else %}<b class="{% if q.rate >= 85 %}rate-hi{% elif q.rate >= 60 %}rate-mid{% else %}rate-lo{% endif %}">{{ q.rate }}%</b>
+                        <small class="muted">정답 {{ q.correct }} / 오답 {{ q.wrong }}</small>
+                        <div class="bar"><i style="width:{{ q.rate }}%" class="{% if q.rate >= 85 %}bg-hi{% elif q.rate >= 60 %}bg-mid{% else %}bg-lo{% endif %}"></i></div>{% endif %}
+                    </span>
+                </div>
+                <details class="q-text"><summary>{{ q.text|truncatechars:80 }}</summary><div>{{ q.text }}</div></details>
+                <div class="q-grid">
+                    <div><span class="q-lab">정답</span><span class="ans">{{ q.answer }}</span></div>
+                    <div><span class="q-lab">많이 나온 오답</span>
+                        {% for text, n in q.top_wrong %}<div>‘{{ text|truncatechars:40 }}’ <small class="muted">{{ n }}명</small></div>{% empty %}<span class="muted">없음</span>{% endfor %}</div>
+                    <div><span class="q-lab">틀린 학생</span>
+                        {% if q.wrong %}<details><summary>{{ q.wrong }}명 보기</summary><div class="q-names">{% for n in q.wrong_names %}<span>{{ n }}</span>{% endfor %}</div></details>{% else %}<span class="rate-hi"><b>✓ 모두 정답</b></span>{% endif %}</div>
+                </div>
+                {% if q.near_gain %}<div class="q-gain">🎯 60~79점 학생 <b>{{ q.near_gain }}명</b>이 이 문제만 맞혔어도 합격선(80점)이었어요</div>{% endif %}
+            </div>
+        {% empty %}
+            <div class="muted">이 모의고사에서 문항을 찾을 수 없어요.</div>
+        {% endfor %}
+        </div>
+        <div class="ma-note muted">정답률은 이 코드에서 제출한 학생 기준이에요. 🎯 표시는 60~79점 학생이 그 문제만 맞혔다면 80점 이상이 됐을 학생 수예요.</div>
     </div>
 
     <div class="ma-card">
