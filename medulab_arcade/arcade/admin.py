@@ -2,7 +2,7 @@ from django import forms
 from django.contrib import admin
 from .models import YoutubeVideo
 from django.utils import timezone
-from .models import NotificationLog, Badge, Bookmark, Category, Like, Project, ScheduleAttachment, ScheduleEvent, UserBadge, UserProfile, Notice, Award, Certification, CertInfo, CompetitionType, NavItem
+from .models import NotificationLog, Badge, Bookmark, Category, Like, Project, ScheduleAttachment, ScheduleEvent, UserBadge, UserProfile, Notice, Award, Certification, CertInfo, CompetitionType, NavItem, ProjectScore
 
 
 BADGE_CRITERIA_HELP = (
@@ -228,3 +228,11 @@ class YoutubeVideoAdmin(admin.ModelAdmin):
     list_display = ('title', 'is_short', 'published_at', 'is_excluded')
     list_filter = ('is_short', 'is_excluded')
     search_fields = ('title', 'video_id')
+
+
+@admin.register(ProjectScore)
+class ProjectScoreAdmin(admin.ModelAdmin):
+    list_display = ('project', 'user', 'score', 'updated_at')
+    list_filter = ('project',)
+    search_fields = ('user__username', 'project__title')
+    ordering = ('project', '-score')

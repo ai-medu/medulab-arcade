@@ -2,6 +2,7 @@ from django.urls import path, re_path
 from . import views, special_lecture, meducode, meducode_tts, meducode_settings, meducode_examples, absence_report, absence_policy, admin_messages, admin_notify, aice_info
 from . import youtube_views
 from . import inquiry
+from . import play_scores
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -108,6 +109,7 @@ urlpatterns = [
     path('tools/channel-branding/', views.channel_branding, name='channel_branding'),
     path('api/channel-branding-draft/save/', views.api_channel_branding_draft_save, name='api_channel_branding_draft_save'),
     re_path(r'^play/(?P<slug>[-\w]+)/$', views.play, name='play'),
+    re_path(r'^play/(?P<slug>[-\w]+)/scores/$', play_scores.project_scores, name='project_scores'),
     path('upload/', views.upload, name='upload'),
     path('schedule/', views.schedule_view, name='schedule'),
     path('schedule/timetable/', views.timetable_view, name='timetable'),

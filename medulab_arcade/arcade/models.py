@@ -907,6 +907,23 @@ class Bookmark(models.Model):
         verbose_name_plural = '즐겨찾기'
 
 
+class ProjectScore(models.Model):
+    """플레이존 게임의 공유 순위표: 로그인한 회원마다 작품별 최고 기록 하나(높을수록 좋음)"""
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='scores')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project_scores')
+    score = models.FloatField('최고 기록')
+    updated_at = models.DateTimeField('기록 갱신일', auto_now=True)
+
+    class Meta:
+        unique_together = ('project', 'user')
+        ordering = ['-score', 'updated_at']
+        verbose_name = '게임 순위 기록'
+        verbose_name_plural = '게임 순위 기록'
+
+    def __str__(self):
+        return f'{self.project.title} - {self.user.username}: {self.score}'
+
+
 class Notice(models.Model):
     title = models.CharField('제목', max_length=200)
     content = models.TextField('내용')
