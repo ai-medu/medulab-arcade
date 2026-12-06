@@ -333,6 +333,17 @@ def code_list(request):
                 lecture.teachers.set(d["teachers"])
                 messages.success(request, f"'{lecture.code}' 코드를 수정했어요.")
                 return redirect("lecture_code_list")
+        elif action == "set_teachers":                       # 목록의 '담당 강사' 칸에서 바로 배정
+            lecture = LectureCode.objects.filter(pk=request.POST.get("id") or 0).first()
+            if lecture is None:
+                messages.warning(request, "코드를 찾을 수 없어요.")
+            else:
+                picked = [i for i in request.POST.getlist("teachers") if i.isdigit()]
+                lecture.teachers.set(teacher_candidates().filter(pk__in=picked))
+                names = ", ".join(t.profile.display_name for t in lecture.teachers.select_related("profile"))
+                messages.success(request, f"'{lecture.code}' 담당 강사: {names}" if names
+                                 else f"'{lecture.code}' 담당 강사를 비웠어요.")
+            return redirect("lecture_code_list")
         elif action.startswith(("toggle:", "delete:")):      # 코드 한 줄의 켜기/끄기, 삭제 버튼
             kind, _, pk = action.partition(":")
             lecture = (LectureCode.objects.filter(pk=pk).annotate(n=Count("guests")).first()

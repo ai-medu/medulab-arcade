@@ -207,6 +207,25 @@ class LectureTeacherTests(TestCase):
         self.assertEqual(list(good.lecture_codes_taught.all()), [self.a])
         self.assertContains(self.client.get(reverse('lecture_code_detail', args=[self.a.id])), '좋은강사')
 
+    def test_admin_sets_teachers_directly_from_the_list_row(self):
+        one, two = self.user('강사하나', 'teacher'), self.user('강사둘', 'medulab_teacher')
+        student = self.user('학생', 'medulab_member')
+        self.client.force_login(self.admin)
+        url = reverse('lecture_code_list')
+        self.assertContains(self.client.get(url), '+ 강사 배정')
+        self.client.post(url, {'action': 'set_teachers', 'id': self.a.id, 'teachers': [one.id, two.id, student.id]})
+        self.assertEqual(set(self.a.teachers.all()), {one, two})        # 학생은 걸러진다
+        self.client.post(url, {'action': 'set_teachers', 'id': self.a.id, 'teachers': [two.id]})
+        self.assertEqual(list(self.a.teachers.all()), [two])
+        self.client.post(url, {'action': 'set_teachers', 'id': self.a.id})
+        self.assertFalse(self.a.teachers.exists())                       # 모두 풀면 비운다
+
+    def test_teacher_cannot_set_teachers(self):
+        t = self.user('강사1', 'medulab_teacher')
+        self.client.force_login(t)
+        self.client.post(reverse('lecture_code_list'), {'action': 'set_teachers', 'id': self.a.id, 'teachers': [t.id]})
+        self.assertFalse(self.a.teachers.exists())
+
 
 class LectureCodeManageTests(TestCase):
     """코드 목록의 한 줄 버튼(켜기/끄기, 수정, 삭제)과 새 코드의 담당 강사"""

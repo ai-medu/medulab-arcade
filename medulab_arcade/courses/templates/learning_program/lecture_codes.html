@@ -72,7 +72,7 @@
                             <td>{{ c.start_at|date:"m/d(D) H:i" }} ~ {{ c.end_at|date:"m/d(D) H:i" }}</td>
                             <td>{{ c.status_label }}</td>
                             <td>{{ c.guest_count }} / {{ c.max_guests }}</td>
-                            <td>{% for t in c.teachers.all %}{{ t.profile.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span style="color:var(--text-secondary)">-</span>{% endfor %}</td>
+                            <td><button type="button" class="lc-mini lc-teacher" data-id="{{ c.id }}" data-code="{{ c.code }}" data-teachers="{{ c.teacher_ids }}" title="눌러서 담당 강사를 바로 배정해요">{% for t in c.teachers.all %}{{ t.profile.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span style="color:var(--text-secondary)">+ 강사 배정</span>{% endfor %}</button></td>
                             <td class="rowact">
                                 <button type="submit" name="action" value="toggle:{{ c.id }}" class="lc-mini {% if c.is_active %}off{% else %}on{% endif %}" title="{% if c.is_active %}끄면 학생이 바로 입장할 수 없어요{% else %}다시 입장할 수 있게 해요{% endif %}">{% if c.is_active %}끄기{% else %}켜기{% endif %}</button>
                                 <button type="button" class="lc-mini lc-edit" data-id="{{ c.id }}" data-code="{{ c.code }}" data-program="{{ c.program_id }}" data-start="{{ c.start_input }}" data-end="{{ c.end_input }}" data-max="{{ c.max_guests }}" data-active="{{ c.is_active|yesno:'1,0' }}" data-teachers="{{ c.teacher_ids }}">수정</button>
@@ -170,10 +170,37 @@
     </form>
 </div>
 
+<div class="lc-modal" id="lcTeacherModal" role="dialog" aria-modal="true" aria-labelledby="lcTeacherTitle">
+    <form method="post" class="lc-box lc" style="max-width:460px;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="set_teachers">
+        <input type="hidden" name="id" id="lcTeacherId" value="">
+        <h2 id="lcTeacherTitle">담당 강사 배정</h2>
+        <p class="lc-note">체크한 강사가 이 코드의 담당 강사가 돼요. 체크를 모두 풀면 비워져요.</p>
+        <div class="lc-checks"><div>
+            {% for pk, label in teachers %}<label><input type="checkbox" name="teachers" value="{{ pk }}"> {{ label }}</label>{% empty %}<small>배치할 수 있는 승인된 강사가 없어요.</small>{% endfor %}
+        </div></div>
+        <div class="lc-foot">
+            <button type="button" class="lc-btn gray lc-cancel">취소</button>
+            <button type="submit" class="lc-btn">저장</button>
+        </div>
+    </form>
+</div>
+
 <script>
 (function () {
-    var create = document.getElementById('lcCreateModal'), edit = document.getElementById('lcEditModal');
-    function close() { create.classList.remove('show'); edit.classList.remove('show'); }
+    var create = document.getElementById('lcCreateModal'), edit = document.getElementById('lcEditModal'), tmodal = document.getElementById('lcTeacherModal');
+    function close() { create.classList.remove('show'); edit.classList.remove('show'); tmodal.classList.remove('show'); }
+    tmodal.addEventListener('mousedown', function (e) { if (e.target === tmodal) close(); });
+    document.querySelectorAll('.lc-teacher').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var d = btn.dataset, ids = d.teachers ? d.teachers.split(',') : [];
+            document.getElementById('lcTeacherId').value = d.id;
+            document.getElementById('lcTeacherTitle').textContent = d.code + ' 담당 강사 배정';
+            tmodal.querySelectorAll('input[name="teachers"]').forEach(function (c) { c.checked = ids.indexOf(c.value) >= 0; });
+            tmodal.classList.add('show');
+        });
+    });
     document.getElementById('lcOpenCreate').addEventListener('click', function () { create.classList.add('show'); });
     document.querySelectorAll('.lc-cancel').forEach(function (b) { b.addEventListener('click', close); });
     [create, edit].forEach(function (m) { m.addEventListener('mousedown', function (e) { if (e.target === m) close(); }); });
