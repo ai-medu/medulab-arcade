@@ -214,7 +214,7 @@
       {% if user.is_staff %}
       <div class="ap-admin-box">
         <span class="ap-admin-title">🔐 공개 설정{% if p.mode == 'mixed' %} <span class="ap-mixed">· 도구별로 다름</span>{% endif %}</span>
-        <div class="ap-seg" data-program="{{ p.no }}"><select class="ap-sel" data-mode="{{ p.mode }}" onchange="apSaveAccess(this)">{% if p.mode == 'mixed' %}<option value="" selected disabled>도구별로 다름</option>{% endif %}{% for val, label in access_modes %}<option value="{{ val }}"{% if val == p.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}</div>
+        <div class="ap-seg" data-program="{{ p.no }}"><select class="ap-sel" data-mode="{{ p.mode }}" onchange="apSaveAccess(this)">{% if p.mode == 'mixed' %}<option value="" selected disabled>도구별로 다름</option>{% endif %}{% for val, label in access_modes %}<option value="{{ val }}"{% if val == p.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
       </div>
       {% endif %}
       {% else %}
@@ -254,7 +254,7 @@
       {% if user.is_staff %}
       <div class="ap-admin-box" onclick="event.preventDefault();event.stopPropagation()">
         <span class="ap-admin-title">🔐 공개 설정</span>
-        <div class="ap-seg" data-key="{{ card.key }}"><select class="ap-sel" data-mode="{{ card.mode }}" onchange="apSaveAccess(this)">{% for val, label in access_modes %}<option value="{{ val }}"{% if val == card.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}</div>
+        <div class="ap-seg" data-key="{{ card.key }}"><select class="ap-sel" data-mode="{{ card.mode }}" onchange="apSaveAccess(this)">{% for val, label in access_modes %}<option value="{{ val }}"{% if val == card.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
       </div>
       <span class="ap-drag-handle">⠿</span>
       {% endif %}
