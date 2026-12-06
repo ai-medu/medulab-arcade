@@ -286,7 +286,7 @@ def ai_prompts(request):
     cards = [cards_by_key[k] for k in ordered_keys + remaining_keys]
 
     # 카드별 공개 설정: 비공개는 관리자 외에게 숨기고, 카드만공개는 잠금(🔒)으로 보여 준다
-    from .ai_access import access_map
+    from .ai_access import access_map, can_access
     modes = access_map()
     is_staff = request.user.is_authenticated and request.user.is_staff
     labels = dict(AIToolAccess.MODE_CHOICES)
@@ -296,7 +296,7 @@ def ai_prompts(request):
     for c in cards:
         c['mode'] = modes.get(c['key'], 'public')
         c['mode_label'] = labels[c['mode']]
-        c['locked'] = c['mode'] != 'public' and not is_staff
+        c['locked'] = not can_access(request.user, c['mode'])
 
     # 20선 프로그램 + 맨 앞 강조 캠프 카드: 이미 만들어진 도구 중 관련 있는 것을 연결, 없으면 '준비 중' 카드
     from .ai_program_catalog import AI_PROGRAMS, FEATURED_PROGRAM

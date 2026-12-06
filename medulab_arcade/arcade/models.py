@@ -1723,11 +1723,15 @@ class ContentFinderSubmission(models.Model):
 class AIToolAccess(models.Model):
     """AI활용 클래스(/tools/ai-prompts/) 도구 카드별 공개 설정. 행이 없으면 '공개'."""
     PUBLIC = 'public'
-    CARD_ONLY = 'card_only'
+    MEMBER = 'member'
+    TEACHER = 'teacher'
+    MEDULAB = 'medulab'
     PRIVATE = 'private'
     MODE_CHOICES = [
-        (PUBLIC, '공개'),
-        (CARD_ONLY, '카드만 공개'),
+        (PUBLIC, '전체공개'),
+        (MEMBER, '회원공개'),
+        (TEACHER, '강사공개'),
+        (MEDULAB, '메듀랩 공개'),
         (PRIVATE, '비공개'),
     ]
     key = models.CharField('카드 키', max_length=60, unique=True)
