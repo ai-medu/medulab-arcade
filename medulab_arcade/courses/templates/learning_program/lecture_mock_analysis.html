@@ -60,6 +60,7 @@
     .q-text summary { color: var(--text-secondary); font-weight: 500; }
     .q-text div { margin-top: 6px; color: var(--text-primary); }
     .q-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; font-size: 13px; }
+    .sk-grid { grid-template-columns: 1fr 1fr; margin-top: 8px; }
     .q-lab { display: block; font-size: 11px; font-weight: 800; color: var(--text-secondary); margin-bottom: 2px; }
     .q-names span { display: inline-block; margin: 2px 4px 0 0; padding: 1px 8px; border-radius: 999px; background: rgba(220, 38, 38, .12); color: #b91c1c; font-weight: 700; }
     .q-gain { margin-top: 10px; padding: 7px 10px; border-radius: 8px; background: rgba(245, 158, 11, .14); font-size: 13px; }
@@ -128,22 +129,30 @@
     {% if data.skills %}
     <div class="ma-card">
         <h2>📊 영역별 정답률</h2>
-        <div class="ma-scroll">
-        <table>
-            <thead><tr><th>영역</th><th>문항</th><th style="min-width:160px">정답률</th><th>학생 1명당 잃은 점수</th><th>강사가 짚어 줄 점</th></tr></thead>
-            <tbody>
-            {% for s in data.skills %}
-                <tr>
-                    <td><span class="skill">{{ s.name }}</span></td>
-                    <td>{% for n in s.numbers %}{{ n }}{% if not forloop.last %}, {% endif %}{% endfor %}번</td>
-                    <td>{% if s.rate is None %}-{% else %}<b class="{% if s.rate >= 85 %}rate-hi{% elif s.rate >= 60 %}rate-mid{% else %}rate-lo{% endif %}">{{ s.rate }}%</b>
-                        <div class="bar"><i style="width:{{ s.rate }}%" class="{% if s.rate >= 85 %}bg-hi{% elif s.rate >= 60 %}bg-mid{% else %}bg-lo{% endif %}"></i></div>{% endif %}</td>
-                    <td>{{ s.lost }}점</td>
-                    <td class="muted" style="min-width:320px;white-space:normal">{{ s.tip }}</td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
+        <div class="ma-legend">
+            <span><i class="bg-hi"></i>85%↑ 잘해요</span>
+            <span><i class="bg-mid"></i>60~84%</span>
+            <span><i class="bg-lo"></i>60% 미만 · 집중 보충</span>
+        </div>
+        <div class="qlist">
+        {% for s in data.skills %}
+            <div class="q {% if s.rate is None %}q-none{% elif s.rate >= 85 %}q-hi{% elif s.rate >= 60 %}q-mid{% else %}q-lo{% endif %}">
+                <div class="q-head">
+                    <span class="skill" style="font-size:14px">{{ s.name }}</span>
+                    <span class="q-rate">
+                        {% if s.rate is None %}<span class="muted">-</span>
+                        {% else %}<b class="{% if s.rate >= 85 %}rate-hi{% elif s.rate >= 60 %}rate-mid{% else %}rate-lo{% endif %}">{{ s.rate }}%</b>
+                        <div class="bar"><i style="width:{{ s.rate }}%" class="{% if s.rate >= 85 %}bg-hi{% elif s.rate >= 60 %}bg-mid{% else %}bg-lo{% endif %}"></i></div>{% endif %}
+                    </span>
+                </div>
+                <div class="q-grid sk-grid">
+                    <div><span class="q-lab">문항</span><div class="ma-chips" style="margin:0">{% for n in s.numbers %}<span>{{ n }}번</span>{% endfor %}</div></div>
+                    <div><span class="q-lab">학생 1명당 잃은 점수</span><b class="{% if s.lost >= 10 %}rate-lo{% elif s.lost > 0 %}rate-mid{% else %}rate-hi{% endif %}" style="font-size:18px">{% if s.lost %}-{{ s.lost }}점{% else %}0점{% endif %}</b></div>
+                </div>
+                <div class="q-lab" style="margin-top:10px">강사가 짚어 줄 점</div>
+                <ul class="ma-todo" style="margin-top:2px">{% for t in s.tips %}<li>{{ t }}</li>{% endfor %}</ul>
+            </div>
+        {% endfor %}
         </div>
     </div>
     {% endif %}

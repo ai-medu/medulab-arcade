@@ -156,7 +156,8 @@ def analyze(lecture, item):
         lost = sum((r['wrong']) * r['points'] for r in mine)
         skills.append({'name': name, 'count': len(mine), 'numbers': [r['number'] for r in mine],
                        'rate': _round(correct / asked * 100) if asked else None,
-                       'lost': round(lost / submitted, 1) if submitted else 0, 'tip': SKILL_TIPS[name]})
+                       'lost': round(lost / submitted, 1) if submitted else 0, 'tip': SKILL_TIPS[name],
+                       'tips': [t.strip() for t in SKILL_TIPS[name].replace('. ', '.\n').split('\n') if t.strip()]})
 
     for s in students:
         s['missed'] = [by_number[q['qid']]['number'] for q in qs
