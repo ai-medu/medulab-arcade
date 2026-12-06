@@ -65,3 +65,18 @@ class ProjectScoresTests(TestCase):
     def test_unapproved_project_is_hidden(self):
         Project.objects.filter(pk=self.project.pk).update(status='pending')
         self.assertEqual(Client().get(self.url).status_code, 404)
+
+    def test_only_top_ten_are_kept(self):
+        for i in range(10):
+            ProjectScore.objects.create(project=self.project, user=self._user(f'k{i}', nickname=f'k{i}'), score=100 + i)
+        low = Client()
+        low.force_login(self._user('low', nickname='low'))
+        data = self._post(low, 50).json()
+        self.assertEqual(ProjectScore.objects.filter(project=self.project).count(), 10)
+        self.assertIsNone(data['me'])
+        high = Client()
+        high.force_login(self._user('high', nickname='high'))
+        data = self._post(high, 500).json()
+        self.assertEqual(ProjectScore.objects.filter(project=self.project).count(), 10)
+        self.assertEqual(data['me'], {'score': 500.0, 'rank': 1})
+        self.assertFalse(ProjectScore.objects.filter(project=self.project, score=100).exists())

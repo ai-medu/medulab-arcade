@@ -2,7 +2,7 @@
 
 게임은 작품 페이지 안의 iframe(같은 사이트)에서 실행되므로 fetch 로 직접 호출한다.
 GET  /play/<slug>/scores/  -> 상위 10명과 내 기록
-POST /play/<slug>/scores/  -> {"score": 123.4} 로 내 최고 기록 제출 (로그인 필요, 더 높을 때만 갱신)
+POST /play/<slug>/scores/  -> {"score": 123.4} 로 내 최고 기록 제출 (로그인 필요, 더 높을 때만 갱신, 상위 10명만 저장)
 순위표에는 닉네임 > 이름 순으로만 보여 주고, 아이디(생년월일이 들어 있음)는 절대 노출하지 않는다.
 """
 import json
@@ -70,5 +70,8 @@ def project_scores(request, slug):
             if not created and score > row.score:
                 row.score = score
                 row.save(update_fields=['score', 'updated_at'])
+            # 순위표에는 상위 10명만 남긴다 (밀려난 기록과 10위 밖 기록은 지운다)
+            keep = list(ProjectScore.objects.filter(project=project).values_list('pk', flat=True)[:TOP_COUNT])
+            ProjectScore.objects.filter(project=project).exclude(pk__in=keep).delete()
 
     return JsonResponse(_snapshot(project, request.user))
