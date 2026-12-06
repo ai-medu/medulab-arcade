@@ -163,6 +163,7 @@
   .ap-admin-title { font-weight:800; color:#6D4BE0; margin-bottom:4px; }
   .ap-admin-row { display:flex; align-items:center; gap:6px; justify-content:space-between; padding:3px 0; font-weight:700; }
   .ap-admin-row span { flex:1; min-width:0; }
+  .ap-admin-row small { display:block; font-weight:500; color:#8a86a8; }
   .ap-admin-row select { padding:3px 6px; border-radius:8px; border:1px solid #c3bbe8; font-size:12.5px; }
   .ap-admin-row em { font-style:normal; width:16px; color:#16a34a; font-weight:800; }
 </style>
@@ -202,12 +203,12 @@
       </div>
       {% if user.is_staff %}
       <div class="ap-admin-box">
-        <div class="ap-admin-title">🔐 공개 설정</div>
-        {% for t in p.tool_cards %}
-        <label class="ap-admin-row"><span>{{ t.icon }} {{ t.title }}</span>
-          <select data-key="{{ t.key }}" onchange="apSaveAccess(this)">{% for val, label in access_modes %}<option value="{{ val }}"{% if val == t.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><em></em>
+        <label class="ap-admin-row"><span>🔐 공개 설정<small>카드 전체 · 도구 {{ p.tool_cards|length }}개</small></span>
+          <select data-program="{{ p.no }}" onchange="apSaveAccess(this)">
+            {% if p.mode == 'mixed' %}<option value="" selected disabled>혼합</option>{% endif %}
+            {% for val, label in access_modes %}<option value="{{ val }}"{% if val == p.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select><em></em>
         </label>
-        {% endfor %}
       </div>
       {% endif %}
       {% else %}
@@ -271,7 +272,9 @@ function apSaveAccess(sel) {
   fetch("{% url 'ai_prompts_access' %}", {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
-    body: JSON.stringify({key: sel.dataset.key, mode: sel.value}),
+    body: JSON.stringify(sel.dataset.program !== undefined
+      ? {program: parseInt(sel.dataset.program, 10), mode: sel.value}
+      : {key: sel.dataset.key, mode: sel.value}),
   }).then(r => r.json()).then(d => { mark.textContent = d.success ? '✓' : '⚠'; if (d.success) setTimeout(() => location.reload(), 500); })
     .catch(() => { mark.textContent = '⚠'; });
 }

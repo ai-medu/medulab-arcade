@@ -24,11 +24,22 @@ class AIToolAccessTests(TestCase):
         self.assertNotContains(hub, 'href="%s"' % self.url)
         self.assertContains(hub, '🔒')
 
-    def test_private_hides_card_and_blocks_page(self):
+    def test_private_blocks_page_and_disables_button_in_program_card(self):
         self.set_mode('private')
         self.assertEqual(self.client.get(self.url).status_code, 403)
         hub = self.client.get(reverse('ai_prompts'))
-        self.assertNotContains(hub, '생성형 AI 탐구 질문 만들기')
+        self.assertContains(hub, '생성형 AI 체험')            # 프로그램 카드는 그대로 보임
+        self.assertNotContains(hub, 'href="%s"' % self.url)    # 버튼만 비활성화
+        self.assertContains(hub, '🔒')
+
+    def test_program_wide_setting_applies_to_all_its_tools(self):
+        self.client.force_login(self.staff)
+        res = self.client.post(reverse('ai_prompts_access'), data='{"program":1,"mode":"private"}', content_type='application/json')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(AIToolAccess.objects.get(key='ai_explorer').mode, 'private')
+        self.assertContains(self.client.get(reverse('ai_prompts')), 'data-program="1"')
+        bad = self.client.post(reverse('ai_prompts_access'), data='{"program":999,"mode":"private"}', content_type='application/json')
+        self.assertEqual(bad.status_code, 400)
 
     def test_staff_always_allowed(self):
         self.set_mode('private')
@@ -56,5 +67,4 @@ class AIToolAccessTests(TestCase):
         self.assertNotContains(self.client.get(reverse('ai_prompts')), 'apSaveAccess')
         self.client.force_login(self.staff)
         hub = self.client.get(reverse('ai_prompts'))
-        self.assertContains(hub, 'data-key="ai_explorer"')
-        self.assertContains(hub, 'data-key="mug_cup_maker"')
+        self.assertContains(hub, 'data-program="1"')

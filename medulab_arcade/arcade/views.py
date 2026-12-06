@@ -297,9 +297,6 @@ def ai_prompts(request):
         c['mode'] = modes.get(c['key'], 'public')
         c['mode_label'] = labels[c['mode']]
         c['locked'] = c['mode'] != 'public' and not is_staff
-    cards = [c for c in cards if is_staff or c['mode'] != 'private']
-    visible_keys = {c['key'] for c in cards}
-    cards_by_key = {k: v for k, v in cards_by_key.items() if k in visible_keys}
 
     # 20선 프로그램 + 맨 앞 강조 캠프 카드: 이미 만들어진 도구 중 관련 있는 것을 연결, 없으면 '준비 중' 카드
     from .ai_program_catalog import AI_PROGRAMS, FEATURED_PROGRAM
@@ -308,7 +305,9 @@ def ai_prompts(request):
     for program in [FEATURED_PROGRAM] + AI_PROGRAMS:
         tools = [cards_by_key[k] for k in program['tools'] if k in cards_by_key]
         mapped_keys.update(c['key'] for c in tools)
-        programs_by_no[program['no']] = {**program, 'tool_cards': tools}
+        modes_in = {c['mode'] for c in tools}
+        pmode = (modes_in.pop() if len(modes_in) == 1 else 'mixed') if tools else ''
+        programs_by_no[program['no']] = {**program, 'tool_cards': tools, 'mode': pmode}
 
     program_order = (order_obj.program_order if order_obj else []) or []
     ordered_nos = [n for n in program_order if n in programs_by_no]
@@ -319,7 +318,7 @@ def ai_prompts(request):
     programs = [programs_by_no[n] for n in ordered_nos + remaining_nos]
 
     # 20선과 관련 없는 기존 도구는 맨 뒤 '기타 도구'로 (관리자가 정한 순서 유지)
-    other_cards = [c for c in cards if c['key'] not in mapped_keys]
+    other_cards = [c for c in cards if c['key'] not in mapped_keys and (is_staff or c['mode'] != 'private')]
     return render(request, 'arcade/ai_prompts.html', {
         'programs': programs, 'other_cards': other_cards,
         'ready_count': sum(1 for p in programs if p['tool_cards'] and not p.get('featured')),
@@ -339,6 +338,18 @@ def ai_prompts_access(request):
     except (ValueError, TypeError):
         return JsonResponse({'success': False, 'error': '잘못된 요청입니다.'}, status=400)
     key, mode = payload.get('key'), payload.get('mode')
+    program_no = payload.get('program')
+    if program_no is not None and mode in dict(AIToolAccess.MODE_CHOICES):
+        # 프로그램 카드 전체 설정: 그 카드에 들어 있는 모든 도구에 같은 설정을 적용
+        from .ai_program_catalog import AI_PROGRAMS, FEATURED_PROGRAM
+        program = next((p for p in [FEATURED_PROGRAM] + AI_PROGRAMS if p['no'] == program_no), None)
+        if program is None:
+            return JsonResponse({'success': False, 'error': '프로그램을 찾을 수 없습니다.'}, status=400)
+        valid = {c['key'] for c in AI_PROMPT_CARDS}
+        for k in program['tools']:
+            if k in valid:
+                AIToolAccess.objects.update_or_create(key=k, defaults={'mode': mode})
+        return JsonResponse({'success': True})
     if key not in {c['key'] for c in AI_PROMPT_CARDS} or mode not in dict(AIToolAccess.MODE_CHOICES):
         return JsonResponse({'success': False, 'error': '설정 값이 올바르지 않습니다.'}, status=400)
     AIToolAccess.objects.update_or_create(key=key, defaults={'mode': mode})
