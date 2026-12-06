@@ -203,7 +203,7 @@
       <div class="pg-meta"><span>👤 {{ p.grades }}</span><span>🕒 {{ p.duration }}</span></div>
       {% if p.tool_cards %}
       <div class="pg-tools">
-        {% for t in p.tool_cards %}{% if t.locked %}<span class="pg-tool pg-locked" title="{{ t.mode_label }} 도구예요">🔒 {{ t.title }}</span>{% else %}<a class="pg-tool" href="{% url t.url_name %}">{{ t.icon }} {{ t.title }}</a>{% endif %}{% if user.is_staff and t.mode != 'public' %}<span class="ap-mode-badge {{ t.mode }}">{{ t.mode_label }}</span>{% endif %}{% endfor %}
+        {% for t in p.tool_cards %}{% if t.locked %}<span class="pg-tool pg-locked" title="{{ t.mode_label }} 도구예요">🔒 {{ t.title }}</span>{% else %}<a class="pg-tool" href="{% url t.url_name %}"{% if user.is_staff and t.mode != 'public' %} title="{{ t.mode_label }}"{% endif %}>{{ t.icon }} {{ t.title }}{% if user.is_staff and t.mode != 'public' %} <small>· {{ t.mode_label }}</small>{% endif %}</a>{% endif %}{% endfor %}
       </div>
       {% if user.is_staff %}
       <div class="ap-admin-box">
