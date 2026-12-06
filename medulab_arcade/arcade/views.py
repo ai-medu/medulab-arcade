@@ -32,7 +32,7 @@ from .makeup import (MAKEUP_NO, SAME_MONTH_MESSAGE, cancel_planned, day_label, m
 from .parent_notify import notify_attendance
 from .tuition_alerts import notify_canceled, notify_paid
 from . import absence_policy
-from .models import ClassDiscountType, Badge, Project, Category, Like, Bookmark, Tag, UserProfile, EmailChangeRequest, SignupEmailVerification, ScheduleAttachment, ScheduleEvent, Notice, Award, Certification, CertInfo, CompetitionType, Contest, SchoolClass, ClassEnrollment, ParentChildLink, TuitionInvoice, ClassAttendance, TuitionBatchPayment, InstagramConfig, InstagramPost, InstagramUploadDraft, InstagramUploadDraftItem, FutureCareerSave, ContentFinderSubmission, ContentIdeaThumbnailSubmission, MugCupSubmission, AIPromptCardOrder, ContentFinderDraft, ContentIdeaFinderDraft, ContentPlanDraft, ChannelBrandingDraft
+from .models import ClassDiscountType, Badge, Project, Category, Like, Bookmark, Tag, UserProfile, EmailChangeRequest, SignupEmailVerification, ScheduleAttachment, ScheduleEvent, Notice, Award, Certification, CertInfo, CompetitionType, Contest, SchoolClass, ClassEnrollment, ParentChildLink, TuitionInvoice, ClassAttendance, TuitionBatchPayment, InstagramConfig, InstagramPost, InstagramUploadDraft, InstagramUploadDraftItem, FutureCareerSave, ContentFinderSubmission, ContentIdeaThumbnailSubmission, MugCupSubmission, AIPromptCardOrder, AIToolAccess, ContentFinderDraft, ContentIdeaFinderDraft, ContentPlanDraft, ChannelBrandingDraft
 from .forms import AdminOnboardingForm, apply_signup_extras, normalize_children_info, ProjectUploadForm, SignUpForm, AdminUserForm, AdminUserProfileForm, BadgeForm, ScheduleEventForm, TimetableForm, UserProfileUpdateForm, MedulabParentUpgradeForm, SocialOnboardingForm, SchoolClassForm
 from .holiday_utils import ensure_holidays
 
@@ -285,6 +285,22 @@ def ai_prompts(request):
     remaining_keys = [k for k in cards_by_key if k not in ordered_keys]
     cards = [cards_by_key[k] for k in ordered_keys + remaining_keys]
 
+    # 카드별 공개 설정: 비공개는 관리자 외에게 숨기고, 카드만공개는 잠금(🔒)으로 보여 준다
+    from .ai_access import access_map
+    modes = access_map()
+    is_staff = request.user.is_authenticated and request.user.is_staff
+    labels = dict(AIToolAccess.MODE_CHOICES)
+    cards = [dict(c) for c in cards]   # 공유 목록을 건드리지 않도록 복사
+    cards_by_key = {c['key']: c for c in cards}
+    all_cards = cards
+    for c in cards:
+        c['mode'] = modes.get(c['key'], 'public')
+        c['mode_label'] = labels[c['mode']]
+        c['locked'] = c['mode'] != 'public' and not is_staff
+    cards = [c for c in cards if is_staff or c['mode'] != 'private']
+    visible_keys = {c['key'] for c in cards}
+    cards_by_key = {k: v for k, v in cards_by_key.items() if k in visible_keys}
+
     # 20선 프로그램 + 맨 앞 강조 캠프 카드: 이미 만들어진 도구 중 관련 있는 것을 연결, 없으면 '준비 중' 카드
     from .ai_program_catalog import AI_PROGRAMS, FEATURED_PROGRAM
     mapped_keys = set()
@@ -308,7 +324,25 @@ def ai_prompts(request):
         'programs': programs, 'other_cards': other_cards,
         'ready_count': sum(1 for p in programs if p['tool_cards'] and not p.get('featured')),
         'total_count': len(AI_PROGRAMS),
+        'access_cards': all_cards if is_staff else [],
+        'access_modes': AIToolAccess.MODE_CHOICES,
     })
+
+
+@login_required
+@user_passes_test(lambda u: u.is_staff)
+@require_POST
+def ai_prompts_access(request):
+    """관리자용 - AI 도구 카드별 공개 설정 저장"""
+    try:
+        payload = json.loads(request.body)
+    except (ValueError, TypeError):
+        return JsonResponse({'success': False, 'error': '잘못된 요청입니다.'}, status=400)
+    key, mode = payload.get('key'), payload.get('mode')
+    if key not in {c['key'] for c in AI_PROMPT_CARDS} or mode not in dict(AIToolAccess.MODE_CHOICES):
+        return JsonResponse({'success': False, 'error': '설정 값이 올바르지 않습니다.'}, status=400)
+    AIToolAccess.objects.update_or_create(key=key, defaults={'mode': mode})
+    return JsonResponse({'success': True})
 
 
 @login_required

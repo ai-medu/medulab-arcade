@@ -1,7 +1,7 @@
 {% extends "arcade/base.html" %}
 {% load static %}
 
-{% block title %}교육 프로그램 - MEDULAB{% endblock %}
+{% block title %}메듀랩 클래스 - MEDULAB{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -361,7 +361,7 @@
     <div class="hero-section">
         {% if user.is_staff %}
         <div class="hero-admin-actions fade-in">
-            <a href="{% url 'learning_program_create' %}" class="nav-link accent">+ 교육프로그램 추가</a>
+            <a href="{% url 'learning_program_create' %}" class="nav-link accent">+ 메듀랩 클래스 추가</a>
             <a href="{% url 'program_type_list' %}" class="nav-link">📂 유형 관리</a>
             <button type="button" class="nav-link" id="applyPermBtn" style="cursor:pointer;">🔐 수강신청 권한</button>
         </div>
@@ -369,7 +369,7 @@
 
         <h1 class="fade-in">LEARNING CENTER</h1>
         {% if viewing_child %}
-        <p class="fade-in">👤 {{ viewing_child.profile.real_name|default:viewing_child.username }}님이 수강 중인 교육프로그램을 확인하는 중입니다.</p>
+        <p class="fade-in">👤 {{ viewing_child.profile.real_name|default:viewing_child.username }}님이 수강 중인 메듀랩 클래스를 확인하는 중입니다.</p>
         {% else %}
         <p class="fade-in">나의 잠재력을 깨우는 최고의 코딩 교육 커리큘럼을 경험해보세요.</p>
         {% endif %}
@@ -391,7 +391,7 @@
 
     {% if program_filters %}
     <section class="filter-section">
-        <div class="filter-title">교육프로그램 필터</div>
+        <div class="filter-title">메듀랩 클래스 필터</div>
         <div class="filter-buttons" id="program-filter-buttons">
             <a href="{% url 'student_course_list' %}{% if viewing_child %}?child_id={{ viewing_child.id }}{% endif %}" class="filter-button {% if not selected_program_type %}active{% endif %}">전체</a>
             <a href="{% url 'student_course_list' %}?program_type=enrolled{% if viewing_child %}&child_id={{ viewing_child.id }}{% endif %}" class="filter-button {% if selected_program_type == 'enrolled' %}active{% endif %}">수강중인 과정</a>
@@ -506,7 +506,7 @@
     <form method="post" action="{% url 'apply_permission_save' %}" class="perm-box" id="permForm">
         {% csrf_token %}
         <h3 id="permTitle">🔐 수강신청 권한</h3>
-        <p>체크한 회원 유형만 교육 프로그램을 <b>수강신청하고 문제를 풀 수 있어요.</b> 유형마다 <b>모든 과정</b> 또는 <b>선택한 과정만</b> 열 수 있어요. (관리자는 항상 가능) 승인이 필요한 유형(메듀랩 회원·강사 등)은 승인이 끝나야 해요. 체크를 해제하거나 과정을 제한하면 그 회원은 이미 신청한 과정이라도 문제를 열 수 없어요.</p>
+        <p>체크한 회원 유형만 메듀랩 클래스를 <b>수강신청하고 문제를 풀 수 있어요.</b> 유형마다 <b>모든 과정</b> 또는 <b>선택한 과정만</b> 열 수 있어요. (관리자는 항상 가능) 승인이 필요한 유형(메듀랩 회원·강사 등)은 승인이 끝나야 해요. 체크를 해제하거나 과정을 제한하면 그 회원은 이미 신청한 과정이라도 문제를 열 수 없어요.</p>
         {% for row in apply_permission_rows %}
         <div class="perm-group" data-code="{{ row.code }}">
             <label class="perm-opt"><input type="checkbox" name="types" value="{{ row.code }}"{% if row.checked %} checked{% endif %}><span>{{ row.label }}</span><small>{{ row.count }}명{% if row.needs_approval %} · 승인 필요{% endif %}</small></label>

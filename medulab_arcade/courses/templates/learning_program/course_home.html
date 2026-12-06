@@ -434,7 +434,7 @@
             <p class="hero-desc">{{ program.description }}</p>
             {% if user.is_staff %}
             <div class="hero-admin-links">
-                <a href="{% url 'student_course_list' %}" class="hero-admin-link">← 교육프로그램 목록</a>
+                <a href="{% url 'student_course_list' %}" class="hero-admin-link">← 메듀랩 클래스 목록</a>
                 <a href="{% url 'learning_program_edit' program.id %}" class="hero-admin-link">설정/첨부파일 수정</a>
                 <a href="{% url 'chapter_manage' program.id %}" class="hero-admin-link">콘텐츠/데이터 관리</a>
                 <a href="{% url 'learning_program_delete' program.id %}" class="hero-admin-link delete-link">프로그램 삭제</a>

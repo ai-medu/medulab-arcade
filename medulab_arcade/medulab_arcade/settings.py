@@ -121,6 +121,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'allauth.account.middleware.AccountMiddleware',
     'arcade.middleware.SocialOnboardingMiddleware',
+    'arcade.ai_access.AIToolAccessMiddleware',
     'courses.lecture.LectureGuestMiddleware',
     'courses.course_access.ProgramAccessMiddleware',
     'courses.hidden_items.HiddenItemMiddleware',

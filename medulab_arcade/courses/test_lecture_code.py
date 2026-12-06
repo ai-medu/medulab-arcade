@@ -228,8 +228,8 @@ class LectureTeacherTests(TestCase):
             self.client.force_login(who)
             res = self.client.get(reverse('lecture_code_detail', args=[self.a.id]))
             self.assertContains(res, f'href="{link}"')
-            self.assertContains(res, '교육프로그램 바로가기')
-        self.assertEqual(self.client.get(link).status_code, 200)         # 강사도 교육프로그램에 들어갈 수 있다
+            self.assertContains(res, '메듀랩 클래스 바로가기')
+        self.assertEqual(self.client.get(link).status_code, 200)         # 강사도 메듀랩 클래스에 들어갈 수 있다
         mine = self.client.get(reverse('lecture_code_list'))
         self.assertContains(mine, f'href="{link}"')
     def test_teacher_cannot_set_teachers(self):

@@ -23,6 +23,7 @@ urlpatterns = [
     path('meducode/', meducode.meducode_app, name='meducode'),
     path('meducode/<path:path>', meducode.meducode_app, name='meducode_file'),
     path('tools/ai-prompts/', views.ai_prompts, name='ai_prompts'),
+    path('tools/ai-prompts/access/', views.ai_prompts_access, name='ai_prompts_access'),
     path('tools/ai-prompts/reorder/', views.ai_prompts_reorder, name='ai_prompts_reorder'),
     path('tools/ai-prompts/program-reorder/', views.ai_prompts_program_reorder, name='ai_prompts_program_reorder'),
     path('tools/future-career-video/', views.future_career_video, name='future_career_video'),

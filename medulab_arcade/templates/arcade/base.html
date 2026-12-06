@@ -866,6 +866,9 @@
             color: #facc15 !important;
             font-weight: 700;
         }
+        .dropdown-content .acc-student_course_list { color: #10b981 !important; }
+        .dropdown-content .acc-special_lecture_list { color: #f97316 !important; }
+        .dropdown-content .acc-ai_prompts { color: #a855f7 !important; }
 
         /* 옵션 메뉴 */
         .site-options-panel { min-width: 240px; padding: 14px 16px; right: 0; left: auto; }
@@ -928,7 +931,7 @@
                             {% for item in nav_notices %}
                             <a href="{% url item.url_name %}{{ item.url_extra }}"
                                {% if item.new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
-                               {% if item.is_accent %}class="accent-text"{% endif %}>
+                               {% if item.is_accent %}class="accent-text acc-{{ item.url_name }}"{% endif %}>
                                {{ item.emoji }} {{ item.name }}
                             </a>
                             {% endfor %}
@@ -960,7 +963,7 @@
                             {% for item in nav_learning %}
                             <a href="{% url item.url_name %}{{ item.url_extra }}"
                                {% if item.new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
-                               {% if item.is_accent %}class="accent-text"{% endif %}>
+                               {% if item.is_accent %}class="accent-text acc-{{ item.url_name }}"{% endif %}>
                                {{ item.emoji }} {{ item.name }}
                             </a>
                             {% endfor %}
@@ -1082,7 +1085,7 @@
     {% if user.is_authenticated and user.profile.needs_approval %}
     <div
         style="background: rgba(255, 193, 7, 0.15); border: 1px solid rgba(255, 193, 7, 0.3); color: #ffc107; padding: 12px; text-align: center; font-size: 14px; margin-bottom: 20px;">
-        ⚠️ 회원 가입 심사 중입니다. 관리자 승인이 완료될 때까지 기다려 주세요. (승인 후 교육 프로그램 이용 가능)
+        ⚠️ 회원 가입 심사 중입니다. 관리자 승인이 완료될 때까지 기다려 주세요. (승인 후 메듀랩 클래스 이용 가능)
     </div>
     {% endif %}
 

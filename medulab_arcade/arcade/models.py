@@ -1720,6 +1720,27 @@ class ContentFinderSubmission(models.Model):
         return f'{self.name} ({self.created_at:%Y-%m-%d %H:%M})'
 
 
+class AIToolAccess(models.Model):
+    """AI활용 클래스(/tools/ai-prompts/) 도구 카드별 공개 설정. 행이 없으면 '공개'."""
+    PUBLIC = 'public'
+    CARD_ONLY = 'card_only'
+    PRIVATE = 'private'
+    MODE_CHOICES = [
+        (PUBLIC, '공개'),
+        (CARD_ONLY, '카드만 공개'),
+        (PRIVATE, '비공개'),
+    ]
+    key = models.CharField('카드 키', max_length=60, unique=True)
+    mode = models.CharField('공개 설정', max_length=10, choices=MODE_CHOICES, default=PUBLIC)
+
+    class Meta:
+        verbose_name = 'AI 도구 공개 설정'
+        verbose_name_plural = 'AI 도구 공개 설정'
+
+    def __str__(self):
+        return f'{self.key}: {self.get_mode_display()}'
+
+
 class AIPromptCardOrder(models.Model):
     """AI 프롬프트 생성기 허브 페이지의 카드 노출 순서 (관리자 드래그앤드롭으로 설정, 싱글턴)"""
     order = models.JSONField('카드 순서(키 목록)', default=list, blank=True)

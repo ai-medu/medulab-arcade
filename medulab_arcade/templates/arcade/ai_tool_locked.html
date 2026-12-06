@@ -1,0 +1,12 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}이용할 수 없는 도구 - 메듀랩{% endblock %}
+
+{% block content %}
+<div style="max-width:520px; margin:80px auto; padding:0 20px; text-align:center; color:var(--text-primary);">
+    <div style="font-size:56px;">🔒</div>
+    <h1 style="font-size:22px; margin:12px 0 8px;">지금은 이용할 수 없는 도구예요</h1>
+    <p style="color:var(--text-secondary); line-height:1.7;">이 도구는 아직 공개되지 않았어요.<br>수업에서 열어 주면 이용할 수 있어요.</p>
+    <a href="{% url 'ai_prompts' %}" style="display:inline-block; margin-top:18px; padding:10px 20px; border-radius:999px; background:#7C4DFF; color:#fff; font-weight:800; text-decoration:none;">← AI활용 클래스로 돌아가기</a>
+</div>
+{% endblock %}

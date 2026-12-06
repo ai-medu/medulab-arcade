@@ -77,8 +77,8 @@
             <span class="ld-pill {% if lecture.status_label == '입장 가능' %}open{% elif lecture.status_label == '시작 전' %}soon{% elif lecture.status_label == '꺼짐' %}off{% else %}done{% endif %}">{{ lecture.status_label }}</span>
         </div>
 
-        <a class="ld-program" href="{% url 'course_home' lecture.program_id %}" title="이 특강의 교육프로그램으로 들어가요">
-            📚 {{ lecture.program.name }} <small>교육프로그램 바로가기 →</small>
+        <a class="ld-program" href="{% url 'course_home' lecture.program_id %}" title="이 특강의 메듀랩 클래스로 들어가요">
+            📚 {{ lecture.program.name }} <small>메듀랩 클래스 바로가기 →</small>
         </a>
 
         <div class="ld-meta">
@@ -88,7 +88,7 @@
 
         <div class="ld-actions">
             <a class="ld-btn" href="{% url 'lecture_code_scores_csv' lecture.id %}">⬇ 점수표 내려받기 (엑셀)</a>
-            <a class="ld-btn ghost" href="{% url 'course_home' lecture.program_id %}">교육프로그램 열기</a>
+            <a class="ld-btn ghost" href="{% url 'course_home' lecture.program_id %}">메듀랩 클래스 열기</a>
         </div>
     </div>
 
