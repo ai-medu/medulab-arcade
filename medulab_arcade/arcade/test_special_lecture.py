@@ -271,7 +271,8 @@ class VerifyTests(TestCase):
 class AdminAndNavTests(TestCase):
     def test_nav_item_under_learning(self):
         item = NavItem.objects.get(url_name='special_lecture_list')
-        self.assertEqual((item.section, item.name), ('learning', '특강프로그램'))
+        self.assertEqual((item.section, item.name), ('learning', '메듀랩 특강클래스'))
+        self.assertTrue(item.is_accent)
         names = list(NavItem.objects.filter(section='learning').order_by('order', 'id').values_list('url_name', flat=True))
         self.assertEqual(names.index('special_lecture_list'), names.index('student_course_list') + 1)   # 교육프로그램 바로 다음
 
