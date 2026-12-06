@@ -49,6 +49,18 @@
     .ma .qtext { max-width: 460px; line-height: 1.5; }
     .ma .ans { color: #15803d; font-weight: 700; }
     .ma-note { font-size: 13px; margin-top: 10px; }
+    .ma-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--text-secondary); margin: -4px 0 12px; }
+    .ma-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    .ma-st td { vertical-align: middle; }
+    .ma-st td.nm { font-weight: 800; white-space: nowrap; }
+    .ma-st .sc { font-size: 20px; }
+    .ma-st .bar { height: 6px; max-width: 140px; }
+    .ma-st tbody tr { border-left: 4px solid transparent; }
+    .ma-st tr.st-pass { box-shadow: inset 4px 0 0 #16a34a; }
+    .ma-st tr.st-near { box-shadow: inset 4px 0 0 #f59e0b; }
+    .ma-st tr.st-low { box-shadow: inset 4px 0 0 #dc2626; background: rgba(220, 38, 38, .05); }
+    .ma-st tr.st-none { box-shadow: inset 4px 0 0 #94a3b8; opacity: .7; }
+    .ma-st tbody tr:hover { background: rgba(37, 99, 235, .06); }
 </style>
 {% endblock %}
 
@@ -151,22 +163,31 @@
 
     <div class="ma-card">
         <h2>👩‍🎓 학생별 결과</h2>
+        <div class="ma-legend">
+            <span><i class="bg-hi"></i>합격권 80점↑ {{ data.summary.passed }}명</span>
+            <span><i class="bg-mid"></i>60~79점 {{ data.summary.near }}명</span>
+            <span><i class="bg-lo"></i>60점 미만 {{ data.summary.low }}명</span>
+            {% if data.summary.missing %}<span><i style="background:#94a3b8"></i>미제출 {{ data.summary.missing|length }}명</span>{% endif %}
+        </div>
         <div class="ma-scroll">
-        <table>
-            <thead><tr><th>학년반번호</th><th>이름</th><th>점수</th><th>상태</th><th>틀린 문항</th></tr></thead>
+        <table class="ma-st">
+            <thead><tr><th>#</th><th>학년반번호</th><th>이름</th><th style="min-width:170px">점수</th><th>상태</th><th>틀린 문항</th></tr></thead>
             <tbody>
             {% for s in data.students %}
-                <tr>
-                    <td>{{ s.guest.student_no }}</td><td>{{ s.guest.student_name }}</td>
-                    <td><b>{{ s.score }}</b></td>
+                <tr class="st-{{ s.status }}">
+                    <td class="muted">{{ forloop.counter }}</td>
+                    <td>{{ s.guest.student_no }}</td>
+                    <td class="nm">{{ s.guest.student_name }}</td>
+                    <td><b class="sc {% if s.status == 'pass' %}rate-hi{% elif s.status == 'near' %}rate-mid{% else %}rate-lo{% endif %}">{{ s.score }}</b><small class="muted">점</small>
+                        <div class="bar"><i style="width:{{ s.score }}%" class="{% if s.status == 'pass' %}bg-hi{% elif s.status == 'near' %}bg-mid{% else %}bg-lo{% endif %}"></i></div></td>
                     <td>{% if s.status == 'pass' %}<span class="tag pass">합격권</span>{% elif s.status == 'near' %}<span class="tag near">{{ s.gap }}점만 더</span>{% else %}<span class="tag low">보충 필요</span>{% endif %}</td>
-                    <td>{% for n in s.missed %}<span class="chip">{{ n }}번</span>{% empty %}<span class="muted">모두 정답</span>{% endfor %}</td>
+                    <td>{% if s.missed %}<small class="muted">{{ s.missed|length }}개 ·</small> {% for n in s.missed %}<span class="chip">{{ n }}번</span>{% endfor %}{% else %}<span class="rate-hi"><b>✓ 모두 정답</b></span>{% endif %}</td>
                 </tr>
             {% empty %}
-                <tr><td colspan="5">아직 제출한 학생이 없어요.</td></tr>
+                <tr><td colspan="6">아직 제출한 학생이 없어요.</td></tr>
             {% endfor %}
             {% for g in data.summary.missing %}
-                <tr class="muted"><td>{{ g.student_no }}</td><td>{{ g.student_name }}</td><td>-</td><td><span class="tag">미제출</span></td><td>-</td></tr>
+                <tr class="st-none"><td class="muted">-</td><td>{{ g.student_no }}</td><td class="nm">{{ g.student_name }}</td><td class="muted">-</td><td><span class="tag">미제출</span></td><td class="muted">-</td></tr>
             {% endfor %}
             </tbody>
         </table>
