@@ -178,43 +178,57 @@ def analyze(lecture, item):
 
 
 def _help(rows, skills, summary, near):
-    """강사가 무엇을 더 도우면 합격이 늘어나는지 알려 주는 제안"""
+    """강사가 무엇을 더 도우면 합격이 늘어나는지 알려 주는 제안.
+
+    각 항목: title, icon, tone, facts(핵심 숫자 [(값, 설명)]), rows(문항 표), todo(해 줄 일 목록),
+    chips(이름/문항 칩). 화면에서는 긴 문장 대신 이 조각들을 나눠 보여 준다.
+    """
     tips = []
     if not summary['submitted']:
-        return [{'title': '아직 제출한 학생이 없어요', 'body': '학생들이 채점하기를 누르면 분석이 나와요.'}]
+        return [{'title': '아직 제출한 학생이 없어요', 'icon': '⏳', 'tone': 'info',
+                 'todo': ['학생들이 채점하기를 누르면 분석이 나와요.']}]
     graded = [r for r in rows if r['asked']]
     # 1) 합격선 근처 학생을 합격시킬 문항
     if near:
         chosen = sorted((r for r in graded if r['near_gain']), key=lambda r: (-r['near_gain'], -r['wrong']))[:3]
         if chosen:
-            lines = ', '.join(f"{r['number']}번({r['skill']}, {r['near_gain']}명)" for r in chosen)
-            tips.append({'title': f"합격선(80점) 바로 아래 학생 {len(near)}명이 있어요",
-                         'body': f"이 학생들이 틀린 문항 중 맞히면 바로 합격선에 닿는 문항: {lines}. "
-                                 "이 문항들의 풀이를 먼저 같이 짚어 주세요."})
+            tips.append({'title': f"합격선(80점) 바로 아래 학생 {len(near)}명", 'icon': '🎯', 'tone': 'warn',
+                         'facts': [(f"{len(near)}명", '60~79점')],
+                         'note': '이 학생들이 아래 문항을 맞히면 바로 합격선에 닿아요.',
+                         'rows': [{'number': r['number'], 'skill': r['skill'],
+                                   'value': f"{r['near_gain']}명 합격 가능"} for r in chosen],
+                         'todo': ['위 문항의 풀이를 먼저 같이 짚어 주세요.']})
     # 2) 가장 약한 영역
     weak = [s for s in skills if s['rate'] is not None]
     if weak:
         worst = min(weak, key=lambda s: (s['rate'], -s['lost']))
         if worst['rate'] < 85:
-            tips.append({'title': f"가장 약한 영역 : {worst['name']} (정답률 {worst['rate']}%)",
-                         'body': f"문항 {', '.join(map(str, worst['numbers']))}번 영역이에요. 학생 1명당 평균 {worst['lost']}점을 잃고 있어요. "
-                                 + worst['tip']})
+            tips.append({'title': f"가장 약한 영역 : {worst['name']}", 'icon': '📉', 'tone': 'bad',
+                         'facts': [(f"{worst['rate']}%", '정답률'), (f"-{worst['lost']}점", '학생 1명당 잃은 점수')],
+                         'chips': [f"{n}번" for n in worst['numbers']],
+                         'todo': [t.strip() for t in worst['tip'].replace('. ', '.\n').split('\n') if t.strip()]})
     # 3) 가장 많이 틀린 문항
     hardest = sorted((r for r in graded if r['wrong']), key=lambda r: (-r['wrong'], r['number']))[:3]
     if hardest:
-        lines = []
-        for r in hardest:
-            wrong_example = f" 가장 많은 오답: ‘{r['top_wrong'][0][0]}’({r['top_wrong'][0][1]}명)." if r['top_wrong'] else ''
-            lines.append(f"{r['number']}번({r['skill']}) {r['wrong']}명 오답 · 정답 {r['answer']}.{wrong_example}")
-        tips.append({'title': '가장 많은 학생이 틀린 문항', 'body': ' / '.join(lines)})
+        tips.append({'title': '가장 많은 학생이 틀린 문항', 'icon': '❗', 'tone': 'bad',
+                     'rows': [{'number': r['number'], 'skill': r['skill'], 'value': f"{r['wrong']}명 오답",
+                               'answer': r['answer'],
+                               'wrong_top': (f"{r['top_wrong'][0][0]} ({r['top_wrong'][0][1]}명)" if r['top_wrong'] else '')}
+                              for r in hardest]})
     # 4) 점수가 많이 낮은 학생
     if summary['low']:
-        tips.append({'title': f"60점 미만 학생 {summary['low']}명",
-                     'body': "AIDU 기본 조작(메뉴 찾기, 데이터 범위 전체, 저장 버튼)부터 옆에서 같이 해 주세요. 앞쪽 분석·가공 문항을 모두 맞히면 64점이 되어 합격선이 가까워져요."})
+        tips.append({'title': f"60점 미만 학생 {summary['low']}명", 'icon': '🛟', 'tone': 'bad',
+                     'facts': [(f"{summary['low']}명", '보충 필요')],
+                     'todo': ['AIDU 기본 조작(메뉴 찾기, 데이터 범위 전체, 저장 버튼)부터 옆에서 같이 해 주세요.',
+                              '앞쪽 분석·가공 문항을 모두 맞히면 64점이 되어 합격선이 가까워져요.']})
     # 5) 미제출
     if summary['missing']:
-        names = ', '.join(g.name for g in summary['missing'][:8]) + (' …' if len(summary['missing']) > 8 else '')
-        tips.append({'title': f"아직 제출하지 않은 학생 {len(summary['missing'])}명", 'body': names})
+        names = [g.name for g in summary['missing'][:12]]
+        if len(summary['missing']) > 12:
+            names.append(f"외 {len(summary['missing']) - 12}명")
+        tips.append({'title': f"아직 제출하지 않은 학생 {len(summary['missing'])}명", 'icon': '📭', 'tone': 'info',
+                     'chips': names})
     if summary['pass_rate'] is not None and summary['pass_rate'] >= 80 and not near:
-        tips.insert(0, {'title': '이 회차는 대부분 합격선을 넘었어요', 'body': '남은 오답을 짚어 주거나 다음 회차로 넘어가도 좋아요.'})
+        tips.insert(0, {'title': '이 회차는 대부분 합격선을 넘었어요', 'icon': '🎉', 'tone': 'good',
+                        'todo': ['남은 오답을 짚어 주거나 다음 회차로 넘어가도 좋아요.']})
     return tips

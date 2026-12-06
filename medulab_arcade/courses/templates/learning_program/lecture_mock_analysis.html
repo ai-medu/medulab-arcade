@@ -17,8 +17,22 @@
     .ma-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
     .ma-stat b { display: block; font-size: 26px; line-height: 1.2; }
     .ma-stat span { font-size: 13px; color: var(--text-secondary); }
-    .ma-help { border-left: 5px solid #2563eb; background: rgba(37, 99, 235, .07); border-radius: 0 12px 12px 0; padding: 12px 16px; margin-bottom: 10px; line-height: 1.65; }
-    .ma-help b.t { display: block; margin-bottom: 3px; }
+    .ma-helpgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+    .ma-help { border: 1px solid var(--border); border-top: 4px solid #2563eb; background: var(--bg-card); border-radius: 12px; padding: 14px 16px; }
+    .ma-help.bad { border-top-color: #dc2626; } .ma-help.warn { border-top-color: #f59e0b; } .ma-help.good { border-top-color: #16a34a; } .ma-help.info { border-top-color: #64748b; }
+    .ma-help-h { display: flex; gap: 8px; align-items: center; font-size: 15px; margin-bottom: 10px; }
+    .ma-help-h .ic { font-size: 20px; }
+    .ma-facts { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .ma-facts div { flex: 1 1 110px; background: rgba(148,163,184,.12); border-radius: 10px; padding: 8px 12px; }
+    .ma-facts b { display: block; font-size: 22px; line-height: 1.2; } .ma-facts span { font-size: 12px; color: var(--text-secondary); }
+    .ma-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .ma-chips span { padding: 3px 11px; border-radius: 999px; background: rgba(37,99,235,.14); color: #60a5fa; font-weight: 800; font-size: 13px; }
+    .ma-hnote { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+    .ma-mini { width: 100%; margin-bottom: 6px; }
+    .ma-mini td { padding: 6px 4px; border-bottom: 1px solid var(--border); }
+    .ma-mini td.n { font-weight: 900; width: 48px; } .ma-mini td.v { text-align: right; font-weight: 800; white-space: nowrap; }
+    .ma-mini tr.sub td { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+    .ma-todo { margin: 8px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.7; }
     .ma-scroll { overflow-x: auto; }
     .ma table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .ma th, .ma td { border-bottom: 1px solid var(--border); padding: 9px 8px; text-align: left; vertical-align: top; }
@@ -58,9 +72,29 @@
 
     <div class="ma-card">
         <h2>🧭 이렇게 도와주면 합격이 늘어나요</h2>
+        <div class="ma-helpgrid">
         {% for h in data.help %}
-        <div class="ma-help"><b class="t">{{ h.title }}</b>{{ h.body }}</div>
+        <div class="ma-help {{ h.tone }}">
+            <div class="ma-help-h"><span class="ic">{{ h.icon }}</span><b>{{ h.title }}</b></div>
+            {% if h.facts %}<div class="ma-facts">{% for v, label in h.facts %}<div><b>{{ v }}</b><span>{{ label }}</span></div>{% endfor %}</div>{% endif %}
+            {% if h.chips %}<div class="ma-chips">{% for c in h.chips %}<span>{{ c }}</span>{% endfor %}</div>{% endif %}
+            {% if h.note %}<div class="ma-hnote">{{ h.note }}</div>{% endif %}
+            {% if h.rows %}
+            <table class="ma-mini"><tbody>
+            {% for r in h.rows %}
+                <tr>
+                    <td class="n">{{ r.number }}번</td>
+                    <td><span class="skill">{{ r.skill }}</span></td>
+                    <td class="v">{{ r.value }}</td>
+                </tr>
+                {% if r.answer %}<tr class="sub"><td></td><td colspan="2">정답 <b class="ans">{{ r.answer|truncatechars:40 }}</b>{% if r.wrong_top %}<br>많은 오답 <b class="rate-lo">{{ r.wrong_top|truncatechars:40 }}</b>{% endif %}</td></tr>{% endif %}
+            {% endfor %}
+            </tbody></table>
+            {% endif %}
+            {% if h.todo %}<ul class="ma-todo">{% for t in h.todo %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
+        </div>
         {% endfor %}
+        </div>
         <div class="ma-note muted">점수는 학생이 마지막으로 제출한 답을 서버가 채점한 결과예요. 아래 표에서 문항별·영역별·학생별로 자세히 볼 수 있어요.</div>
     </div>
 
