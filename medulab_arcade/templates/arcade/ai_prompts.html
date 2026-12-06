@@ -169,6 +169,12 @@
   .ap-seg button.on[data-mode="teacher"] { background:#8b5cf6; color:#fff; }
   .ap-seg button.on[data-mode="medulab"] { background:#f59e0b; color:#fff; }
   .ap-seg button.on[data-mode="private"] { background:#dc2626; color:#fff; }
+  .ap-sel { border:0; border-radius:999px; padding:5px 10px; font:700 12px 'Noto Sans KR',sans-serif; background:#EEEAFD; color:#4C3FC2; cursor:pointer; max-width:130px; }
+  .ap-sel[data-mode="private"] { background:#dc2626; color:#fff; }
+  .ap-sel[data-mode="public"] { background:#16a34a; color:#fff; }
+  .ap-sel[data-mode="member"] { background:#0ea5e9; color:#fff; }
+  .ap-sel[data-mode="teacher"] { background:#8b5cf6; color:#fff; }
+  .ap-sel[data-mode="medulab"] { background:#f59e0b; color:#fff; }
   .ap-seg.busy { opacity:.5; pointer-events:none; }
   .ap-mixed { font-size:11px; color:#B45309; font-weight:800; }
 </style>
@@ -208,7 +214,7 @@
       {% if user.is_staff %}
       <div class="ap-admin-box">
         <span class="ap-admin-title">🔐 공개 설정{% if p.mode == 'mixed' %} <span class="ap-mixed">· 도구별로 다름</span>{% endif %}</span>
-        <div class="ap-seg" data-program="{{ p.no }}">{% for val, label in access_modes %}<button type="button" data-mode="{{ val }}" class="{% if val == p.mode %}on{% endif %}" onclick="apSaveAccess(this)">{{ label }}</button>{% endfor %}</div>
+        <div class="ap-seg" data-program="{{ p.no }}"><select class="ap-sel" data-mode="{{ p.mode }}" onchange="apSaveAccess(this)">{% if p.mode == 'mixed' %}<option value="" selected disabled>도구별로 다름</option>{% endif %}{% for val, label in access_modes %}<option value="{{ val }}"{% if val == p.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}</div>
       </div>
       {% endif %}
       {% else %}
@@ -248,7 +254,7 @@
       {% if user.is_staff %}
       <div class="ap-admin-box" onclick="event.preventDefault();event.stopPropagation()">
         <span class="ap-admin-title">🔐 공개 설정</span>
-        <div class="ap-seg" data-key="{{ card.key }}">{% for val, label in access_modes %}<button type="button" data-mode="{{ val }}" class="{% if val == card.mode %}on{% endif %}" onclick="apSaveAccess(this)">{{ label }}</button>{% endfor %}</div>
+        <div class="ap-seg" data-key="{{ card.key }}"><select class="ap-sel" data-mode="{{ card.mode }}" onchange="apSaveAccess(this)">{% for val, label in access_modes %}<option value="{{ val }}"{% if val == card.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}</div>
       </div>
       <span class="ap-drag-handle">⠿</span>
       {% endif %}
@@ -267,7 +273,7 @@
 <script>
 function apSaveAccess(btn) {
   const seg = btn.closest('.ap-seg');
-  const mode = btn.dataset.mode;
+  const mode = btn.value;
   const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
   seg.classList.add('busy');
   fetch("{% url 'ai_prompts_access' %}", {
@@ -278,7 +284,6 @@ function apSaveAccess(btn) {
       : {key: seg.dataset.key, mode: mode}),
   }).then(r => r.json()).then(d => {
     if (!d.success) { seg.classList.remove('busy'); alert('저장하지 못했어요. 다시 시도해 주세요.'); return; }
-    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
     location.reload();
   }).catch(() => { seg.classList.remove('busy'); alert('저장하지 못했어요. 다시 시도해 주세요.'); });
 }
