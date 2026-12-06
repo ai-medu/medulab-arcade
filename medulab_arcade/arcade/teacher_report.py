@@ -4,8 +4,11 @@
 강사회원은 누구나 가입해 바로 승인되는 유형이므로, 담당으로 지정되지 않은 반이나
 학생의 연락처·학부모·수업료 같은 정보는 절대 내보내지 않는다 (학생 이름과 출석만).
 """
+from django.db.models import Count
 from django.shortcuts import render
 from django.utils import timezone
+
+from courses.models import LectureCode
 
 from .models import Attendance, ClassEnrollment, SchoolClass
 
@@ -68,8 +71,15 @@ def teacher_report(request):
             'arrived': arrived,
         })
 
+    # 특강 입장 코드: 관리자가 담당 강사로 배정한 코드만 (학생 이름은 내보내지 않고 입장 인원만)
+    lecture_codes = list(
+        LectureCode.objects.filter(teachers=user).select_related('program')
+        .annotate(guest_count=Count('guests')).order_by('-start_at', 'id')
+    )
+
     return render(request, 'arcade/teacher_report.html', {
         'cards': cards,
+        'lecture_codes': lecture_codes,
         'today': today,
         'class_count': len(classes),
         'student_total': student_total,

@@ -5,6 +5,8 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from courses.models import LearningProgram, LectureCode
+
 from .models import Attendance, ClassEnrollment, SchoolClass, UserProfile
 
 
@@ -55,7 +57,7 @@ class TeacherReportTests(TestCase):
 
     def test_empty_state_when_no_assigned_class(self):
         res = self._login(self._user('teach3', 'teacher')).get(reverse('my_report'))
-        self.assertContains(res, '담당 반이 아직 없어요')
+        self.assertContains(res, '담당 반이나 특강 코드가 아직 없어요')
 
     def test_nav_label_for_teachers(self):
         res = self._login(self._user('teach4', 'teacher')).get(reverse('home'))
@@ -66,4 +68,23 @@ class TeacherReportTests(TestCase):
         staff.is_staff = True
         staff.save()
         res = self._login(staff).get(reverse('my_report'))
-        self.assertNotContains(res, '담당 반이 아직 없어요')
+        self.assertNotContains(res, '담당 반이나 특강 코드가 아직 없어요')
+
+    def test_shows_only_assigned_lecture_codes(self):
+        teacher = self._user('teach5', 'teacher')
+        other = self._user('teach6', 'medulab_teacher')
+        program = LearningProgram.objects.create(name='AI 기초 과정')
+        now = timezone.now()
+        mine = LectureCode.objects.create(code='우리반특강', code_key='mine', program=program,
+                                          start_at=now - datetime.timedelta(hours=1),
+                                          end_at=now + datetime.timedelta(hours=1), max_guests=30)
+        theirs = LectureCode.objects.create(code='남의특강', code_key='theirs', program=program,
+                                            start_at=now, end_at=now + datetime.timedelta(hours=2), max_guests=30)
+        mine.teachers.add(teacher)
+        theirs.teachers.add(other)
+        res = self._login(teacher).get(reverse('my_report'))
+        self.assertContains(res, '우리반특강')
+        self.assertContains(res, 'AI 기초 과정')
+        self.assertContains(res, '입장 가능')
+        self.assertNotContains(res, '남의특강')
+        self.assertNotContains(res, '담당 반이나 특강 코드가 아직 없어요')

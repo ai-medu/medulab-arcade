@@ -30,11 +30,12 @@
     <h1 class="tr-title">👩‍🏫 강사 리포트</h1>
     <p class="tr-sub">{{ today|date:"Y년 n월 j일" }} 기준 · 내가 담당하는 반의 출석·수업 현황이에요.</p>
 
-    {% if cards %}
+    {% if cards or lecture_codes %}
     <div class="tr-summary">
         <div class="tr-stat"><b>{{ class_count }}</b><span>담당 반</span></div>
         <div class="tr-stat"><b>{{ student_total }}</b><span>수강 중인 학생</span></div>
         <div class="tr-stat"><b>{{ arrived_total }}</b><span>오늘 출석·접속한 학생</span></div>
+        <div class="tr-stat"><b>{{ lecture_codes|length }}</b><span>담당 특강 코드</span></div>
     </div>
 
     {% for card in cards %}
@@ -63,10 +64,33 @@
         {% endif %}
     </section>
     {% endfor %}
+
+    <section class="tr-class">
+        <h2>🎟️ 담당 특강 코드</h2>
+        {% if lecture_codes %}
+        <div class="tr-meta">관리자가 담당 강사로 배정한 특강 입장 코드예요. 코드를 누르면 입장 학생과 점수를 볼 수 있어요.</div>
+        <table class="tr-table">
+            <thead><tr><th>코드</th><th>과정</th><th>이용 시간</th><th>상태</th><th>입장 인원</th></tr></thead>
+            <tbody>
+            {% for c in lecture_codes %}
+            <tr>
+                <td><a href="{% url 'lecture_code_detail' c.id %}" style="color:#60a5fa;font-weight:800;">{{ c.code }}</a></td>
+                <td>{{ c.program.name }}</td>
+                <td>{{ c.start_at|date:"m/d(D) H:i" }} ~ {{ c.end_at|date:"m/d(D) H:i" }}</td>
+                <td>{% if c.status_label == '입장 가능' %}<span class="tr-in">{{ c.status_label }}</span>{% else %}<span class="tr-out">{{ c.status_label }}</span>{% endif %}</td>
+                <td>{{ c.guest_count }} / {{ c.max_guests }}명</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="tr-out">아직 담당 특강 코드가 없어요. 관리자가 코드의 담당 강사로 배정하면 이곳에 나타나요.</div>
+        {% endif %}
+    </section>
     {% else %}
     <div class="tr-empty">
-        담당 반이 아직 없어요.<br>
-        관리자가 수업의 <b>담당 강사</b>로 지정하면 이곳에 학생 출석 현황이 나타나요.
+        담당 반이나 특강 코드가 아직 없어요.<br>
+        관리자가 수업 또는 특강 코드의 <b>담당 강사</b>로 지정하면 이곳에 나타나요.
     </div>
     {% endif %}
 </div>
