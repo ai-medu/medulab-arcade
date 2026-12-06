@@ -974,7 +974,8 @@
                         {% with utype=user.profile.user_type %}
                         {% if user.is_staff %}🎓 학생 현황
                         {% elif utype == 'medulab_parent' %}📊 자녀 리포트
-                        {% elif utype == 'student' or utype == 'parent' or utype == 'general' or utype == 'teacher' %}💬 상담안내
+                        {% elif utype == 'teacher' or utype == 'medulab_teacher' %}👩‍🏫 강사 리포트
+                        {% elif utype == 'student' or utype == 'parent' or utype == 'general' %}💬 상담안내
                         {% else %}📊 마이 리포트
                         {% endif %}
                         {% endwith %}

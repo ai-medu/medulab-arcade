@@ -1,0 +1,73 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}강사 리포트 - 메듀랩{% endblock %}
+
+{% block extra_css %}
+<style>
+.tr-wrap { max-width:920px; margin:40px auto; padding:0 20px; }
+.tr-title { font:900 26px 'Orbitron', sans-serif; background:linear-gradient(90deg, var(--accent-green), var(--accent-blue)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; margin:0 0 6px; }
+.tr-sub { color:var(--text-muted); font-size:14px; margin:0 0 22px; }
+.tr-summary { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px; }
+.tr-stat { flex:1 1 150px; background:var(--bg-card); border:1px solid var(--border); border-radius:16px; padding:16px 18px; }
+.tr-stat b { display:block; font-size:26px; color:#fff; }
+.tr-stat span { font-size:12px; color:var(--text-muted); }
+.tr-class { background:var(--bg-card); border:1px solid var(--border); border-radius:18px; padding:20px 22px; margin-bottom:16px; }
+.tr-class.today { border-color:rgba(16,185,129,.55); }
+.tr-class h2 { margin:0 0 4px; font-size:18px; color:#fff; }
+.tr-meta { color:var(--text-muted); font-size:13px; margin-bottom:12px; }
+.tr-badge { display:inline-block; margin-left:8px; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:800; background:rgba(16,185,129,.18); color:#10b981; }
+.tr-table { width:100%; border-collapse:collapse; font-size:14px; }
+.tr-table th, .tr-table td { padding:9px 6px; border-bottom:1px solid var(--border); text-align:left; }
+.tr-table th { color:var(--text-muted); font-weight:600; font-size:12px; }
+.tr-in { color:#10b981; font-weight:800; }
+.tr-out { color:var(--text-muted); }
+.tr-empty { background:var(--bg-card); border:1px dashed var(--border); border-radius:18px; padding:36px 22px; text-align:center; color:var(--text-muted); line-height:1.7; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="tr-wrap">
+    <h1 class="tr-title">👩‍🏫 강사 리포트</h1>
+    <p class="tr-sub">{{ today|date:"Y년 n월 j일" }} 기준 · 내가 담당하는 반의 출석·수업 현황이에요.</p>
+
+    {% if cards %}
+    <div class="tr-summary">
+        <div class="tr-stat"><b>{{ class_count }}</b><span>담당 반</span></div>
+        <div class="tr-stat"><b>{{ student_total }}</b><span>수강 중인 학생</span></div>
+        <div class="tr-stat"><b>{{ arrived_total }}</b><span>오늘 출석·접속한 학생</span></div>
+    </div>
+
+    {% for card in cards %}
+    <section class="tr-class{% if card.is_today %} today{% endif %}">
+        <h2>{{ card.school_class.name }}{% if card.is_today %}<span class="tr-badge">오늘 수업</span>{% endif %}</h2>
+        <div class="tr-meta">
+            {% if card.school_class.days_display %}{{ card.school_class.days_display }}{% endif %}
+            {% if card.school_class.start_time %} · {{ card.school_class.start_time|time:"H:i" }}{% if card.school_class.end_time %} ~ {{ card.school_class.end_time|time:"H:i" }}{% endif %}{% endif %}
+            · 학생 {{ card.students|length }}명 · 오늘 {{ card.arrived }}명 출석
+        </div>
+        {% if card.students %}
+        <table class="tr-table">
+            <thead><tr><th>학생</th><th>오늘</th><th>이번 달 출석</th></tr></thead>
+            <tbody>
+            {% for s in card.students %}
+            <tr>
+                <td>{{ s.name }}</td>
+                <td>{% if s.arrived %}<span class="tr-in">{{ s.today }}</span>{% elif s.today %}<span class="tr-out">{{ s.today }}</span>{% else %}<span class="tr-out">-</span>{% endif %}</td>
+                <td>{{ s.month_count }}회</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="tr-out">아직 수강 중인 학생이 없어요.</div>
+        {% endif %}
+    </section>
+    {% endfor %}
+    {% else %}
+    <div class="tr-empty">
+        담당 반이 아직 없어요.<br>
+        관리자가 수업의 <b>담당 강사</b>로 지정하면 이곳에 학생 출석 현황이 나타나요.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

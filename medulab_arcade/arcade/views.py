@@ -7772,9 +7772,14 @@ def my_report(request):
     if user.is_staff:
         return _render_staff_student_dashboard(request)
 
-    # 메듀랩 계열이 아닌 회원(학생/학부모/일반/강사회원)은 아직 정식 학습 데이터가 없으므로
+    # 강사회원(메듀랩 강사 포함)은 담당 반 학생의 출석·수업 현황(강사 리포트)을 보여줌
+    if profile.user_type in ('teacher', 'medulab_teacher'):
+        from .teacher_report import teacher_report
+        return teacher_report(request)
+
+    # 메듀랩 계열이 아닌 회원(학생/학부모/일반)은 아직 정식 학습 데이터가 없으므로
     # 프로그램 안내 + 상담문의 랜딩을 보여줌
-    if profile.user_type in ('student', 'parent', 'general', 'teacher'):
+    if profile.user_type in ('student', 'parent', 'general'):
         return render(request, 'arcade/parent_landing.html', {
             'academy_phone': getattr(settings, 'ACADEMY_PHONE', ''),
             'academy_kakao_channel_url': getattr(settings, 'ACADEMY_KAKAO_CHANNEL_URL', ''),
