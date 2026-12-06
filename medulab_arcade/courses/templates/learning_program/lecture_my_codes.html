@@ -21,7 +21,7 @@
         {% for c in codes %}
             <tr>
                 <td><a href="{% url 'lecture_code_detail' c.id %}">{{ c.code }}</a></td>
-                <td>{{ c.program.name }}</td>
+                <td><a href="{% url 'course_home' c.program_id %}" title="교육프로그램으로 들어가요">📚 {{ c.program.name }}</a></td>
                 <td>{{ c.start_at|date:"m/d(D) H:i" }} ~ {{ c.end_at|date:"m/d(D) H:i" }}</td>
                 <td>{{ c.status_label }}</td>
                 <td>{{ c.guest_count }} / {{ c.max_guests }}</td>

@@ -127,7 +127,7 @@ class LectureCodeTests(TestCase):
         self.enter(client=student)
         self.client.post(reverse('lecture_code_list'), {'action': 'delete', 'ids': ids + [self.code.id]})
         self.assertEqual(list(LectureCode.objects.values_list('id', flat=True)), [self.code.id])
-        self.assertContains(self.client.get(reverse('lecture_code_detail', args=[self.code.id])), '<td>2101</td><td>홍길동</td>')
+        self.assertContains(self.client.get(reverse('lecture_code_detail', args=[self.code.id])), '<td>2101</td><td class="name">홍길동</td>')
         self.assertNotContains(self.client.get(reverse('member_list')), '특강%d_' % self.code.id)
 
     def test_students_cannot_open_admin_pages(self):
@@ -220,6 +220,18 @@ class LectureTeacherTests(TestCase):
         self.client.post(url, {'action': 'set_teachers', 'id': self.a.id})
         self.assertFalse(self.a.teachers.exists())                       # 모두 풀면 비운다
 
+    def test_detail_links_program_for_staff_and_assigned_teacher(self):
+        t = self.user('링크강사', 'medulab_teacher')
+        self.a.teachers.add(t)
+        link = reverse('course_home', args=[self.a.program_id])
+        for who in (self.admin, t):
+            self.client.force_login(who)
+            res = self.client.get(reverse('lecture_code_detail', args=[self.a.id]))
+            self.assertContains(res, f'href="{link}"')
+            self.assertContains(res, '교육프로그램 바로가기')
+        self.assertEqual(self.client.get(link).status_code, 200)         # 강사도 교육프로그램에 들어갈 수 있다
+        mine = self.client.get(reverse('lecture_code_list'))
+        self.assertContains(mine, f'href="{link}"')
     def test_teacher_cannot_set_teachers(self):
         t = self.user('강사1', 'medulab_teacher')
         self.client.force_login(t)
