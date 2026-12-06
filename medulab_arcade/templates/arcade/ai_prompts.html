@@ -159,13 +159,16 @@
   .ap-mode-badge.card_only { background:#FEF3C7; color:#B45309; }
   .ap-mode-badge.private { background:#FEE2E2; color:#B91C1C; }
   .ap-card .ap-mode-badge { position:absolute; top:14px; right:44px; }
-  .ap-admin-box { margin-top:12px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,.92); border:1px dashed #8C6BFA; color:#2d2a4a; font-size:12.5px; text-align:left; cursor:default; }
-  .ap-admin-title { font-weight:800; color:#6D4BE0; margin-bottom:4px; }
-  .ap-admin-row { display:flex; align-items:center; gap:6px; justify-content:space-between; padding:3px 0; font-weight:700; }
-  .ap-admin-row span { flex:1; min-width:0; }
-  .ap-admin-row small { display:block; font-weight:500; color:#8a86a8; }
-  .ap-admin-row select { padding:3px 6px; border-radius:8px; border:1px solid #c3bbe8; font-size:12.5px; }
-  .ap-admin-row em { font-style:normal; width:16px; color:#16a34a; font-weight:800; }
+  .ap-admin-box { margin-top:14px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.95); color:#2d2a4a; font-size:12.5px; text-align:left; cursor:default; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .ap-admin-title { font-weight:800; color:#6D4BE0; white-space:nowrap; }
+  .ap-seg { display:inline-flex; background:#EEEAFD; border-radius:999px; padding:3px; gap:2px; }
+  .ap-seg button { border:0; background:transparent; color:#6b6788; font:700 12px 'Noto Sans KR',sans-serif; padding:5px 11px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:all .15s; }
+  .ap-seg button:hover { color:#4C3FC2; }
+  .ap-seg button.on[data-mode="public"] { background:#16a34a; color:#fff; }
+  .ap-seg button.on[data-mode="card_only"] { background:#f59e0b; color:#fff; }
+  .ap-seg button.on[data-mode="private"] { background:#dc2626; color:#fff; }
+  .ap-seg.busy { opacity:.5; pointer-events:none; }
+  .ap-mixed { font-size:11px; color:#B45309; font-weight:800; }
 </style>
 {% endblock %}
 
@@ -203,12 +206,8 @@
       </div>
       {% if user.is_staff %}
       <div class="ap-admin-box">
-        <label class="ap-admin-row"><span>🔐 공개 설정<small>카드 전체 · 도구 {{ p.tool_cards|length }}개</small></span>
-          <select data-program="{{ p.no }}" onchange="apSaveAccess(this)">
-            {% if p.mode == 'mixed' %}<option value="" selected disabled>혼합</option>{% endif %}
-            {% for val, label in access_modes %}<option value="{{ val }}"{% if val == p.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}
-          </select><em></em>
-        </label>
+        <span class="ap-admin-title">🔐 공개 설정{% if p.mode == 'mixed' %} <span class="ap-mixed">· 도구별로 다름</span>{% endif %}</span>
+        <div class="ap-seg" data-program="{{ p.no }}">{% for val, label in access_modes %}<button type="button" data-mode="{{ val }}" class="{% if val == p.mode %}on{% endif %}" onclick="apSaveAccess(this)">{{ label }}</button>{% endfor %}</div>
       </div>
       {% endif %}
       {% else %}
@@ -247,9 +246,8 @@
       <span class="ap-tag active">이용 가능</span>
       {% if user.is_staff %}
       <div class="ap-admin-box" onclick="event.preventDefault();event.stopPropagation()">
-        <label class="ap-admin-row"><span>🔐 공개 설정</span>
-          <select data-key="{{ card.key }}" onchange="apSaveAccess(this)">{% for val, label in access_modes %}<option value="{{ val }}"{% if val == card.mode %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><em></em>
-        </label>
+        <span class="ap-admin-title">🔐 공개 설정</span>
+        <div class="ap-seg" data-key="{{ card.key }}">{% for val, label in access_modes %}<button type="button" data-mode="{{ val }}" class="{% if val == card.mode %}on{% endif %}" onclick="apSaveAccess(this)">{{ label }}</button>{% endfor %}</div>
       </div>
       <span class="ap-drag-handle">⠿</span>
       {% endif %}
@@ -266,17 +264,22 @@
 {% block extra_js %}
 {% if user.is_staff %}
 <script>
-function apSaveAccess(sel) {
-  const mark = sel.parentElement.querySelector('em');
+function apSaveAccess(btn) {
+  const seg = btn.closest('.ap-seg');
+  const mode = btn.dataset.mode;
   const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
+  seg.classList.add('busy');
   fetch("{% url 'ai_prompts_access' %}", {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
-    body: JSON.stringify(sel.dataset.program !== undefined
-      ? {program: parseInt(sel.dataset.program, 10), mode: sel.value}
-      : {key: sel.dataset.key, mode: sel.value}),
-  }).then(r => r.json()).then(d => { mark.textContent = d.success ? '✓' : '⚠'; if (d.success) setTimeout(() => location.reload(), 500); })
-    .catch(() => { mark.textContent = '⚠'; });
+    body: JSON.stringify(seg.dataset.program !== undefined
+      ? {program: parseInt(seg.dataset.program, 10), mode: mode}
+      : {key: seg.dataset.key, mode: mode}),
+  }).then(r => r.json()).then(d => {
+    if (!d.success) { seg.classList.remove('busy'); alert('저장하지 못했어요. 다시 시도해 주세요.'); return; }
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+    location.reload();
+  }).catch(() => { seg.classList.remove('busy'); alert('저장하지 못했어요. 다시 시도해 주세요.'); });
 }
 let pgArranging = false;
 let pgDragSrc = null;

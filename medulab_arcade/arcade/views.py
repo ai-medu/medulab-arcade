@@ -304,6 +304,11 @@ def ai_prompts(request):
     programs_by_no = {}
     for program in [FEATURED_PROGRAM] + AI_PROGRAMS:
         tools = [cards_by_key[k] for k in program['tools'] if k in cards_by_key]
+        all_modes = {c['mode'] for c in tools}
+        if not is_staff:
+            if tools and all_modes == {'private'}:
+                continue                                  # 전체 비공개 카드는 숨김
+            tools = [c for c in tools if c['mode'] != 'private']
         mapped_keys.update(c['key'] for c in tools)
         modes_in = {c['mode'] for c in tools}
         pmode = (modes_in.pop() if len(modes_in) == 1 else 'mixed') if tools else ''

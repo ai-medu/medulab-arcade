@@ -24,13 +24,14 @@ class AIToolAccessTests(TestCase):
         self.assertNotContains(hub, 'href="%s"' % self.url)
         self.assertContains(hub, '🔒')
 
-    def test_private_blocks_page_and_disables_button_in_program_card(self):
+    def test_private_blocks_page_and_hides_program_card(self):
         self.set_mode('private')
         self.assertEqual(self.client.get(self.url).status_code, 403)
         hub = self.client.get(reverse('ai_prompts'))
-        self.assertContains(hub, '생성형 AI 체험')            # 프로그램 카드는 그대로 보임
-        self.assertNotContains(hub, 'href="%s"' % self.url)    # 버튼만 비활성화
-        self.assertContains(hub, '🔒')
+        self.assertNotContains(hub, '생성형 AI 체험')            # 전체 비공개 카드는 숨김
+        self.assertNotContains(hub, 'href="%s"' % self.url)
+        self.client.force_login(self.staff)
+        self.assertContains(self.client.get(reverse('ai_prompts')), '생성형 AI 체험')   # 관리자는 보임
 
     def test_program_wide_setting_applies_to_all_its_tools(self):
         self.client.force_login(self.staff)
