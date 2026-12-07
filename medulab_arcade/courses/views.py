@@ -865,7 +865,7 @@ def require_full_member_page(view_func):
             response = view_func(request, *args, **kwargs)
         else:
             profile = getattr(user, 'profile', None)
-            if not profile or not profile.can_learn:
+            if (not profile or not profile.can_learn) and not course_access.is_lecture_teacher_for(request, kwargs):
                 messages.warning(request, course_access.denied_message())
                 response = redirect('home')
             else:
@@ -882,7 +882,7 @@ def require_learner(view_func):
         if user.is_staff or user.is_superuser:
             return view_func(request, *args, **kwargs)
         profile = getattr(user, 'profile', None)
-        if not profile or not profile.can_learn:
+        if (not profile or not profile.can_learn) and not course_access.is_lecture_teacher_for(request, kwargs):
             messages.warning(request, course_access.denied_message())
             return redirect('home')
         return view_func(request, *args, **kwargs)

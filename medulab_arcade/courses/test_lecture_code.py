@@ -167,6 +167,37 @@ class LectureTeacherTests(TestCase):
             self.assertRedirects(self.client.get(reverse(name, args=[self.b.id])), reverse('home'),
                                  fetch_redirect_response=False)
 
+    def test_assigned_teacher_opens_program_even_without_apply_permission(self):
+        from .models import Chapter, CourseAccessSetting, Item
+        CourseAccessSetting.objects.update_or_create(pk=1, defaults={'apply_types': ['medulab_member']})
+        other = LearningProgram.objects.create(name='다른 과정')
+        ch = Chapter.objects.create(program=self.a.program, number=1, title='모의고사')
+        item = Item.objects.create(chapter=ch, number=1, title='모의 1')
+        other_ch = Chapter.objects.create(program=other, number=1, title='x')
+        other_item = Item.objects.create(chapter=other_ch, number=1, title='남의 문제')
+        t = self.user('강사1', 'teacher')
+        self.client.force_login(t)
+        urls = [reverse('chapter_detail', args=[ch.id]), reverse('item_page', args=[item.id])]
+        self.assertEqual(self.client.get(urls[1]).status_code, 302)      # 배정 전: 막힘
+        self.a.teachers.add(t)
+        for u in urls:
+            self.assertEqual(self.client.get(u).status_code, 200, u)
+        self.assertEqual(self.client.get(reverse('item_page', args=[other_item.id])).status_code, 302)
+
+    def test_teacher_opens_lecture_only_items_of_assigned_program(self):
+        from .models import Chapter, Item
+        other = LearningProgram.objects.create(name='다른 과정')
+        mine = Item.objects.create(chapter=Chapter.objects.create(program=self.a.program, number=1, title='모의고사'),
+                                   number=1, title='모의 1', audience=',lecture_guest,')
+        theirs = Item.objects.create(chapter=Chapter.objects.create(program=other, number=1, title='x'),
+                                     number=1, title='남의 문제', audience=',lecture_guest,')
+        t = self.user('강사1', 'medulab_teacher')
+        self.client.force_login(t)
+        self.assertEqual(self.client.get(reverse('item_page', args=[mine.id])).status_code, 404)  # 배정 전
+        self.a.teachers.add(t)
+        self.assertEqual(self.client.get(reverse('item_page', args=[mine.id])).status_code, 200)
+        self.assertEqual(self.client.get(reverse('item_page', args=[theirs.id])).status_code, 404)
+
     def test_teacher_cannot_manage(self):
         t = self.user('강사1', 'medulab_teacher')
         self.a.teachers.add(t)

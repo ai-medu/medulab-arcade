@@ -23,6 +23,12 @@ def open_to(user, prefix=''):
     if user.is_authenticated and hasattr(user, 'lecture_guest'):
         allowed |= Q(**{f'{prefix}audience__contains': ',lecture_guest,'})   # 특강 코드로 입장한 학생
     elif profile and profile.is_approved:
+        if profile.user_type in ('teacher', 'medulab_teacher'):
+            # 담당 특강 코드의 과정은 특강 입장 학생과 같은 내용을 볼 수 있다
+            taught = list(user.lecture_codes_taught.values_list('program_id', flat=True))
+            if taught:
+                allowed |= (Q(**{f'{prefix}audience__contains': ',lecture_guest,'})
+                            & Q(**{f'{prefix}chapter__program_id__in': taught}))
         kind = 'teacher' if profile.user_type == 'medulab_teacher' else profile.user_type
         allowed |= Q(**{f'{prefix}audience__contains': f',{kind},'})
     return Q(**{f'{prefix}is_hidden': False}) & allowed

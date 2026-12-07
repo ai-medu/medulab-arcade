@@ -74,6 +74,19 @@ def _program_of(request, kwargs):
     return None
 
 
+def is_lecture_teacher_for(request, kwargs):
+    """승인된 강사가 담당 특강 코드의 과정을 열어 보는 요청인가 (수강신청 권한과 무관하게 허용)"""
+    user = request.user
+    profile = getattr(user, 'profile', None) if user.is_authenticated else None
+    if not profile or not profile.is_approved or profile.user_type not in ('teacher', 'medulab_teacher'):
+        return False
+    program_id = _program_of(request, kwargs)
+    if program_id is None and kwargs.get('chapter_id') is not None:
+        from .models import Chapter
+        program_id = Chapter.objects.filter(id=kwargs['chapter_id']).values_list('program_id', flat=True).first()
+    return program_id is not None and user.lecture_codes_taught.filter(program_id=program_id).exists()
+
+
 class ProgramAccessMiddleware:
     """관리자가 회원 유형별로 정한 '신청·학습 가능한 과정' 밖의 과정은 열지도, 신청하지도, 제출하지도 못하게 막는다."""
 
