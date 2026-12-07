@@ -9,6 +9,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import transaction
+from django.db.models import Q
 from django.core import signing
 from django.core.cache import cache
 from django.http import Http404, HttpResponse, JsonResponse
@@ -513,8 +514,16 @@ def special_lecture_apply(request, pk):
 
 
 def special_lookup(request):
-    """연락처 + 신청자 이름으로 내 예약을 찾아 예약 확인/결제 화면으로 이동 (비회원용)"""
+    """회원은 자기 예약을 바로 보여 주고, 비회원(또는 가입 전 예약)은 연락처 + 신청자 이름으로 찾는다."""
     found, searched = [], False
+    mine = []
+    user = request.user
+    if user.is_authenticated:
+        # 본인이 신청했거나, 본인·연결된 자녀가 참가자인 예약. 연락처는 본인 확인이 안 돼 자동 연결하지 않는다.
+        student_ids = [user.id, *ParentChildLink.objects.filter(parent=user).values_list('child_id', flat=True)]
+        mine = list(SpecialLectureReservation.objects.select_related('lecture')
+                    .filter(Q(applicant=user) | Q(participants__student_id__in=student_ids))
+                    .distinct().order_by('-created_at')[:50])
     if request.method == 'POST':
         searched = True
         key = f'special_lookup_{_client_ip(request)}'
@@ -527,7 +536,7 @@ def special_lookup(request):
             if phone and name:
                 found = list(SpecialLectureReservation.objects.select_related('lecture')
                              .filter(phone=phone, applicant_name=name).order_by('-created_at')[:20])
-    return render(request, 'arcade/special/lookup.html', {'found': found, 'searched': searched})
+    return render(request, 'arcade/special/lookup.html', {'found': found, 'searched': searched, 'mine': mine})
 
 
 def _reservation_or_404(token):

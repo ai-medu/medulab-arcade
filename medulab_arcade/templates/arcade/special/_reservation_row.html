@@ -1,0 +1,5 @@
+    <a href="{% if r.status == 'pending' %}{% url 'special_checkout' r.token %}{% else %}{% url 'special_reservation' r.token %}{% endif %}" class="sp-card" style="display:block; text-decoration:none; color:inherit;">
+        <div style="font-weight:800;">{{ r.lecture.title }}</div>
+        <div class="sp-meta">📅 {{ r.lecture.lecture_at|date:"Y.m.d (D) H:i" }} · {{ r.get_status_display }}{% if r.status == 'pending' %} · <b style="color:#d97706;">결제하러 가기 →</b>{% endif %}</div>
+    </a>
+    

@@ -401,3 +401,28 @@ class FriendDiscountAndDisplayTests(TestCase):
         self.assertNotIn('장소', lecture.description)
         self.assertEqual((lecture.end_time.hour, lecture.end_time.minute), (14, 30))
         self.assertEqual(lecture.thumb_emoji, '☕')
+
+
+class SpecialLookupMemberTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from .models import SpecialLecture, SpecialLectureReservation
+        self.lecture = SpecialLecture.objects.create(title='트리 만들기', lecture_at=timezone.now())
+        self.me = User.objects.create_user('me', password='x')
+        other = User.objects.create_user('other', password='x')
+        make = lambda u, name: SpecialLectureReservation.objects.create(
+            lecture=self.lecture, applicant=u, applicant_name=name, phone='01011112222',
+            token=name, portone_payment_id=name)
+        make(self.me, 'mine-token')
+        make(other, 'other-token')
+
+    def test_member_sees_own_reservation_without_searching(self):
+        self.client.force_login(self.me)
+        res = self.client.get(reverse('special_lookup'))
+        self.assertContains(res, 'mine-token')
+        self.assertNotContains(res, 'other-token')
+
+    def test_anonymous_gets_search_form_only(self):
+        res = self.client.get(reverse('special_lookup'))
+        self.assertContains(res, 'name="applicant_name"')
+        self.assertNotContains(res, 'mine-token')
