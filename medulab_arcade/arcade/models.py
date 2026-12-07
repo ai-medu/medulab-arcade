@@ -1726,12 +1726,14 @@ class AIToolAccess(models.Model):
     MEMBER = 'member'
     TEACHER = 'teacher'
     MEDULAB = 'medulab'
+    STAFF = 'staff'
     PRIVATE = 'private'
     MODE_CHOICES = [
         (PUBLIC, '전체공개'),
         (MEMBER, '회원공개'),
         (TEACHER, '강사공개'),
         (MEDULAB, '메듀랩 공개'),
+        (STAFF, '스텝공개'),
         (PRIVATE, '비공개'),
     ]
     key = models.CharField('카드 키', max_length=60, unique=True)

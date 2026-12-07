@@ -1,7 +1,7 @@
 """AI활용 클래스 도구 카드별 공개 설정.
 
 전체공개(public): 누구나 / 회원공개(member): 로그인한 승인 회원 / 강사공개(teacher): 강사회원·메듀랩 강사 /
-메듀랩 공개(medulab): 메듀랩 학생·학부모·강사·스텝 / 비공개(private): 관리자만(목록에서도 숨김).
+메듀랩 공개(medulab): 메듀랩 학생·학부모·강사 / 스텝공개(staff): 메듀랩 스텝 / 비공개(private): 관리자만(목록에서도 숨김).
 관리자(is_staff)는 항상 열 수 있다. 설정이 없는 카드는 '전체공개'. 보호 대상은 카드의 메인 페이지(url_name)이다.
 조건에 맞지 않는 사람에게는 카드는 보이되 🔒로 잠기고(비공개는 숨김), 주소로 들어오면 안내 페이지가 나온다.
 """
@@ -9,11 +9,11 @@ from django.shortcuts import render
 
 from .models import AIToolAccess
 
-PUBLIC, MEMBER, TEACHER, MEDULAB, PRIVATE = (
-    AIToolAccess.PUBLIC, AIToolAccess.MEMBER, AIToolAccess.TEACHER, AIToolAccess.MEDULAB, AIToolAccess.PRIVATE)
+PUBLIC, MEMBER, TEACHER, MEDULAB, STAFF, PRIVATE = (
+    AIToolAccess.PUBLIC, AIToolAccess.MEMBER, AIToolAccess.TEACHER, AIToolAccess.MEDULAB, AIToolAccess.STAFF, AIToolAccess.PRIVATE)
 
 TEACHER_TYPES = ('teacher', 'medulab_teacher')
-MEDULAB_TYPES = ('medulab_member', 'medulab_parent', 'medulab_teacher', 'medulab_staff')
+MEDULAB_TYPES = ('medulab_member', 'medulab_parent', 'medulab_teacher')
 
 
 def access_map():
@@ -37,6 +37,8 @@ def can_access(user, mode):
         return True
     if mode == TEACHER:
         return profile.user_type in TEACHER_TYPES
+    if mode == STAFF:
+        return profile.user_type == 'medulab_staff'
     if mode == MEDULAB:
         return profile.user_type in MEDULAB_TYPES
     return False

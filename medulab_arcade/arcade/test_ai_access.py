@@ -53,6 +53,12 @@ class AIToolAccessTests(TestCase):
         self.assertEqual(self.status_for(make_user('t3', 'teacher')), 403)
         self.assertEqual(self.status_for(None), 403)
 
+    def test_staff_mode(self):
+        self.set_mode('staff')
+        self.assertEqual(self.status_for(make_user('st1', 'medulab_staff')), 200)
+        self.assertEqual(self.status_for(make_user('st2', 'medulab_member')), 403)
+        self.assertEqual(self.status_for(make_user('st3', 'medulab_teacher')), 403)
+
     def test_restricted_card_shows_locked_button_to_others(self):
         self.set_mode('teacher')
         hub = self.client.get(reverse('ai_prompts'))
