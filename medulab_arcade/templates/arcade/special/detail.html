@@ -30,7 +30,7 @@
     {% if lecture.summary %}<p class="sp-sub">{{ lecture.summary }}</p>{% endif %}
 
     <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin:0 0 12px;">
-        <button type="button" class="sp-btn" id="shareBtn" style="padding:10px 18px; font-size:13.5px;" hidden>📤 공유하기</button>
+        <button type="button" class="sp-btn" id="shareBtn" style="padding:10px 18px; font-size:13.5px; display:none;">📤 공유하기</button>
         <button type="button" class="sp-btn ghost" id="copyLinkBtn" style="padding:10px 18px; font-size:13.5px;">🔗 링크 복사</button>
     </div>
     <script>
@@ -38,7 +38,7 @@
         var url = location.origin + location.pathname, title = "{{ lecture.title|escapejs }}";
         var share = document.getElementById('shareBtn'), copy = document.getElementById('copyLinkBtn');
         if (navigator.share) {
-            share.hidden = false;
+            share.style.display = '';
             share.addEventListener('click', function () {
                 navigator.share({title: title, text: title + ' - 메듀랩 특강', url: url}).catch(function () {});
             });
