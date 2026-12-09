@@ -6952,11 +6952,16 @@ def board_certinfo_reorder(request):
         return JsonResponse({'ok': False, 'error': str(e)}, status=400)
 
 
+# --- 박람회·축제 게시판 ---
+def board_fair(request):
+    fairs = [f for f in Fair.objects.filter(is_active=True).order_by('start_date', '-created_at') if not f.is_past]
+    return render(request, 'arcade/board_fair.html', {'fairs': fairs})
+
+
 # --- 공모전 (Contest) 게시판 ---
 def board_contest(request):
     contests = Contest.objects.filter(is_active=True).order_by('end_date', '-created_at')
-    fairs = [f for f in Fair.objects.filter(is_active=True).order_by('start_date', '-created_at') if not f.is_past]
-    return render(request, 'arcade/board_contest.html', {'contests': contests, 'fairs': fairs})
+    return render(request, 'arcade/board_contest.html', {'contests': contests})
 
 
 def api_national_ai_schedule(request):
@@ -7102,7 +7107,7 @@ def board_fair_create(request):
         form = FairForm(request.POST, request.FILES)
         if form.is_valid():
             form.save()
-            return redirect('board_contest')
+            return redirect('board_fair')
     else:
         form = FairForm()
     return render(request, 'arcade/board_form.html', {'form': form, 'title': '박람회·축제 추가'})
@@ -7116,7 +7121,7 @@ def board_fair_update(request, pk):
         form = FairForm(request.POST, request.FILES, instance=fair)
         if form.is_valid():
             form.save()
-            return redirect('board_contest')
+            return redirect('board_fair')
     else:
         form = FairForm(instance=fair)
     return render(request, 'arcade/board_form.html', {'form': form, 'title': '박람회·축제 수정'})
@@ -7127,8 +7132,8 @@ def board_fair_delete(request, pk):
     fair = get_object_or_404(Fair, pk=pk)
     if request.method == 'POST':
         fair.delete()
-        return redirect('board_contest')
-    return render(request, 'arcade/board_confirm_delete.html', {'object': fair, 'title': '박람회·축제 삭제', 'cancel_url': reverse('board_contest')})
+        return redirect('board_fair')
+    return render(request, 'arcade/board_confirm_delete.html', {'object': fair, 'title': '박람회·축제 삭제', 'cancel_url': reverse('board_fair')})
 
 
 @user_passes_test(lambda u: u.is_staff)

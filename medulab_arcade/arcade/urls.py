@@ -175,6 +175,7 @@ urlpatterns = [
     path('board/contests/<int:pk>/update/', views.board_contest_update, name='board_contest_update'),
     path('board/contests/<int:pk>/delete/', views.board_contest_delete, name='board_contest_delete'),
     path('board/contests/delete-closed/', views.board_contest_delete_closed, name='board_contest_delete_closed'),
+    path('board/fairs/', views.board_fair, name='board_fair'),
     path('board/fairs/create/', views.board_fair_create, name='board_fair_create'),
     path('board/fairs/<int:pk>/update/', views.board_fair_update, name='board_fair_update'),
     path('board/fairs/<int:pk>/delete/', views.board_fair_delete, name='board_fair_delete'),
