@@ -7,7 +7,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from courses import mock_exam
-from courses.models import Chapter, Item, LearningProgram, LectureCode, MockExamResult
+from courses.lecture import normalize
+from courses.models import Chapter, Item, LearningProgram, LectureCode, LectureGuest, MockExamResult
 
 
 def card(qid, qtype, title, **attrs):
@@ -158,3 +159,36 @@ class MockViewTests(TestCase):
         self.assertIn('2411,김하나', csv)
         self.assertIn('1회 점수', csv)
         self.assertIn(',30,', csv)
+
+    def test_staff_can_fix_or_delete_a_wrong_entry(self):
+        now = timezone.now()
+        code = LectureCode.objects.create(code='이리공업고 5반', code_key='이리공업고5반', program=self.program,
+                                          start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=1))
+        for no, name in (('2411', '김하나'), ('2412', '박둘')):
+            self.client.post(reverse('lecture_enter'), {'code': '이리공업고5반', 'student_no': no, 'name': name})
+            self.client.logout()
+        one, two = LectureGuest.objects.order_by('id')
+        url = reverse('lecture_code_detail', args=[code.id])
+        # 학생·일반 회원은 고칠 수 없다
+        self.client.force_login(User.objects.create_user('stu2', password='x'))
+        self.client.post(url, {'action': 'delete_guest', 'guest_id': one.id})
+        self.assertEqual(LectureGuest.objects.count(), 2)
+        self.client.force_login(self.admin)
+        # 이름 고치기 (이미 있는 학생과 겹치면 막는다)
+        self.client.post(url, {'action': 'edit_guest', 'guest_id': one.id, 'student_no': '2412', 'name': '박둘'})
+        one.refresh_from_db()
+        self.assertEqual(one.name, '2411 김하나')
+        self.client.post(url, {'action': 'edit_guest', 'guest_id': one.id, 'student_no': '2413', 'name': '김하나'})
+        one.refresh_from_db()
+        self.assertEqual((one.name, one.user.first_name, one.user.profile.real_name), ('2413 김하나',) * 3)
+        self.assertEqual(one.name_key, normalize('2413 김하나'))
+        # 지우기 : 학생 계정과 점수 기록이 함께 지워진다
+        MockExamResult.objects.create(user=two.user, item=self.items[0], score=50, correct=1, total=2, detail=[])
+        self.client.post(url, {'action': 'delete_guest', 'guest_id': two.id})
+        self.assertEqual([g.id for g in LectureGuest.objects.all()], [one.id])
+        self.assertFalse(User.objects.filter(username=two.user.username).exists())
+        self.assertEqual(MockExamResult.objects.count(), 0)
+        # 관리자 계정은 이 화면으로 지울 수 없다
+        LectureGuest.objects.create(lecture=code, user=self.admin, name='2499 관리자', name_key='2499관리자')
+        self.client.post(url, {'action': 'delete_guest', 'guest_id': LectureGuest.objects.get(user=self.admin).id})
+        self.assertTrue(User.objects.filter(pk=self.admin.pk).exists())

@@ -464,12 +464,54 @@ def _score_rows(lecture):
     return columns, guests, total
 
 
+def _guest_action(request, lecture):
+    """잘못 입장한 학생의 학년반번호·이름을 고치거나, 학생과 그 기록을 지운다 (관리자·담당 강사)"""
+    back = redirect("lecture_code_detail", pk=lecture.pk)
+    guest = LectureGuest.objects.select_related("user").filter(pk=request.POST.get("guest_id") or 0,
+                                                                 lecture=lecture).first()
+    if guest is None:
+        messages.warning(request, "학생을 찾을 수 없어요. 새로고침한 뒤 다시 해 주세요.")
+        return back
+    action = request.POST.get("action")
+    if action == "delete_guest":
+        user = guest.user
+        if user.is_staff or user.is_superuser or user.has_usable_password():
+            messages.error(request, "특강 임시 계정이 아니라 지울 수 없어요.")
+            return back
+        label = guest.name
+        user.delete()     # 입장 기록·모의고사 점수·학습 기록이 함께 지워진다
+        messages.success(request, f"'{label}' 학생과 그 기록을 지웠어요.")
+    elif action == "edit_guest":
+        student_no = "".join((request.POST.get("student_no") or "").split())
+        name = " ".join((request.POST.get("name") or "").split())
+        if not STUDENT_NO.fullmatch(student_no):
+            messages.error(request, "학년반번호를 숫자 4자리로 적어 주세요. (예: 2학년 1반 1번 → 2101)")
+        elif not 2 <= len(name) <= 20:
+            messages.error(request, "이름을 2~20자로 적어 주세요.")
+        else:
+            full = f"{student_no} {name}"
+            key = normalize(full)
+            if LectureGuest.objects.filter(lecture=lecture, name_key=key).exclude(pk=guest.pk).exists():
+                messages.error(request, f"'{full}' 학생이 이미 있어요. 같은 학생이면 잘못 만든 쪽을 지워 주세요.")
+            else:
+                old = guest.name
+                guest.name, guest.name_key = full, key
+                guest.save(update_fields=["name", "name_key"])
+                guest.user.first_name = full[:30]
+                guest.user.save(update_fields=["first_name"])
+                UserProfile.objects.filter(user=guest.user).update(real_name=full)
+                messages.success(request, f"'{old}' → '{full}'(으)로 고쳤어요. 이제 이 이름으로 들어오면 같은 기록이 이어져요.")
+    return back
+
+
 @login_required
 def code_detail(request, pk):
     lecture = get_object_or_404(LectureCode.objects.select_related("program"), pk=pk)
     if not can_view(request.user, lecture):
         messages.warning(request, "관리자와 담당 강사만 볼 수 있어요.")
         return redirect("home")
+    if request.method == "POST":
+        return _guest_action(request, lecture)
     columns, guests, total = _score_rows(lecture)
     submitted = sum(1 for g in guests if any(c["latest"] is not None for c in g.cells))
     averages = []
