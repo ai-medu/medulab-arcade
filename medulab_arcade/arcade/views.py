@@ -32,7 +32,7 @@ from .makeup import (MAKEUP_NO, SAME_MONTH_MESSAGE, cancel_planned, day_label, m
 from .parent_notify import notify_attendance
 from .tuition_alerts import notify_canceled, notify_paid
 from . import absence_policy
-from .models import ClassDiscountType, Badge, Project, Category, Like, Bookmark, Tag, UserProfile, EmailChangeRequest, SignupEmailVerification, ScheduleAttachment, ScheduleEvent, Notice, Award, Certification, CertInfo, CompetitionType, Contest, Fair, SchoolClass, ClassEnrollment, ParentChildLink, TuitionInvoice, ClassAttendance, TuitionBatchPayment, InstagramConfig, InstagramPost, InstagramUploadDraft, InstagramUploadDraftItem, FutureCareerSave, ContentFinderSubmission, ContentIdeaThumbnailSubmission, MugCupSubmission, AIPromptCardOrder, AIToolAccess, ContentFinderDraft, ContentIdeaFinderDraft, ContentPlanDraft, ChannelBrandingDraft
+from .models import ClassDiscountType, Badge, Project, Category, Like, Bookmark, Tag, UserProfile, EmailChangeRequest, SignupEmailVerification, ScheduleAttachment, ScheduleEvent, Notice, Award, Certification, CertInfo, CompetitionType, Contest, Fair, FairSource, SchoolClass, ClassEnrollment, ParentChildLink, TuitionInvoice, ClassAttendance, TuitionBatchPayment, InstagramConfig, InstagramPost, InstagramUploadDraft, InstagramUploadDraftItem, FutureCareerSave, ContentFinderSubmission, ContentIdeaThumbnailSubmission, MugCupSubmission, AIPromptCardOrder, AIToolAccess, ContentFinderDraft, ContentIdeaFinderDraft, ContentPlanDraft, ChannelBrandingDraft
 from .forms import AdminOnboardingForm, apply_signup_extras, normalize_children_info, ProjectUploadForm, SignUpForm, AdminUserForm, AdminUserProfileForm, BadgeForm, ScheduleEventForm, TimetableForm, UserProfileUpdateForm, MedulabParentUpgradeForm, SocialOnboardingForm, SchoolClassForm
 from .holiday_utils import ensure_holidays
 
@@ -7131,9 +7131,61 @@ def board_fair_update(request, pk):
 def board_fair_delete(request, pk):
     fair = get_object_or_404(Fair, pk=pk)
     if request.method == 'POST':
-        fair.delete()
+        if fair.is_crawled:
+            # 지워 버리면 다음 수집 때 다시 생기므로 숨김 처리
+            fair.is_active = False
+            fair.save(update_fields=['is_active'])
+        else:
+            fair.delete()
         return redirect('board_fair')
     return render(request, 'arcade/board_confirm_delete.html', {'object': fair, 'title': '박람회·축제 삭제', 'cancel_url': reverse('board_fair')})
+
+
+@user_passes_test(lambda u: u.is_staff)
+def board_fair_sources(request):
+    from .forms import FairSourceForm
+    form = FairSourceForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        return redirect('board_fair_sources')
+    return render(request, 'arcade/board_fair_sources.html', {'form': form, 'sources': FairSource.objects.all()})
+
+
+@user_passes_test(lambda u: u.is_staff)
+@require_POST
+def board_fair_source_toggle(request, pk):
+    source = get_object_or_404(FairSource, pk=pk)
+    source.is_active = not source.is_active
+    source.save(update_fields=['is_active'])
+    return redirect('board_fair_sources')
+
+
+@user_passes_test(lambda u: u.is_staff)
+@require_POST
+def board_fair_source_delete(request, pk):
+    get_object_or_404(FairSource, pk=pk).delete()
+    return redirect('board_fair_sources')
+
+
+@user_passes_test(lambda u: u.is_staff)
+@require_POST
+def api_crawl_fairs(request):
+    """수집은 1분을 넘길 수 있어 별도 프로세스로 돌리고 바로 응답한다."""
+    import subprocess
+    import sys
+    from datetime import timedelta
+    from django.utils import timezone
+
+    sources = FairSource.objects.filter(is_active=True)
+    if not sources:
+        return JsonResponse({'status': 'error', 'message': '먼저 "수집 링크 설정"에서 링크를 등록해 주세요.'})
+    recent = timezone.now() - timedelta(minutes=10)
+    if sources.filter(last_result='수집 중', last_crawled_at__gte=recent).exists():
+        return JsonResponse({'status': 'error', 'message': '이미 수집 중입니다. 잠시 후 새로고침해 주세요.'})
+    sources.update(last_result='수집 중', last_crawled_at=timezone.now())
+    subprocess.Popen([sys.executable, 'manage.py', 'crawl_fairs'], cwd=settings.BASE_DIR,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return JsonResponse({'status': 'success'})
 
 
 @user_passes_test(lambda u: u.is_staff)

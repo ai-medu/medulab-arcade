@@ -1105,6 +1105,7 @@ class Fair(models.Model):
     link = models.URLField('관련 링크', blank=True, null=True)
     description = models.TextField('소개 및 상세 설명', blank=True)
     is_active = models.BooleanField('노출 여부', default=True)
+    is_crawled = models.BooleanField('자동 수집', default=False, editable=False)
     created_at = models.DateTimeField('등록일', auto_now_add=True)
 
     class Meta:
@@ -1141,6 +1142,22 @@ class Fair(models.Model):
         if not ref_date:
             return False
         return ref_date < today
+
+
+class FairSource(models.Model):
+    name = models.CharField('사이트 이름', max_length=60)
+    url = models.CharField('수집할 페이지 주소', max_length=500)
+    is_active = models.BooleanField('자동 수집', default=True)
+    last_crawled_at = models.DateTimeField('마지막 수집', null=True, blank=True)
+    last_result = models.CharField('마지막 결과', max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = '박람회 수집 링크'
+        verbose_name_plural = '박람회 수집 링크'
+        ordering = ['id']
+
+    def __str__(self):
+        return self.name
 
 
 class Contest(models.Model):

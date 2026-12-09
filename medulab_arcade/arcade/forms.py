@@ -4,7 +4,7 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 from django.contrib.auth.validators import UnicodeUsernameValidator
 
-from .models import SpecialLecture, Badge, Project, ScheduleEvent, Tag, UserProfile, Notice, Award, Certification, CertInfo, CompetitionType, Contest, Fair, SchoolClass, ConsultInquiry
+from .models import SpecialLecture, Badge, Project, ScheduleEvent, Tag, UserProfile, Notice, Award, Certification, CertInfo, CompetitionType, Contest, Fair, FairSource, SchoolClass, ConsultInquiry
 
 
 BADGE_CRITERIA_HELP = (
@@ -1320,6 +1320,24 @@ class ContestForm(forms.ModelForm):
             'link': forms.URLInput(attrs={'class': 'form-input', 'placeholder': 'https://...', 'style': 'width:100%; padding: 10px; margin-bottom: 15px; border-radius:8px; background: rgba(255,255,255,0.05); color:white; border: 1px solid rgba(255,255,255,0.1);'}),
             'description': forms.Textarea(attrs={'class': 'form-input', 'rows': 5, 'style': 'width:100%; padding: 10px; margin-bottom: 15px; border-radius:8px; background: rgba(255,255,255,0.05); color:white; border: 1px solid rgba(255,255,255,0.1);'}),
         }
+
+
+class FairSourceForm(forms.ModelForm):
+    class Meta:
+        model = FairSource
+        fields = ['name', 'url']
+        field_classes = {'url': forms.CharField}
+        widgets = {
+            'name': forms.TextInput(attrs={'placeholder': '사이트 이름 (예: 광주 전시일정)'}),
+            'url': forms.TextInput(attrs={'placeholder': '일정 목록이 보이는 페이지 주소 (https://...)'}),
+        }
+
+
+    def clean_url(self):
+        url = self.cleaned_data['url'].strip()
+        if not url.lower().startswith(('http://', 'https://')):
+            raise ValidationError('http:// 또는 https://로 시작하는 주소를 넣어 주세요.')
+        return url
 
 
 class FairForm(forms.ModelForm):

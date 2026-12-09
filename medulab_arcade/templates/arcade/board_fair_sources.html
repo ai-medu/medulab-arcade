@@ -1,0 +1,57 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}박람회 수집 링크 설정 - 메듀랩 아케이드{% endblock %}
+
+{% block extra_css %}
+<style>
+    .fs-box { background: rgba(127,127,127,0.07); border: 1px solid rgba(127,127,127,0.2); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+    .fs-box input[type="text"], .fs-box input[type="url"] { width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 10px; border-radius: 8px; border: 1px solid rgba(127,127,127,0.35); background: transparent; color: inherit; }
+    .fs-btn { padding: 8px 14px; border-radius: 8px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; background: #4b5563; color: #fff; }
+    .fs-btn.primary { background: #2563eb; }
+    .fs-btn.danger { background: #dc2626; }
+    .fs-url { font-size: 12.5px; word-break: break-all; opacity: 0.75; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 40px auto; padding: 20px;">
+    <h2 style="font-size: 26px; font-weight: 900; margin: 0 0 8px;">🔗 박람회 수집 링크 설정</h2>
+    <p style="color: var(--text-muted); font-size: 13.5px; line-height: 1.6;">
+        등록한 페이지를 매일 한 번 읽어, 학생에게 맞는 로봇·AI·과학 행사만 골라 자동으로 올립니다.<br>
+        행사명과 날짜가 글자로 보이는 <strong>일정 목록 페이지</strong> 주소를 넣어 주세요. AI가 고르는 것이라 날짜·장소는 가끔 확인해 주세요.<br>
+        주소에 <code>{year}</code> <code>{month}</code> <code>{page}</code>를 넣으면 이번 달부터 6개월치를 끝 페이지까지 읽습니다.
+    </p>
+
+    <form method="post" class="fs-box">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {{ form.name }}{{ form.name.errors }}
+        {{ form.url }}{{ form.url.errors }}
+        <button type="submit" class="fs-btn primary">링크 추가</button>
+    </form>
+
+    {% for source in sources %}
+    <div class="fs-box">
+        <div style="font-weight: 800;">{{ source.name }} {% if not source.is_active %}<span style="color:#dc2626; font-size:12px;">(자동 수집 꺼짐)</span>{% endif %}</div>
+        {% if "{" in source.url %}<div class="fs-url">{{ source.url }}</div>{% else %}<a class="fs-url" href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.url }}</a>{% endif %}
+        <div style="font-size: 12.5px; color: var(--text-muted); margin: 8px 0;">
+            {% if source.last_crawled_at %}{{ source.last_crawled_at|date:"Y.m.d H:i" }} · {{ source.last_result }}{% else %}아직 수집한 적이 없습니다.{% endif %}
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <form method="post" action="{% url 'board_fair_source_toggle' source.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="fs-btn">{% if source.is_active %}끄기{% else %}켜기{% endif %}</button>
+            </form>
+            <form method="post" action="{% url 'board_fair_source_delete' source.pk %}" onsubmit="return confirm('이 수집 링크를 삭제할까요? (이미 올라온 행사는 남습니다)');">
+                {% csrf_token %}
+                <button type="submit" class="fs-btn danger">삭제</button>
+            </form>
+        </div>
+    </div>
+    {% empty %}
+    <div class="fs-box">등록된 링크가 없습니다.</div>
+    {% endfor %}
+
+    <a href="{% url 'board_fair' %}" style="font-size: 14px;">← 박람회·축제로 돌아가기</a>
+</div>
+{% endblock %}

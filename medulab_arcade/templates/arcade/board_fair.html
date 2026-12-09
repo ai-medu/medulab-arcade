@@ -18,9 +18,13 @@
             <p style="color: var(--text-muted); font-size: 13.5px; margin: 0; line-height: 1.5;">가까운 지역에서 열리는 로봇·AI·과학 관련 박람회와 축제 정보입니다.</p>
         </div>
         {% if user.is_staff %}
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button type="button" id="btnFairCrawl" style="background: linear-gradient(135deg, #10b981, #047857); color: white; padding: 9px 18px; border-radius: 10px; border: none; font-weight: bold; font-size: 13.5px; cursor: pointer;">🔄 지금 수집</button>
+        <a href="{% url 'board_fair_sources' %}" style="background: linear-gradient(135deg, #6366f1, #4338ca); color: white; padding: 9px 18px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 13.5px;">🔗 수집 링크 설정</a>
         <a href="{% url 'board_fair_create' %}" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white; padding: 9px 18px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);">
             ✍️ 박람회·축제 추가
         </a>
+        </div>
         {% endif %}
     </div>
 
@@ -94,4 +98,27 @@
         {% endfor %}
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% if user.is_staff %}
+<script>
+document.getElementById('btnFairCrawl').addEventListener('click', async function() {
+    if (!confirm('등록된 링크에서 행사를 수집할까요?\n몇 분 걸리며, 화면을 닫아도 계속 진행됩니다.')) return;
+    this.disabled = true;
+    try {
+        const res = await fetch("{% url 'api_crawl_fairs' %}", {
+            method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+        });
+        const data = await res.json();
+        alert(data.status === 'success'
+            ? '수집을 시작했습니다. 3~5분 뒤 새로고침해 주세요.\n결과는 "수집 링크 설정"에서 볼 수 있습니다.'
+            : data.message);
+    } catch (e) {
+        alert('수집 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+    }
+    this.disabled = false;
+});
+</script>
+{% endif %}
 {% endblock %}
