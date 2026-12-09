@@ -21,6 +21,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from urllib.parse import quote
@@ -469,7 +470,7 @@ SCHEDULE_MAX_BYTES = 8 * 1024 * 1024
 
 def _schedule_action(request, lecture):
     """일정 안내 이미지 올리기·지우기 (관리자만)"""
-    back = redirect("lecture_code_detail", pk=lecture.pk)
+    back = redirect(reverse("lecture_code_detail", args=[lecture.pk]) + "#sched")
     if not _staff(request.user):
         messages.warning(request, "관리자만 일정 이미지를 바꿀 수 있어요.")
         return back

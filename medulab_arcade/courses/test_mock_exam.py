@@ -208,7 +208,8 @@ class MockViewTests(TestCase):
         png = buf.getvalue()
         with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
             self.client.force_login(self.admin)
-            self.assertNotContains(self.client.get(url), 'ldSchedBtn')           # 이미지가 없으면 버튼이 없다
+            self.assertContains(self.client.get(url), 'id="ldSchedUp"')            # 관리자는 이미지가 없어도 올릴 수 있다
+            self.assertNotContains(self.client.get(url), 'id="ldSchedDel"')
             bad = self.client.post(url, {'action': 'schedule_upload',
                                          'schedule_image': SimpleUploadedFile('x.png', b'not an image')})
             code.refresh_from_db()
@@ -226,7 +227,10 @@ class MockViewTests(TestCase):
             teacher.profile.save()
             code.teachers.add(teacher)
             self.client.force_login(teacher)
-            self.assertContains(self.client.get(url), 'id="ldSchedBtn"')
+            tp = self.client.get(url)
+            self.assertContains(tp, 'id="ldSchedBtn"')
+            self.assertNotContains(tp, 'id="ldSchedUp"')              # 강사에게는 올리기·삭제 버튼이 없다
+            self.assertNotContains(tp, 'id="ldSchedDel"')
             self.client.post(url, {'action': 'schedule_remove'})
             code.refresh_from_db()
             self.assertTrue(code.schedule_image)
