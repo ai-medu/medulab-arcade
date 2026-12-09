@@ -28,6 +28,7 @@
     .sh-save { font-size: 12px; color: #64748b; }
     .sh-btn { border: none; border-radius: 10px; padding: 11px 20px; font-weight: 800; font-size: 14px; cursor: pointer; background: #2563eb; color: #fff; white-space: nowrap; }
     .sh-btn.gray { background: #e2e8f0; color: #334155; }
+    .sh-btn.red { background: #dc2626; color: #fff; }
 
     /* 모의고사 본문(어두운 테마용)을 밝은 시험지로 바꿔 보여준다 */
     #shIntro .jz-card, #aicePanelContent .jz-card { background: #fff !important; border: 1px solid #e2e8f0 !important; border-radius: 12px; padding: 12px 14px !important; margin: 10px 0 !important; }
@@ -190,35 +191,107 @@
     document.getElementById('shConfirmNo').addEventListener('click', function () { modal.classList.remove('show'); });
     document.getElementById('shConfirmYes').addEventListener('click', function () { modal.classList.remove('show'); if (onYes) onYes(); });
 
-    // ---- 제출 ----
+    // ---- 제출 · 결과 · 재도전 ----
+    var MAX_TRIES = 3;   // 처음 제출 1번 + 재도전 2번
     var submitBtn = document.getElementById('shSubmit');
     var timer = document.getElementById('shTimer');
     var tick = null;
-    function submit() {
+    state.tries = state.tries || 0;
+    function triesLeft() { return Math.max(0, MAX_TRIES - state.tries); }
+    function isFinal() { return !!state.finished || triesLeft() === 0; }
+
+    function paintFooter() {
+        if (!state.submitted) { submitBtn.className = 'sh-btn'; submitBtn.textContent = '답안 제출'; return; }
+        if (isFinal()) { submitBtn.className = 'sh-btn red'; submitBtn.textContent = '종료'; }
+        else { submitBtn.className = 'sh-btn'; submitBtn.textContent = '재도전 (' + triesLeft() + '회 남음)'; }
+    }
+    // real = 학생이 직접 제출한 경우(횟수 차감). 화면을 다시 열어 결과만 복원할 때는 false
+    function submit(real) {
         modal.classList.remove('show');
         if (tick) clearInterval(tick);
+        if (real) state.tries++;
         state.submitted = true;
-        save();
+        state.retrying = false;
+        gradeBtn.disabled = false;
         gradeBtn.click();  // 모의고사 본문의 채점 기능을 그대로 사용
-        content.querySelectorAll('.jz-grade-mark').forEach(function (m) {
-            m.classList.add(m.textContent.indexOf('✅') === 0 ? 'ok' : 'no');
+        var correct = 0, wrongCount = 0;
+        cards.forEach(function (card) {
+            var mark = card.querySelector('.jz-grade-mark');
+            var ok = mark && mark.textContent.indexOf('✅') === 0;
+            var box = card.querySelector('.jz-answer-box');
+            mark.classList.add(ok ? 'ok' : 'no');
+            if (ok) { correct++; }
+            else {
+                wrongCount++;
+                mark.textContent = '❌ 오답이에요';       // 틀린 문항은 해설과 정답 표시를 보여주지 않는다
+                if (box) box.style.display = 'none';
+                card.querySelectorAll('.jz-opt.correct-reveal').forEach(function (o) { o.classList.remove('correct-reveal'); });
+            }
         });
+        // 점수 (본문 채점기가 계산한 값을 그대로 쓴다)
+        var sm = /<strong>(\d+)개<\/strong>[^<]*<strong>(\d+)점/.exec(summary.innerHTML);
+        var score = sm ? parseInt(sm[2], 10) : Math.round(correct / cards.length * 100);
+        if (correct === cards.length) state.finished = true;
+        save();
+        var html = '🎯 ' + cards.length + '문제 중 <strong>' + correct + '개</strong> 정답 · 점수 <strong>' + score + '점</strong> / 100점';
+        if (isFinal()) {
+            if (score >= 80) html += '<br><span class="jz-badge jz-badge-pass">✅ 합격 (80점 이상)</span>';   // 합격했을 때만, 마지막에 표시
+        } else {
+            html += '<br><span style="font-weight:600;font-size:13px;color:#475569;">틀린 문항은 다시 풀어 볼 수 있어요. (재도전 ' + triesLeft() + '회 남음)</span>';
+        }
+        summary.innerHTML = html;
         content.scrollTop = 0;
-        submitBtn.textContent = '다시 풀기';
-        timer.textContent = '제출 완료';
+        paintFooter();
+        timer.textContent = isFinal() ? '종료' : '제출 완료';
         timer.classList.remove('warn');
-        document.getElementById('shSave').textContent = '채점 결과를 확인하세요.';
+        document.getElementById('shSave').textContent = isFinal() ? '모든 시도가 끝났어요.' : '점수를 확인하고 재도전할 수 있어요.';
+    }
+    // 재도전 : 이전에 쓴 답은 남겨 두고, 채점 표시와 해설만 지운다
+    function retry() {
+        modal.classList.remove('show');
+        state.submitted = false;
+        state.retrying = true;
+        save();
+        cards.forEach(function (card) {
+            card.dataset.graded = '';
+            var mark = card.querySelector('.jz-grade-mark');
+            var box = card.querySelector('.jz-answer-box');
+            if (mark) { mark.style.display = 'none'; mark.textContent = ''; mark.classList.remove('ok', 'no'); }
+            if (box) box.style.display = 'none';
+            card.querySelectorAll('.jz-opt').forEach(function (o) {
+                o.disabled = false; o.classList.remove('correct-reveal', 'wrong-reveal');
+            });
+            var input = card.querySelector('.jz-num-input');
+            if (input) { input.disabled = false; input.classList.remove('correct', 'wrong'); }
+        });
+        summary.style.display = 'none';
+        summary.innerHTML = '';
+        gradeBtn.disabled = false;
+        gradeBtn.textContent = '📝 채점하기';
+        timer.textContent = '재도전 중';
+        timer.classList.remove('warn');
+        paintFooter();
+        refreshCount();
+        document.getElementById('shSave').textContent = '답을 고친 뒤 제출하세요.';
+        content.scrollTop = 0;
     }
     submitBtn.addEventListener('click', function () {
         if (state.submitted) {
-            ask('처음부터 다시 풀까요?', '입력한 답과 채점 결과가 지워져요.', function () {
-                try { localStorage.removeItem(KEY); } catch (e) {}
-                location.reload();
-            });
+            if (isFinal()) {
+                ask('시험을 종료할까요?', '답안창이 닫혀요. 결과는 다시 바꿀 수 없어요.', function () {
+                    window.close();
+                    setTimeout(function () {
+                        document.getElementById('shSave').textContent = '이 창을 직접 닫아 주세요.';
+                    }, 400);
+                });
+            } else {
+                ask('재도전할까요?', '재도전 ' + triesLeft() + '회 중 1회를 써요. 지금까지 쓴 답은 그대로 남아 있어요.', retry);
+            }
             return;
         }
         var left = cards.length - refreshCount();
-        ask('답안을 제출할까요?', (left ? '아직 안 푼 문항이 ' + left + '개 있어요. ' : '') + '제출하면 답을 고칠 수 없어요.', submit);
+        ask('답안을 제출할까요?', (left ? '아직 안 푼 문항이 ' + left + '개 있어요. ' : '') +
+            '제출하면 점수와 맞은 문항의 해설을 볼 수 있어요.', function () { submit(true); });
     });
 
     // ---- 타이머 ----
@@ -227,7 +300,7 @@
         var sec = Math.ceil(left / 1000);
         timer.textContent = '남은 시간 ' + ('0' + Math.floor(sec / 60)).slice(-2) + ':' + ('0' + (sec % 60)).slice(-2);
         timer.classList.toggle('warn', left <= 5 * 60000);
-        if (left <= 0) submit();
+        if (left <= 0) submit(true);
     }
     function run() { tick = setInterval(showTime, 1000); showTime(); }
     var startModal = document.getElementById('shStartModal');
@@ -237,7 +310,8 @@
         save();
         run();
     });
-    if (state.submitted) { startModal.classList.remove('show'); window.__mockNoReport = true; submit(); window.__mockNoReport = false; }
+    if (state.submitted) { startModal.classList.remove('show'); window.__mockNoReport = true; submit(false); window.__mockNoReport = false; }
+    else if (state.retrying) { startModal.classList.remove('show'); timer.textContent = '재도전 중'; paintFooter(); }
     else if (state.endAt) { startModal.classList.remove('show'); run(); }
 
     // ---- 문제 상황 접기 / 크기 조절 ----
