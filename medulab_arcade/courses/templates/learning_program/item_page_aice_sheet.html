@@ -277,15 +277,31 @@
         document.getElementById('shSave').textContent = '답을 고친 뒤 제출하세요.';
         content.scrollTop = 0;
     }
+    // 종료 : 최종 답안을 서버에 보내 점수를 남기고(특강 입장 학생은 이때만 기록), 저장된 답과 횟수를 지운 뒤 창을 닫는다
+    function finish() {
+        modal.classList.remove('show');
+        var csrf = document.querySelector('#aiceCsrfForm [name=csrfmiddlewaretoken]');
+        var msg = document.getElementById('shSave');
+        msg.textContent = '점수를 저장하는 중이에요…';
+        submitBtn.disabled = true;
+        fetch('/courses/api/mock-submit/', {
+            method: 'POST', keepalive: true,
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrf ? csrf.value : '' },
+            body: 'final=1&item_id=' + encodeURIComponent(panel.dataset.itemId) + '&answers=' + encodeURIComponent(JSON.stringify(state.answers))
+        }).then(function (res) {
+            if (!res.ok) throw new Error('save');
+            try { localStorage.removeItem(KEY); } catch (e) {}
+            msg.textContent = '종료됐어요. 이 창을 닫아 주세요.';
+            window.close();
+        }).catch(function () {
+            submitBtn.disabled = false;
+            msg.textContent = '⚠ 점수를 저장하지 못했어요. 인터넷을 확인하고 종료를 다시 눌러 주세요.';
+        });
+    }
     submitBtn.addEventListener('click', function () {
         if (state.submitted) {
             if (isFinal()) {
-                ask('시험을 종료할까요?', '답안창이 닫혀요. 결과는 다시 바꿀 수 없어요.', function () {
-                    window.close();
-                    setTimeout(function () {
-                        document.getElementById('shSave').textContent = '이 창을 직접 닫아 주세요.';
-                    }, 400);
-                });
+                ask('시험을 종료할까요?', '점수가 기록되고 답안창이 닫혀요. 다시 열면 처음부터 시작해요.', finish);
             } else {
                 ask('재도전할까요?', '재도전 ' + triesLeft() + '회 중 1회를 써요. 지금까지 쓴 답은 그대로 남아 있어요.', retry);
             }

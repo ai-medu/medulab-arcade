@@ -116,8 +116,12 @@ class MockViewTests(TestCase):
         answers = {'q1': '1', 'q2': '41.68', 'q3': 'b 158', 'q4': 'x', 'q5': '9', 'q6': '0.95',
                    'score': '100'}
         res = self.client.post(reverse('mock_submit'), {'item_id': item.id, 'answers': json.dumps(answers)})
-        self.assertEqual(res.json(), {'ok': True, 'score': 70, 'correct': 4, 'total': 6})
+        self.assertEqual(res.json(), {'ok': True, 'score': 70, 'correct': 4, 'total': 6, 'recorded': True})
         self.assertEqual(MockExamResult.objects.get().detail[3]['ok'], False)
+        # 정회원은 [종료] 때 한 번 더 보내도 중복으로 남기지 않는다
+        again = self.client.post(reverse('mock_submit'), {'item_id': item.id, 'answers': json.dumps(answers), 'final': '1'})
+        self.assertFalse(again.json()['recorded'])
+        self.assertEqual(MockExamResult.objects.count(), 1)
         bad = self.client.post(reverse('mock_submit'), {'item_id': item.id, 'answers': 'not json'})
         self.assertEqual(bad.status_code, 400)
 
@@ -132,8 +136,13 @@ class MockViewTests(TestCase):
         self.client.post(reverse('lecture_enter'), {'code': '이리공업고4반', 'student_no': '2411', 'name': '김하나'})
         self.assertEqual(self.client.get(reverse('item_page', args=[self.items[0].id])).status_code, 200)
         self.assertEqual(self.client.get(reverse('item_page', args=[self.items[1].id])).status_code, 404)
-        self.client.post(reverse('mock_submit'), {'item_id': self.items[0].id,
-                                                  'answers': json.dumps({'q1': '1', 'q2': '41.68'})})
+        answers = json.dumps({'q1': '1', 'q2': '41.68'})
+        # 특강 학생은 제출만으로는 점수가 남지 않고, [종료](final=1)를 눌러야 남는다
+        first = self.client.post(reverse('mock_submit'), {'item_id': self.items[0].id, 'answers': answers})
+        self.assertFalse(first.json()['recorded'])
+        self.assertEqual(MockExamResult.objects.count(), 0)
+        last = self.client.post(reverse('mock_submit'), {'item_id': self.items[0].id, 'answers': answers, 'final': '1'})
+        self.assertTrue(last.json()['recorded'])
         self.assertEqual(self.client.post(reverse('mock_submit'), {
             'item_id': self.items[1].id, 'answers': '{}'}).status_code, 404)   # 공개되지 않은 항목
         self.client.logout()

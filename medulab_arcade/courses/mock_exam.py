@@ -13,7 +13,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_POST
 
-from .models import Chapter, Item, MockExamResult
+from .models import Chapter, Item, LectureGuest, MockExamResult
 
 CARD = re.compile(r'<div class="jz-card"([^>]*\bdata-qid="[^"]+"[^>]*)>')
 ATTR = re.compile(r'data-([\w-]+)="([^"]*)"')
@@ -111,9 +111,14 @@ def mock_submit(request):
         return JsonResponse({'ok': False, 'error': '답안 형식이 올바르지 않아요.'}, status=400)
     answers = {str(k): v if isinstance(v, str) else str(v) for k, v in answers.items()}
     score, correct, total, detail = grade(item.explain_html, answers)
-    MockExamResult.objects.create(user=request.user, item=item, score=score, correct=correct,
-                                  total=total, detail=detail)
-    return JsonResponse({'ok': True, 'score': score, 'correct': correct, 'total': total})
+    # 특강 입장 코드 학생은 [종료]를 눌렀을 때(final=1)만 점수를 남기고, 정회원은 제출할 때마다 남긴다.
+    is_guest = LectureGuest.objects.filter(user=request.user).exists()
+    is_final = request.POST.get('final') == '1'
+    recorded = is_guest == is_final
+    if recorded:
+        MockExamResult.objects.create(user=request.user, item=item, score=score, correct=correct,
+                                      total=total, detail=detail)
+    return JsonResponse({'ok': True, 'score': score, 'correct': correct, 'total': total, 'recorded': recorded})
 
 
 # ---------------------------------------------------------------- 카드 순서 바꾸기

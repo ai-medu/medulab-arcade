@@ -53,8 +53,8 @@
     function paintBtn() {
         gradeBtn.style.opacity = '1';
         if (state.submitted && isFinal()) {
-            gradeBtn.disabled = true; gradeBtn.textContent = '종료';
-            gradeBtn.style.background = '#dc2626'; gradeBtn.style.color = '#fff'; gradeBtn.style.cursor = 'default';
+            gradeBtn.disabled = false; gradeBtn.textContent = '종료';
+            gradeBtn.style.background = '#dc2626'; gradeBtn.style.color = '#fff'; gradeBtn.style.cursor = '';
         } else if (state.submitted) {
             gradeBtn.disabled = false; gradeBtn.textContent = '🔁 재도전 (' + triesLeft() + '회 남음)';
             gradeBtn.style.background = ''; gradeBtn.style.color = ''; gradeBtn.style.cursor = '';
@@ -113,9 +113,30 @@
         paintBtn();
         try { cards[0].scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
     }
+    // 종료 : 최종 답안을 서버에 보내 점수를 남기고(특강 입장 학생은 이때만 기록), 저장된 답과 횟수를 지우고 처음 상태로 돌아간다
+    function finish() {
+        if (!window.confirm('시험을 종료할까요? 점수가 기록되고, 다시 열면 처음부터 시작해요.')) return;
+        var csrf = document.querySelector('#aiceCsrfForm [name=csrfmiddlewaretoken]');
+        var panel = document.getElementById('aicePanel');
+        gradeBtn.disabled = true;
+        fetch('/courses/api/mock-submit/', {
+            method: 'POST', keepalive: true,
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrf ? csrf.value : '' },
+            body: 'final=1&item_id=' + encodeURIComponent(panel ? panel.dataset.itemId : '{{ item.id }}') +
+                  '&answers=' + encodeURIComponent(JSON.stringify(state.answers))
+        }).then(function (res) {
+            if (!res.ok) throw new Error('save');
+            try { localStorage.removeItem(KEY); } catch (e) {}
+            location.reload();
+        }).catch(function () {
+            gradeBtn.disabled = false;
+            window.alert('점수를 저장하지 못했어요. 인터넷을 확인하고 종료를 다시 눌러 주세요.');
+        });
+    }
     gradeBtn.addEventListener('click', function () {
         if (!state.submitted) grade(true);
         else if (!isFinal()) retry();
+        else finish();
     });
     if (state.submitted) grade(false); else paintBtn();
 })();
