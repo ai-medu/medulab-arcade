@@ -67,7 +67,7 @@ tr:hover td { background:rgba(255,255,255,0.02); }
                         <div class="amount-final">{{ inv.amount|intcomma }}원</div>
                         {% if inv.absence_deduction %}
                         <div class="amount-base">{{ inv.base_amount|intcomma }}원</div>
-                        <div class="amount-deduction">결석 {{ inv.absence_count }}회 -{{ inv.absence_deduction|intcomma }}원</div>
+                        <div class="amount-deduction">{{ inv.absence_label }} -{{ inv.absence_deduction|intcomma }}원</div>
                         {% endif %}
                     </td>
                     <td>

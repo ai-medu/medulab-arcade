@@ -1,0 +1,98 @@
+{% if matching or intensive %}
+<style>
+.absence-policy { margin:20px 0 0; padding:18px 20px; border-radius:16px; border:1px solid rgba(245,158,11,0.55); background:rgba(245,158,11,0.08); color:var(--text-primary); font-size:14px; line-height:1.75; word-break:keep-all; }
+.absence-policy h2 { margin:0 0 6px; font-size:16px; font-weight:900; color:var(--text-primary); }
+.absence-policy strong { font-weight:900; color:#dc2626; }
+.absence-policy dd.why { margin-top:4px; font-size:13px; }
+.absence-policy dd.until { margin-top:4px; font-size:13px; font-weight:800; color:#d97706; }
+.absence-policy dl { margin:0; }
+.absence-policy dt { margin-top:8px; font-weight:800; }
+.absence-policy dd { margin:0; color:var(--text-secondary); }
+.absence-agree { display:flex; align-items:center; gap:10px; margin-top:14px; padding:13px 14px; border-radius:12px; border:2px solid #f59e0b; background:var(--bg-card); font-weight:800; cursor:pointer; }
+.absence-agree input { width:22px; height:22px; flex-shrink:0; accent-color:#2563eb; cursor:pointer; }
+.absence-agree.done { border-color:#10b981; cursor:default; }
+.absence-agree.flash { animation:absFlash 0.5s ease 3; }
+@keyframes absFlash { 50% { box-shadow:0 0 0 6px rgba(239,68,68,0.45); border-color:#dc2626; } }
+.absence-msg { margin:6px 0 0; font-size:13px; font-weight:700; color:#dc2626; min-height:0; }
+.absence-msg:empty { display:none; }
+.absence-modal { display:none; position:fixed; inset:0; z-index:3000; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:20px; }
+.absence-modal.show { display:flex; }
+.absence-modal-box { width:100%; max-width:360px; box-sizing:border-box; padding:24px 22px 18px; border-radius:18px; background:var(--bg-card); border:1px solid var(--border); text-align:center; color:var(--text-primary); word-break:keep-all; }
+.absence-modal-box h3 { margin:0 0 10px; font-size:18px; font-weight:900; color:var(--text-primary); }
+.absence-modal-box p { margin:0 0 18px; font-size:14px; line-height:1.7; color:var(--text-secondary); }
+.absence-modal-box button { width:100%; height:46px; border:0; border-radius:12px; background:#2563eb; color:#fff; font:800 15px inherit; font-family:inherit; cursor:pointer; }
+</style>
+<section class="absence-policy" aria-label="결석·보강 안내">
+    <h2>📌 결석·보강 안내</h2>
+    <dl>
+        {% if matching %}
+        <dt>수강중인 수업 : AI로봇코딩 맞춤성장반</dt>
+        <dd>결석하면 <strong>보강이 우선</strong>이에요. 보강하지 못한 경우에만 다음 달 수업비에서 <strong>최대 1회 차감</strong>돼요.</dd>
+        {% if matching_december %}
+        <dd class="until">※ 2026년 12월 청구서까지는 결석 차감이 적용돼요.</dd>
+        {% endif %}
+        {% endif %}
+        {% if intensive %}
+        <dt>수강중인 수업 : AI로봇코딩 집중성장반</dt>
+        <dd>결석하면 보강을 받을 수 있어요. 결석에 따른 수업비 <strong>차감은 없어요</strong>.</dd>
+        <dd class="why">💡 맞춤성장반보다 수업 시간이 2배인 과정을 크게 할인한 수업료로 운영하기 때문이에요.</dd>
+        {% if intensive_december %}
+        <dd class="until">※ 2026년 12월 청구서까지는 결석 차감이 적용돼요.</dd>
+        {% endif %}
+        {% endif %}
+        <dt>보강</dt>
+        <dd><strong>결석한 달 안</strong>에서만 가능하며, 다음 달로 넘어가지 않아요. 수업에 빠지게 되면 미리 알려 주세요.</dd>
+    </dl>
+    <label class="absence-agree{% if agreed %} done{% endif %}" id="absenceAgreeBox">
+        <input type="checkbox" id="absenceAgree"{% if agreed %} checked disabled{% endif %}>
+        <span id="absenceAgreeText">{% if agreed %}안내에 동의하셨어요{% else %}위 결석·보강 안내를 확인했고 동의합니다 (필수){% endif %}</span>
+    </label>
+    <p class="absence-msg" id="absenceMsg" role="alert"></p>
+</section>
+<div class="absence-modal" id="absenceModal" role="dialog" aria-modal="true" aria-labelledby="absenceModalTitle">
+    <div class="absence-modal-box">
+        <h3 id="absenceModalTitle">동의 체크가 필요해요</h3>
+        <p>결제하려면 <b>결석·보강 안내</b>를 읽고<br>동의에 체크해 주세요.</p>
+        <button type="button" id="absenceModalOk">동의하러 가기</button>
+    </div>
+</div>
+{{ invoice_ids|json_script:"absenceInvoices" }}
+<script>
+(function () {
+    var agreed = {{ agreed|yesno:"true,false" }};
+    var box = document.getElementById('absenceAgree'), label = document.getElementById('absenceAgreeBox');
+    var modal = document.getElementById('absenceModal'), msg = document.getElementById('absenceMsg');
+    // 동의하기 전에는 결제 버튼의 원래 동작보다 먼저 막고 안내 창을 띄운다
+    document.addEventListener('click', function (e) {
+        var button = e.target.closest ? e.target.closest('.pay-btn') : null;
+        if (!button || agreed) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        modal.classList.add('show');
+        document.getElementById('absenceModalOk').focus();
+    }, true);
+    document.getElementById('absenceModalOk').addEventListener('click', function () {
+        modal.classList.remove('show');
+        label.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        label.classList.remove('flash'); void label.offsetWidth; label.classList.add('flash');
+    });
+    box.addEventListener('change', function () {
+        if (!box.checked || agreed) return;
+        box.disabled = true; msg.textContent = '';
+        var body = new FormData();
+        JSON.parse(document.getElementById('absenceInvoices').textContent).forEach(function (id) { body.append('invoice', id); });
+        fetch('{{ consent_url }}', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': '{{ csrf_token }}' }, body: body })
+            .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+            .then(function () {
+                agreed = true;
+                label.classList.add('done');
+                document.getElementById('absenceAgreeText').textContent = '안내에 동의하셨어요';
+            })
+            .catch(function () {
+                box.checked = false; box.disabled = false;
+                msg.textContent = '동의를 저장하지 못했어요. 화면을 새로고침한 뒤 다시 체크해 주세요.';
+            });
+    });
+})();
+</script>
+{% endif %}

@@ -1,0 +1,231 @@
+{% extends "arcade/base.html" %}
+
+{% block title %}{{ item.short }} 분석 - {{ lecture.code }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .ma { max-width: 1180px; margin: 24px auto 70px; padding: 0 16px; color: var(--text-primary); }
+    .ma a { color: #2563eb; font-weight: 800; }
+    .ma h1 { font-size: 24px; margin: 6px 0 4px; }
+    .ma h2 { font-size: 18px; margin: 0 0 12px; }
+    .ma small, .ma .muted { color: var(--text-secondary); }
+    .ma-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; }
+    .ma-tabs a { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); text-decoration: none; font-size: 14px; background: var(--bg-card); color: var(--text-primary); }
+    .ma-tabs a.cur { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .ma-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-top: 16px; }
+    .ma-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+    .ma-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+    .ma-stat b { display: block; font-size: 26px; line-height: 1.2; }
+    .ma-stat span { font-size: 13px; color: var(--text-secondary); }
+    .ma-helpgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+    .ma-help { border: 1px solid var(--border); border-top: 4px solid #2563eb; background: var(--bg-card); border-radius: 12px; padding: 14px 16px; }
+    .ma-help.bad { border-top-color: #dc2626; } .ma-help.warn { border-top-color: #f59e0b; } .ma-help.good { border-top-color: #16a34a; } .ma-help.info { border-top-color: #64748b; }
+    .ma-help-h { display: flex; gap: 8px; align-items: center; font-size: 15px; margin-bottom: 10px; }
+    .ma-help-h .ic { font-size: 20px; }
+    .ma-facts { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .ma-facts div { flex: 1 1 110px; background: rgba(148,163,184,.12); border-radius: 10px; padding: 8px 12px; }
+    .ma-facts b { display: block; font-size: 22px; line-height: 1.2; } .ma-facts span { font-size: 12px; color: var(--text-secondary); }
+    .ma-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .ma-chips span { padding: 3px 11px; border-radius: 999px; background: rgba(37,99,235,.14); color: #60a5fa; font-weight: 800; font-size: 13px; }
+    .ma-hnote { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+    .ma-mini { width: 100%; margin-bottom: 6px; }
+    .ma-mini td { padding: 6px 4px; border-bottom: 1px solid var(--border); }
+    .ma-mini td.n { font-weight: 900; width: 48px; } .ma-mini td.v { text-align: right; font-weight: 800; white-space: nowrap; }
+    .ma-mini tr.sub td { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+    .ma-todo { margin: 8px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.7; }
+    .ma-scroll { overflow-x: auto; }
+    .ma table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .ma th, .ma td { border-bottom: 1px solid var(--border); padding: 9px 8px; text-align: left; vertical-align: top; }
+    .ma th { white-space: nowrap; }
+    .bar { position: relative; height: 10px; min-width: 90px; border-radius: 6px; background: rgba(148, 163, 184, .3); overflow: hidden; margin-top: 4px; }
+    .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+    .rate-hi { color: #15803d; } .rate-mid { color: #b45309; } .rate-lo { color: #b91c1c; }
+    .bg-hi { background: #16a34a; } .bg-mid { background: #f59e0b; } .bg-lo { background: #dc2626; }
+    .chip { display: inline-block; margin: 1px 2px; padding: 1px 8px; border-radius: 999px; background: rgba(220, 38, 38, .12); color: #b91c1c; font-weight: 800; font-size: 12px; }
+    .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .tag.pass { background: #dcfce7; color: #15803d; } .tag.near { background: #fef3c7; color: #b45309; } .tag.low { background: #fee2e2; color: #b91c1c; }
+    .skill { display: inline-block; padding: 2px 8px; border-radius: 6px; background: rgba(37, 99, 235, .12); color: #1d4ed8; font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .ma details summary { cursor: pointer; font-weight: 700; color: #2563eb; }
+    .ma .qtext { max-width: 460px; line-height: 1.5; }
+    .ma .ans { color: #15803d; font-weight: 700; }
+    .ma-note { font-size: 13px; margin-top: 10px; }
+    .qlist { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; }
+    .q { border: 1px solid var(--border); border-left: 5px solid #94a3b8; border-radius: 12px; padding: 12px 14px; background: var(--bg-card); }
+    .q.q-hi { border-left-color: #16a34a; } .q.q-mid { border-left-color: #f59e0b; } .q.q-lo { border-left-color: #dc2626; background: rgba(220, 38, 38, .04); }
+    .q-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .q-no { font-size: 18px; font-weight: 900; }
+    .q-rate { margin-left: auto; text-align: right; min-width: 120px; }
+    .q-rate b { font-size: 22px; } .q-rate .bar { margin-left: auto; max-width: 120px; height: 6px; }
+    .q-text { margin: 8px 0; font-size: 13px; line-height: 1.55; color: var(--text-secondary); }
+    .q-text summary { color: var(--text-secondary); font-weight: 500; }
+    .q-text div { margin-top: 6px; color: var(--text-primary); }
+    .q-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; font-size: 13px; }
+    .sk-grid { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+    .q-lab { display: block; font-size: 11px; font-weight: 800; color: var(--text-secondary); margin-bottom: 2px; }
+    .q-names span { display: inline-block; margin: 2px 4px 0 0; padding: 1px 8px; border-radius: 999px; background: rgba(220, 38, 38, .12); color: #b91c1c; font-weight: 700; }
+    .q-gain { margin-top: 10px; padding: 7px 10px; border-radius: 8px; background: rgba(245, 158, 11, .14); font-size: 13px; }
+    @media (max-width: 520px) { .qlist { grid-template-columns: 1fr; } .q-grid { grid-template-columns: 1fr; } }
+    .ma-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--text-secondary); margin: -4px 0 12px; }
+    .ma-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    .ma-st td { vertical-align: middle; }
+    .ma-st td.nm { font-weight: 800; white-space: nowrap; }
+    .ma-st .sc { font-size: 20px; }
+    .ma-st .bar { height: 6px; max-width: 140px; }
+    .ma-st tbody tr { border-left: 4px solid transparent; }
+    .ma-st tr.st-pass { box-shadow: inset 4px 0 0 #16a34a; }
+    .ma-st tr.st-near { box-shadow: inset 4px 0 0 #f59e0b; }
+    .ma-st tr.st-low { box-shadow: inset 4px 0 0 #dc2626; background: rgba(220, 38, 38, .05); }
+    .ma-st tr.st-none { box-shadow: inset 4px 0 0 #94a3b8; opacity: .7; }
+    .ma-st tbody tr:hover { background: rgba(37, 99, 235, .06); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ma">
+    <a href="{% url 'lecture_code_detail' lecture.id %}">← {{ lecture.code }} 점수표</a>
+    <h1>{{ item.title }} 분석</h1>
+    <div class="muted">{{ lecture.code }} · {{ lecture.program.name }}</div>
+
+    <div class="ma-tabs">
+        {% for c in columns %}<a href="{% url 'lecture_mock_analysis' lecture.id c.id %}"{% if c.id == item.id %} class="cur"{% endif %}>{{ c.short }}</a>{% endfor %}
+    </div>
+
+    <div class="ma-stats">
+        <div class="ma-stat"><b>{{ data.summary.submitted }} / {{ data.summary.entered }}명</b><span>제출 / 입장</span></div>
+        <div class="ma-stat"><b>{% if data.summary.average is None %}-{% else %}{{ data.summary.average }}점{% endif %}</b><span>평균 점수</span></div>
+        <div class="ma-stat"><b class="rate-hi">{{ data.summary.passed }}명</b><span>합격선 80점 이상{% if data.summary.pass_rate is not None %} ({{ data.summary.pass_rate }}%){% endif %}</span></div>
+        <div class="ma-stat"><b class="rate-mid">{{ data.summary.near }}명</b><span>60~79점 (조금만 더!)</span></div>
+        <div class="ma-stat"><b class="rate-lo">{{ data.summary.low }}명</b><span>60점 미만</span></div>
+    </div>
+
+    <div class="ma-card">
+        <h2>🧭 이렇게 도와주면 합격이 늘어나요</h2>
+        <div class="ma-helpgrid">
+        {% for h in data.help %}
+        <div class="ma-help {{ h.tone }}">
+            <div class="ma-help-h"><span class="ic">{{ h.icon }}</span><b>{{ h.title }}</b></div>
+            {% if h.facts %}<div class="ma-facts">{% for v, label in h.facts %}<div><b>{{ v }}</b><span>{{ label }}</span></div>{% endfor %}</div>{% endif %}
+            {% if h.chips %}<div class="ma-chips">{% for c in h.chips %}<span>{{ c }}</span>{% endfor %}</div>{% endif %}
+            {% if h.note %}<div class="ma-hnote">{{ h.note }}</div>{% endif %}
+            {% if h.rows %}
+            <table class="ma-mini"><tbody>
+            {% for r in h.rows %}
+                <tr>
+                    <td class="n">{{ r.number }}번</td>
+                    <td><span class="skill">{{ r.skill }}</span></td>
+                    <td class="v">{{ r.value }}</td>
+                </tr>
+                {% if r.answer %}<tr class="sub"><td></td><td colspan="2">정답 <b class="ans">{{ r.answer|truncatechars:40 }}</b>{% if r.wrong_top %}<br>많은 오답 <b class="rate-lo">{{ r.wrong_top|truncatechars:40 }}</b>{% endif %}</td></tr>{% endif %}
+            {% endfor %}
+            </tbody></table>
+            {% endif %}
+            {% if h.todo %}<ul class="ma-todo">{% for t in h.todo %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+        {% endfor %}
+        </div>
+        <div class="ma-note muted">점수는 학생이 마지막으로 제출한 답을 서버가 채점한 결과예요. 아래 표에서 문항별·영역별·학생별로 자세히 볼 수 있어요.</div>
+    </div>
+
+    {% if data.skills %}
+    <div class="ma-card">
+        <h2>📊 영역별 정답률</h2>
+        <div class="ma-legend">
+            <span><i class="bg-hi"></i>85%↑ 잘해요</span>
+            <span><i class="bg-mid"></i>60~84%</span>
+            <span><i class="bg-lo"></i>60% 미만 · 집중 보충</span>
+        </div>
+        <div class="qlist">
+        {% for s in data.skills %}
+            <div class="q {% if s.rate is None %}q-none{% elif s.rate >= 85 %}q-hi{% elif s.rate >= 60 %}q-mid{% else %}q-lo{% endif %}">
+                <div class="q-head">
+                    <span class="skill" style="font-size:14px">{{ s.name }}</span>
+                    <span class="q-rate">
+                        {% if s.rate is None %}<span class="muted">-</span>
+                        {% else %}<b class="{% if s.rate >= 85 %}rate-hi{% elif s.rate >= 60 %}rate-mid{% else %}rate-lo{% endif %}">{{ s.rate }}%</b>
+                        <div class="bar"><i style="width:{{ s.rate }}%" class="{% if s.rate >= 85 %}bg-hi{% elif s.rate >= 60 %}bg-mid{% else %}bg-lo{% endif %}"></i></div>{% endif %}
+                    </span>
+                </div>
+                <div class="q-grid sk-grid">
+                    <div><span class="q-lab">문항</span><div class="ma-chips" style="margin:0">{% for n in s.numbers %}<span>{{ n }}번</span>{% endfor %}</div></div>
+                    <div><span class="q-lab">학생 1명당 잃은 점수</span><b class="{% if s.lost >= 10 %}rate-lo{% elif s.lost > 0 %}rate-mid{% else %}rate-hi{% endif %}" style="font-size:18px">{% if s.lost %}-{{ s.lost }}점{% else %}0점{% endif %}</b></div>
+                </div>
+                <div class="q-lab" style="margin-top:10px">강사가 짚어 줄 점</div>
+                <ul class="ma-todo" style="margin-top:2px">{% for t in s.tips %}<li>{{ t }}</li>{% endfor %}</ul>
+            </div>
+        {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="ma-card">
+        <h2>📝 문항별 분석</h2>
+        <div class="ma-legend">
+            <span><i class="bg-hi"></i>정답률 85%↑ 잘 풀었어요</span>
+            <span><i class="bg-mid"></i>60~84%</span>
+            <span><i class="bg-lo"></i>60% 미만 · 다시 짚어 주세요</span>
+        </div>
+        <div class="qlist">
+        {% for q in data.questions %}
+            <div class="q {% if q.rate is None %}q-none{% elif q.rate >= 85 %}q-hi{% elif q.rate >= 60 %}q-mid{% else %}q-lo{% endif %}">
+                <div class="q-head">
+                    <span class="q-no">{{ q.number }}번</span>
+                    <span class="skill">{{ q.skill }}</span>
+                    <small class="muted">{{ q.points|floatformat:"-1" }}점</small>
+                    <span class="q-rate">
+                        {% if q.rate is None %}<span class="muted">-</span>
+                        {% else %}<b class="{% if q.rate >= 85 %}rate-hi{% elif q.rate >= 60 %}rate-mid{% else %}rate-lo{% endif %}">{{ q.rate }}%</b>
+                        <small class="muted">정답 {{ q.correct }} / 오답 {{ q.wrong }}</small>
+                        <div class="bar"><i style="width:{{ q.rate }}%" class="{% if q.rate >= 85 %}bg-hi{% elif q.rate >= 60 %}bg-mid{% else %}bg-lo{% endif %}"></i></div>{% endif %}
+                    </span>
+                </div>
+                <details class="q-text"><summary>{{ q.text|truncatechars:80 }}</summary><div>{{ q.text }}</div></details>
+                <div class="q-grid">
+                    <div><span class="q-lab">정답</span><span class="ans">{{ q.answer }}</span></div>
+                    <div><span class="q-lab">많이 나온 오답</span>
+                        {% for text, n in q.top_wrong %}<div>‘{{ text|truncatechars:40 }}’ <small class="muted">{{ n }}명</small></div>{% empty %}<span class="muted">없음</span>{% endfor %}</div>
+                    <div><span class="q-lab">틀린 학생</span>
+                        {% if q.wrong %}<details><summary>{{ q.wrong }}명 보기</summary><div class="q-names">{% for n in q.wrong_names %}<span>{{ n }}</span>{% endfor %}</div></details>{% else %}<span class="rate-hi"><b>✓ 모두 정답</b></span>{% endif %}</div>
+                </div>
+                {% if q.near_gain %}<div class="q-gain">🎯 60~79점 학생 <b>{{ q.near_gain }}명</b>이 이 문제만 맞혔어도 합격선(80점)이었어요</div>{% endif %}
+            </div>
+        {% empty %}
+            <div class="muted">이 모의고사에서 문항을 찾을 수 없어요.</div>
+        {% endfor %}
+        </div>
+        <div class="ma-note muted">정답률은 이 코드에서 제출한 학생 기준이에요. 🎯 표시는 60~79점 학생이 그 문제만 맞혔다면 80점 이상이 됐을 학생 수예요.</div>
+    </div>
+
+    <div class="ma-card">
+        <h2>👩‍🎓 학생별 결과</h2>
+        <div class="ma-legend">
+            <span><i class="bg-hi"></i>합격권 80점↑ {{ data.summary.passed }}명</span>
+            <span><i class="bg-mid"></i>60~79점 {{ data.summary.near }}명</span>
+            <span><i class="bg-lo"></i>60점 미만 {{ data.summary.low }}명</span>
+            {% if data.summary.missing %}<span><i style="background:#94a3b8"></i>미제출 {{ data.summary.missing|length }}명</span>{% endif %}
+        </div>
+        <div class="ma-scroll">
+        <table class="ma-st">
+            <thead><tr><th>#</th><th>학년반번호</th><th>이름</th><th style="min-width:170px">점수</th><th>상태</th><th>틀린 문항</th></tr></thead>
+            <tbody>
+            {% for s in data.students %}
+                <tr class="st-{{ s.status }}">
+                    <td class="muted">{{ forloop.counter }}</td>
+                    <td>{{ s.guest.student_no }}</td>
+                    <td class="nm">{{ s.guest.student_name }}</td>
+                    <td><b class="sc {% if s.status == 'pass' %}rate-hi{% elif s.status == 'near' %}rate-mid{% else %}rate-lo{% endif %}">{{ s.score }}</b><small class="muted">점</small>
+                        <div class="bar"><i style="width:{{ s.score }}%" class="{% if s.status == 'pass' %}bg-hi{% elif s.status == 'near' %}bg-mid{% else %}bg-lo{% endif %}"></i></div></td>
+                    <td>{% if s.status == 'pass' %}<span class="tag pass">합격권</span>{% elif s.status == 'near' %}<span class="tag near">{{ s.gap }}점만 더</span>{% else %}<span class="tag low">보충 필요</span>{% endif %}</td>
+                    <td>{% if s.missed %}<small class="muted">{{ s.missed|length }}개 ·</small> {% for n in s.missed %}<span class="chip">{{ n }}번</span>{% endfor %}{% else %}<span class="rate-hi"><b>✓ 모두 정답</b></span>{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6">아직 제출한 학생이 없어요.</td></tr>
+            {% endfor %}
+            {% for g in data.summary.missing %}
+                <tr class="st-none"><td class="muted">-</td><td>{{ g.student_no }}</td><td class="nm">{{ g.student_name }}</td><td class="muted">-</td><td><span class="tag">미제출</span></td><td class="muted">-</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

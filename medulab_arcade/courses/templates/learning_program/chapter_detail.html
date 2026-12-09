@@ -57,7 +57,42 @@
         font-weight: 600;
         color: #fff;
         margin-bottom: 8px;
+        white-space: pre-line;
     }
+    .item-wrap { display: flex; flex-direction: column; gap: 8px; }
+    .item-wrap.sortable { cursor: grab; position: relative; }
+    .item-wrap.sortable.dragging { opacity: .35; }
+    .item-wrap.sortable.drop-before > .item-card { box-shadow: -8px 0 0 0 var(--accent-green); }
+    .item-wrap.sortable.drop-after > .item-card { box-shadow: 8px 0 0 0 var(--accent-green); }
+    .drag-grip { position: absolute; top: 10px; right: 54px; z-index: 2; font-size: 18px; line-height: 1; color: var(--text-muted); pointer-events: none; letter-spacing: -2px; }
+    .reorder-note { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: rgba(0, 255, 180, 0.08); border: 1px solid rgba(0, 255, 180, 0.3); color: var(--text-secondary); font-size: 14px; }
+    .reorder-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 3500; padding: 12px 20px; border-radius: 12px; background: #111827; color: #fff; font-weight: 700; box-shadow: 0 8px 28px rgba(0, 0, 0, .4); }
+    .reorder-toast.error { background: #b91c1c; }
+    .item-wrap > .item-card { flex: 1; }
+    .item-card.hidden-item { border-style: dashed; border-color: #f59e0b; }
+    .hidden-mark { display: inline-block; margin: 0 0 12px 6px; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px; background: rgba(245, 158, 11, 0.18); color: #d97706; }
+    .hide-btn { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .hide-btn:hover { border-color: #f59e0b; color: #d97706; }
+    .vis-modal { display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, 0.6); align-items: center; justify-content: center; padding: 20px; }
+    .vis-modal.show { display: flex; }
+    .vis-box { width: 100%; max-width: 380px; max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 22px 20px 18px; border-radius: 18px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); }
+    .vis-box h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: var(--text-primary); }
+    .vis-name { margin: 0 0 14px; font-size: 13px; color: var(--text-muted); }
+    .vis-opt { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; margin-bottom: 8px; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; font-size: 15px; font-weight: 700; }
+    .vis-opt input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: #2563eb; }
+    .vis-opt small { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+    .vis-types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -2px 0 10px; padding: 0 0 0 12px; }
+    .vis-types .vis-opt { margin: 0; padding: 9px 10px; font-size: 14px; }
+    .vis-types.off { opacity: 0.45; }
+    .vis-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .vis-actions button { flex: 1; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-weight: 800; font-size: 14px; cursor: pointer; font-family: inherit; }
+    .vis-actions button[type="submit"] { border-color: #2563eb; background: #2563eb; color: #fff; }
+    .robot-thumb { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; border-radius: 12px; margin-bottom: 14px; display: block; }
+    .robot-name { font-size: 21px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+    .robot-topic { font-size: 14px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px; }
+    .robot-steps { font-size: 12px; color: var(--text-muted); }
+    .mission-stars { font-size: 24px; letter-spacing: 4px; color: rgba(148, 163, 184, 0.45); }
+    .mission-stars .on { color: #fbbf24; }
     .item-key {
         font: 700 12px 'JetBrains Mono', monospace;
         color: var(--text-muted);
@@ -98,11 +133,12 @@
             <h1 style="font-size: 32px; margin-top: 12px;">{{ chapter.number }}. {{ chapter.title }}</h1>
         </div>
         <div class="stats">
-            <div>총 <span class="num">{{ items.count }}</span>개 항목</div>
+            <div>총 <span class="num">{{ items|length }}</span>개 항목</div>
         </div>
     </div>
 
-    <div class="item-grid">
+    {% if can_hide %}<div class="reorder-note">↕ 카드를 끌어서 순서를 바꿀 수 있어요. 바꾸면 <b>모의고사 N회</b> 번호도 순서대로 다시 매겨져요. (예: 9회를 7회 자리로 옮기면 기존 7회·8회는 8회·9회가 돼요)</div>{% endif %}
+    <div class="item-grid" id="itemGrid">
         {% for card in card_list %}
             {% if card.type == "sub_question" %}
             <a href="{% url 'sub_question_page' card.item_id card.sq_number %}" class="item-card">
@@ -113,21 +149,166 @@
                     {% if card.is_completed %}✓{% else %}?{% endif %}
                 </div>
             </a>
-            {% else %}
+            {% elif card.item.robot_data %}
             <a href="{% url 'item_page' card.item.id %}" class="item-card">
+                <img class="robot-thumb" src="{% url 'robot_asset' card.item.id 'thumb.jpg' %}" alt="{{ card.item.robot_data.robot }} 완성 모습" loading="lazy">
+                <div class="robot-name">{{ card.item.number }}. {{ card.item.robot_data.robot }}</div>
+                <div class="robot-topic">{{ card.item.robot_data.topic }}</div>
+                <div class="robot-steps">🔬 이론·문제 → 🔧 제작 → 💻 코딩 → 🏆 미션</div>
+                <div class="status-icon {% if card.is_completed %}completed{% endif %}">
+                    {% if card.is_completed %}✓{% else %}?{% endif %}
+                </div>
+            </a>
+            {% elif card.item.mission_data %}
+            <a href="{% url 'item_page' card.item.id %}" class="item-card">
+                <div class="item-badge example">미션 {{ chapter.number }}-{{ card.item.number }}</div>
+                <div class="robot-name">{{ card.item.title }}</div>
+                <div class="robot-topic">{{ card.item.mission_data.story }}</div>
+                <div class="mission-stars" aria-label="받은 별 {{ card.item.stars|default:0 }}개">{% for n in "123" %}<span class="{% if card.item.stars >= forloop.counter %}on{% endif %}">★</span>{% endfor %}</div>
+                <div class="status-icon {% if card.is_completed %}completed{% endif %}">
+                    {% if card.is_completed %}✓{% else %}?{% endif %}
+                </div>
+            </a>
+            {% else %}
+            {% if can_hide %}<div class="item-wrap sortable" draggable="true" data-item-id="{{ card.item.id }}"><span class="drag-grip" aria-hidden="true">⠿</span>{% endif %}
+            <a href="{% url 'item_page' card.item.id %}" {% if can_hide %}draggable="false" {% endif %}class="item-card{% if can_hide and card.item.visibility_label %} hidden-item{% endif %}">
                 <div class="item-badge {{ card.item.item_type }}">
                     {{ card.item.get_item_type_display }}
-                </div>
-                <div class="item-title">{{ card.item.title }}</div>
+                </div>{% if can_hide and card.item.visibility_label %}<span class="hidden-mark">{{ card.item.visibility_label }}</span>{% endif %}
+                <div class="item-title">{{ card.item.card_title }}</div>
                 <div class="item-key">{{ card.item.key }}</div>
                 <div class="status-icon {% if card.is_completed %}completed{% endif %}">
                     {% if card.is_completed %}✓{% else %}?{% endif %}
                 </div>
             </a>
+            {% if can_hide %}
+                <button type="button" class="hide-btn" data-url="{% url 'item_set_visibility' card.item.id %}"
+                        data-title="{{ card.item.title }}" data-hidden="{{ card.item.is_hidden|yesno:'1,' }}"
+                        data-audience="{{ card.item.audience }}">{% if card.item.is_hidden %}👁 공개하기{% else %}⚙️ 공개 설정{% endif %}</button>
+            </div>
+            {% endif %}
             {% endif %}
         {% empty %}
         <div class="empty">섹션에 포함된 내용이 없습니다.</div>
         {% endfor %}
     </div>
+    {% if can_hide %}
+    <script>
+    (function () {
+        var chapterReorderUrl = "{% url 'chapter_reorder' chapter.id %}";
+        var csrf = "{{ csrf_token }}";
+        var grid = document.getElementById('itemGrid');
+        var dragged = null, moved = false;
+        function toast(text, error) {
+            var el = document.createElement('div');
+            el.className = 'reorder-toast' + (error ? ' error' : '');
+            el.textContent = text;
+            document.body.appendChild(el);
+            setTimeout(function () { el.remove(); }, error ? 4500 : 2200);
+        }
+        function clearMarks() {
+            grid.querySelectorAll('.drop-before, .drop-after').forEach(function (e) { e.classList.remove('drop-before', 'drop-after'); });
+        }
+        function wraps() { return Array.prototype.slice.call(grid.querySelectorAll('.item-wrap.sortable')); }
+        function before(target, e) {   // 카드 왼쪽 절반에 놓으면 앞, 오른쪽 절반이면 뒤
+            var r = target.getBoundingClientRect();
+            return (e.clientX - r.left) < r.width / 2;
+        }
+        grid.addEventListener('dragstart', function (e) {
+            var wrap = e.target.closest ? e.target.closest('.item-wrap.sortable') : null;
+            if (!wrap) return;
+            dragged = wrap; moved = false;
+            wrap.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', wrap.dataset.itemId);
+        });
+        grid.addEventListener('dragover', function (e) {
+            var target = e.target.closest ? e.target.closest('.item-wrap.sortable') : null;
+            if (!dragged || !target) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            clearMarks();
+            if (target !== dragged) target.classList.add(before(target, e) ? 'drop-before' : 'drop-after');
+        });
+        grid.addEventListener('drop', function (e) {
+            var target = e.target.closest ? e.target.closest('.item-wrap.sortable') : null;
+            if (!dragged || !target || target === dragged) return;
+            e.preventDefault();
+            if (before(target, e)) grid.insertBefore(dragged, target); else grid.insertBefore(dragged, target.nextSibling);
+            moved = true;
+        });
+        grid.addEventListener('dragend', function () {
+            if (!dragged) return;
+            dragged.classList.remove('dragging');
+            clearMarks();
+            dragged = null;
+            if (moved) save();
+        });
+        function save() {
+            var body = new URLSearchParams();
+            wraps().forEach(function (w) { body.append('ids', w.dataset.itemId); });
+            fetch(chapterReorderUrl, { method: 'POST', headers: { 'X-CSRFToken': csrf }, body: body })
+                .then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d.ok, d: d }; }); })
+                .then(function (res) {
+                    if (!res.ok) { toast(res.d.error || '순서를 저장하지 못했어요.', true); setTimeout(function () { location.reload(); }, 1500); return; }
+                    var byId = {};
+                    res.d.items.forEach(function (it) { byId[it.id] = it; });
+                    wraps().forEach(function (w) {
+                        var info = byId[w.dataset.itemId], title = w.querySelector('.item-title');
+                        if (info && title) title.textContent = info.title;
+                    });
+                    toast('순서를 저장했어요. 회차 번호가 바뀌었어요.');
+                })
+                .catch(function () { toast('순서를 저장하지 못했어요. 새로고침해 주세요.', true); });
+        }
+    })();
+    </script>
+    {% endif %}
+    {% if can_hide %}
+    <div class="vis-modal" id="visModal" role="dialog" aria-modal="true" aria-labelledby="visTitle">
+        <form method="post" class="vis-box" id="visForm">
+            {% csrf_token %}
+            <h3 id="visTitle">누구에게 공개할까요?</h3>
+            <p class="vis-name" id="visName"></p>
+            <label class="vis-opt"><input type="radio" name="mode" value="all"><span>🌐 전체 공개<small>목록은 누구나 보고, 문제는 지금처럼 정회원·강사가 풀 수 있어요.</small></span></label>
+            <label class="vis-opt"><input type="radio" name="mode" value="some"><span>👥 선택한 회원에게만<small>아래에서 체크한 회원에게만 보여요.</small></span></label>
+            <div class="vis-types" id="visTypes">
+                {% for code, name in audiences %}
+                <label class="vis-opt"><input type="checkbox" name="audience" value="{{ code }}"><span>{{ name }}</span></label>
+                {% endfor %}
+            </div>
+            <label class="vis-opt"><input type="radio" name="mode" value="hidden"><span>🔒 비공개<small>관리자만 볼 수 있어요.</small></span></label>
+            <div class="vis-actions">
+                <button type="button" id="visCancel">취소</button>
+                <button type="submit">저장</button>
+            </div>
+        </form>
+    </div>
+    <script>
+    (function () {
+        var modal = document.getElementById('visModal'), form = document.getElementById('visForm');
+        var types = document.getElementById('visTypes');
+        function sync() { types.classList.toggle('off', form.elements.mode.value !== 'some'); }
+        document.querySelectorAll('.hide-btn').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var codes = button.dataset.audience.split(',').filter(Boolean);
+                form.action = button.dataset.url;
+                document.getElementById('visName').textContent = button.dataset.title;
+                form.querySelectorAll('[name="audience"]').forEach(function (c) { c.checked = codes.indexOf(c.value) >= 0; });
+                // 비공개 항목에서 '공개하기'를 누르면 이전에 골랐던 대상(없으면 전체 공개)이 선택된 채로 연다
+                form.elements.mode.value = codes.length ? 'some' : 'all';
+                sync();
+                modal.classList.add('show');
+            });
+        });
+        // 회원 유형을 체크하면 '선택한 회원에게만'으로 바꿔 준다
+        types.addEventListener('change', function () { form.elements.mode.value = 'some'; sync(); });
+        form.addEventListener('change', sync);
+        document.getElementById('visCancel').addEventListener('click', function () { modal.classList.remove('show'); });
+        modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('show'); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') modal.classList.remove('show'); });
+    })();
+    </script>
+    {% endif %}
 </main>
 {% endblock %}

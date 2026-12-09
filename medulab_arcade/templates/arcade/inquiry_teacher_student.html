@@ -1,0 +1,105 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}{{ student.name }} - 교과연계탐구{% endblock %}
+
+{% block extra_css %}
+{% include 'arcade/_inquiry_pages_css.html' %}
+<style>
+  .iq-answers h3 { font-size:14px; font-weight:800; color:#4B2E9A; margin:18px 0 6px; }
+  .iq-answers dt { font-size:12.5px; font-weight:700; color:#8a84a8; margin-top:8px; }
+  .iq-answers dd { margin:2px 0 0; font-size:14px; line-height:1.7; white-space:pre-wrap; word-break:break-word; max-height:320px; overflow-y:auto; }
+  .iq-answers dd.blank { color:#c0bbd8; }
+  .iq-images { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; }
+  .iq-images figure { margin:0; font-size:12.5px; font-weight:700; color:#6a6486; }
+  .iq-images img { width:100%; border:1px solid #E8E4FF; border-radius:10px; display:block; margin-bottom:4px; }
+  .iq-paper { overflow-x:auto; background:#fff; border:1px solid #d9d9e3; border-radius:8px; padding:18px; margin-top:12px; }
+  .iq-paper .rp-sheet { min-width:520px; text-align:left; }
+  /* 서버가 만든 양식은 태그 사이 줄바꿈이 보이지 않게 하고, 학생이 쓴 글만 줄을 살린다 */
+  .rp-sheet.static th, .rp-sheet.static td { white-space:normal; }
+  .rp-sheet.static .pre { white-space:pre-wrap; }
+</style>
+{% include 'arcade/_inquiry_sheet_css.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="iq-wrap">
+  <h1>{{ student.grade }} {{ student.class_no }}반 {{ student.number }}번 {{ student.name }}</h1>
+  <p class="iq-sub">{{ course.title }} · 활동지 {{ student.step }} / 8 단계{% if student.last_seen %} · 마지막 접속 {{ student.last_seen|date:"n월 j일 H:i" }}{% endif %}</p>
+
+  {% if request.GET.reset %}<div class="iq-notice">비밀번호를 초기화했어요. 학생이 다음에 입장할 때 적는 4자리가 새 비밀번호가 돼요.</div>{% endif %}
+
+  <div class="iq-actions" style="justify-content:center; margin-bottom:16px;">
+    <a class="iq-btn plain" href="{% url 'inquiry_course' course.pk %}">← 반 목록</a>
+    <button type="button" class="iq-btn plain" onclick="location.reload()">🔄 새로 보기</button>
+    <form method="post" action="{% url 'inquiry_reset_pin' student.pk %}">{% csrf_token %}<button type="submit" class="iq-btn plain">🔑 비밀번호 초기화</button></form>
+    <form method="post" action="{% url 'inquiry_student_delete' student.pk %}" onsubmit="return confirm('이 학생의 자료와 그림을 모두 지울까요? 되돌릴 수 없어요.');">{% csrf_token %}<button type="submit" class="iq-btn danger">🗑️ 학생 삭제</button></form>
+  </div>
+
+  <div class="iq-card iq-answers">
+    <h2>📝 활동지</h2>
+    <dl>
+      <dt>교과 · 단원</dt>
+      <dd{% if not unit %} class="blank"{% endif %}>{% if unit %}{{ subject }} · {{ unit }}{% else %}(아직 없음){% endif %}</dd>
+    </dl>
+    {% for title, rows in sheet %}
+    <h3>{{ title }}</h3>
+    <dl>{% for label, value in rows %}<dt>{{ label }}</dt><dd{% if not value %} class="blank"{% endif %}>{{ value|default:"(비어 있음)" }}</dd>{% endfor %}</dl>
+    {% endfor %}
+  </div>
+
+  <div class="iq-card">
+    <h2>📄 탐구보고서</h2>
+    <button type="button" class="iq-btn plain" onclick="iqPrintReport()">🖨️ 보고서 인쇄 / PDF 저장</button>
+    <div class="iq-paper">
+      <div class="rp-sheet static" id="iqReport">
+        <h1>GAAT 기반 교과연계 탐구보고서</h1>
+        <div class="info">학년: {{ student.grade }}&emsp;반: {{ student.class_no }}&emsp;번호: {{ student.number }}&emsp;이름: {{ student.name }}</div>
+        <table><tbody>
+          <tr><th>탐구주제<br>(제목)</th><td><div class="pre">{{ report.f.rpTopic }}</div></td></tr>
+          <tr><th>탐구동기 및<br>목적</th><td><div class="pre">{{ report.f.rpMotive }}</div></td></tr>
+          <tr><th>교과연계</th><td><div class="pre">관련 교과: {{ report.f.rpSubject }}</div><div class="pre">관련 단원: {{ report.f.rpUnit }}</div><div class="pre">관련 개념: {{ report.f.rpConcept }}</div></td></tr>
+          <tr><th>탐구방법</th><td>{% for on, label in report.methods %}{% if on %}☑{% else %}☐{% endif %} {{ label }}&emsp;{% endfor %}{% if report.f.rpMethodEtc %}: {{ report.f.rpMethodEtc }}{% endif %}</td></tr>
+          <tr><th>탐구내용</th><td><div class="pre">{{ report.f.rpContent }}</div></td></tr>
+          <tr><th>자료분석</th><td>
+            <table><tbody>
+              <tr><th style="width:18%">자료</th><th style="width:54%">알게 된 내용</th><th style="width:28%">출처</th></tr>
+              {% for mark, learn, source in report.sources %}<tr><td>자료 {{ mark }}</td><td><div class="pre">{{ learn }}</div></td><td><div class="pre">{{ source }}</div></td></tr>{% endfor %}
+            </tbody></table>
+            <div>자료를 찾을 때 확인한 것</div>
+            {% for on, label in report.verify %}<div>{% if on %}☑{% else %}☐{% endif %} {{ label }}</div>{% endfor %}
+          </td></tr>
+          <tr><th>탐구결과</th><td><div class="pre">{{ report.f.rpResult }}</div>
+            {% for slot, url in results %}<a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" alt="탐구결과 그림 {{ slot }}"></a>{% endfor %}</td></tr>
+          <tr><th>결론 및<br>느낀점</th><td><div class="pre">{{ report.f.rpConclusion }}</div></td></tr>
+          <tr><th>참고자료</th><td><div class="pre">• 책(도서명 / 저자): {{ report.f.rpBook }}</div><div class="pre">• 인터넷 자료(자료명 / 기관): {{ report.f.rpWeb }}</div><div class="pre">• 기타 자료: {{ report.f.rpOther }}</div></td></tr>
+          <tr><th>후속탐구</th><td><div>새로운 질문</div><div class="pre">Q. {{ report.f.rpNewQ }}</div><div>다음 탐구에서 알아보고 싶은 것</div><div class="pre">{{ report.f.rpNext }}</div></td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="iq-card">
+    <h2>🖼️ PPT 이미지</h2>
+    <div class="iq-images">
+      {% for slot, url in slides %}<figure><a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" alt="슬라이드 {{ slot }}" loading="lazy"></a>슬라이드 {{ slot }}</figure>
+      {% empty %}<p class="iq-note">올린 슬라이드 이미지가 없어요.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+<script>
+async function iqPrintReport() {
+  // 보고서만 body 바로 아래에 복사해 두고 나머지는 인쇄에서 감춘다.
+  const copy = document.getElementById('iqReport').cloneNode(true);
+  copy.removeAttribute('id');
+  copy.classList.add('rp-print-root');
+  document.body.appendChild(copy);
+  document.body.classList.add('rp-printing');
+  await Promise.all([...copy.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+  window.print();
+}
+window.addEventListener('afterprint', () => {
+  document.body.classList.remove('rp-printing');
+  document.querySelectorAll('body > .rp-print-root').forEach(el => el.remove());
+});
+</script>
+{% endblock %}

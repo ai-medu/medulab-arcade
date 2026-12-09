@@ -1,0 +1,686 @@
+{% extends 'arcade/base.html' %}
+{% load static %}
+
+{% block title %}AI활용 교과연계탐구 - AI 프롬프트 생성기 - 메듀랩{% endblock %}
+
+{% block extra_css %}
+<style>
+  :root { --c:#3FA9F5; --c2:#8C6BFA; --ink:#2E2A4A; }
+  body { background:linear-gradient(150deg,#EAF7FF 0%,#F1F0FF 45%,#FFF6FB 100%) !important; color:var(--ink); }
+
+  .tp-wrap { max-width:880px; margin:0 auto; padding:40px 20px 80px; }
+  .tp-back { display:inline-flex; align-items:center; gap:6px; color:var(--c2); font-weight:700; font-size:14px; text-decoration:none; margin-bottom:20px; }
+  .tp-back:hover { text-decoration:underline; }
+
+  .tp-hero { text-align:center; padding:8px 20px 28px; margin-bottom:8px; }
+  .tp-hero .badge { display:inline-block; background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; font-size:13px; font-weight:bold; letter-spacing:1px; padding:5px 16px; border-radius:999px; margin-bottom:16px; }
+  .tp-hero h1 { font-size:30px; font-weight:900; margin:0 0 10px; background:linear-gradient(120deg,var(--c),var(--c2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+  .tp-hero p { font-size:15px; color:#6a6486; margin:0; line-height:1.7; }
+
+  .tp-section { background:#fff; border-radius:20px; padding:26px 28px; margin-bottom:18px; box-shadow:0 4px 20px rgba(140,107,250,.08); }
+  .tp-step-label { font-size:16px; font-weight:800; color:var(--ink); margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+  .tp-step-sub { font-size:13px; font-weight:700; color:var(--c2); margin:18px 0 8px; }
+  .tp-section-note { font-size:12.5px; color:#9d96bc; margin-top:-6px; margin-bottom:14px; }
+  .tp-field-label { font-size:13.5px; font-weight:700; color:#6a6486; margin:14px 0 6px; }
+  .tp-field-label:first-child { margin-top:0; }
+
+  .tp-input, .tp-textarea { width:100%; box-sizing:border-box; padding:12px 16px; border:2px solid #E8E4FF; border-radius:12px; font-size:14.5px; color:var(--ink); transition:border-color .2s; font-family:inherit; }
+  .tp-textarea { min-height:76px; resize:vertical; line-height:1.6; }
+  .tp-textarea.tp-short { min-height:48px; }
+  .tp-input:focus, .tp-textarea:focus { outline:none; border-color:var(--c2); }
+  .tp-input::placeholder, .tp-textarea::placeholder { color:#c0bbd8; }
+
+  .tp-btn-group { display:flex; gap:10px; flex-wrap:wrap; }
+  .tp-choice-btn { padding:10px 20px; border:2px solid #E8E4FF; border-radius:999px; background:#fff; color:var(--ink); font-size:14.5px; font-weight:700; cursor:pointer; transition:all .18s; }
+  .tp-choice-btn:hover { border-color:var(--c2); color:var(--c2); }
+  .tp-choice-btn.active { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
+
+  .tp-unit-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px; margin-top:14px; }
+  .tp-unit-tile { padding:12px 14px; border:2px solid #E8E4FF; border-radius:12px; background:#FAFAFF; color:var(--ink); font-size:13.5px; font-weight:700; cursor:pointer; text-align:left; transition:all .18s; line-height:1.4; }
+  .tp-unit-tile:hover { border-color:var(--c2); color:var(--c2); }
+  .tp-unit-tile.active { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
+  .tp-item-list { display:flex; flex-direction:column; gap:8px; }
+  .tp-item-list .tp-unit-tile { font-weight:600; line-height:1.6; }
+
+  .tp-custom-input { margin-top:12px; display:none; }
+  .tp-custom-input.show { display:block; }
+
+  .tp-craft-box { background:#FFF9EE; border:1px solid #F3E3B8; border-radius:12px; padding:14px 16px; font-size:13px; color:#8a7238; line-height:1.7; margin-bottom:16px; }
+  .tp-craft-box b { color:#6a4f14; }
+
+  .tp-generate-wrap { text-align:center; margin:28px 0; }
+  .tp-generate-btn, .tp-mini-generate-btn { font-weight:900; background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border:none; border-radius:999px; cursor:pointer; box-shadow:0 6px 28px rgba(63,169,245,.35); transition:transform .2s, box-shadow .2s; letter-spacing:.5px; }
+  .tp-generate-btn { padding:16px 60px; font-size:19px; }
+  .tp-mini-generate-btn { padding:11px 26px; font-size:14px; margin-top:4px; box-shadow:0 4px 16px rgba(63,169,245,.3); }
+  .tp-generate-btn:hover, .tp-mini-generate-btn:hover { transform:translateY(-3px); box-shadow:0 12px 36px rgba(63,169,245,.45); }
+  .tp-generate-btn:active, .tp-mini-generate-btn:active { transform:translateY(0); }
+
+  .tp-prompt-section.hidden { display:none; }
+  .tp-prompt-section { background:#F3FAFF; border-radius:16px; padding:18px 20px; box-shadow:none; border:2px dashed rgba(63,169,245,.3); margin-top:16px; }
+  .tp-prompt-header span { font-size:14.5px; font-weight:800; color:var(--ink); display:block; margin-bottom:4px; }
+  .tp-prompt-header small { color:#9d96bc; font-size:12.5px; }
+  .tp-prompt-box { background:#fff; border-radius:12px; padding:16px; font-size:13px; line-height:1.8; color:#5a5475; white-space:pre-wrap; margin:14px 0 14px; border:1px solid #DFF0FF; word-break:break-word; }
+  .tp-copy-btn { padding:11px 28px; background:linear-gradient(120deg,var(--c2),var(--c)); color:#fff; border:none; border-radius:999px; font-size:14px; font-weight:700; cursor:pointer; box-shadow:0 4px 16px rgba(63,169,245,.3); transition:transform .2s; }
+  .tp-copy-btn:hover { transform:translateY(-2px); }
+
+  .tp-progress { display:flex; align-items:center; justify-content:center; gap:5px; margin-bottom:22px; flex-wrap:wrap; }
+  .tp-progress-dot { width:28px; height:28px; border-radius:50%; background:#fff; border:2px solid #E8E4FF; color:#b3acd1; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; transition:all .2s; flex-shrink:0; }
+  .tp-progress-dot.active { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
+  .tp-progress-dot.done { background:#E8F6FF; border-color:var(--c); color:var(--c2); }
+  button.tp-progress-dot { padding:0; cursor:pointer; font-family:inherit; }
+  button.tp-progress-dot:hover { border-color:var(--c2); transform:scale(1.12); }
+  .tp-progress-line {width:14px; height:2px; background:#E8E4FF; flex-shrink:0; }
+
+  .tp-step { display:none; }
+  .tp-step.active { display:block; }
+
+  .tp-step-nav { display:flex; justify-content:space-between; margin-top:20px; }
+  .tp-nav-btn { padding:11px 26px; border-radius:999px; font-size:14.5px; font-weight:700; cursor:pointer; border:2px solid #E8E4FF; background:#fff; color:#6a6486; transition:all .18s; }
+  .tp-nav-btn:hover { border-color:var(--c2); color:var(--c2); }
+  .tp-nav-btn.primary { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
+  .tp-nav-btn:disabled { opacity:0; pointer-events:none; }
+
+  .tp-compare { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+  .tp-compare-card { border:2px solid #E8E4FF; border-radius:12px; padding:12px 14px; background:#FAFAFF; min-width:0; }
+  .tp-compare-card.last { border-color:var(--c); background:#F3FAFF; }
+  .tp-compare-card b { display:block; font-size:13px; color:var(--c2); margin-bottom:6px; }
+  .tp-compare-card div { font-size:13.5px; line-height:1.7; white-space:pre-wrap; word-break:break-word; }
+  .tp-compare-card div.blank { color:#9d96bc; }
+  .tp-compare-card div.tp-asked { font-size:12.5px; color:#6a6486; border-bottom:1px dashed #D9D4F5; padding-bottom:8px; margin-bottom:8px; max-height:90px; overflow-y:auto; }
+  .tp-compare-card div.tp-answer { max-height:360px; overflow-y:auto; }
+  .tp-textarea.tp-answer-input { min-height:150px; }
+
+  .tp-toast { position:fixed; bottom:32px; left:50%; transform:translateX(-50%); background:#1f2430; color:#fff; padding:12px 24px; border-radius:999px; font-size:14px; font-weight:600; z-index:9999; pointer-events:none; opacity:0; transition:opacity .3s; white-space:nowrap; }
+  .tp-toast.show { opacity:1; }
+
+  @media (max-width:600px) {
+    .tp-compare { grid-template-columns:1fr; }
+    .tp-hero h1 { font-size:24px; }
+    .tp-section, .tp-prompt-section { padding:20px; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="tp-wrap">
+  <a href="{% url 'ai_prompts' %}" class="tp-back">← AI 프롬프트 생성기</a>
+
+  <div class="tp-hero">
+    <div class="badge">📚 GAAT 교과연계탐구 (초안)</div>
+    <h1>AI활용 교과연계탐구</h1>
+    <p>GAAT 프롬프트 기록 활동지와 똑같은 순서로, 관심 교과 찾기부터 탐구주제 완성·돌아보기까지 한 번에 작성해 보세요!</p>
+  </div>
+
+  <div class="tp-tabs">
+    <button type="button" class="tp-choice-btn active" id="tabSheet" aria-pressed="true" onclick="tpShowView('Sheet')">① 활동지</button>
+    <button type="button" class="tp-choice-btn" id="tabReport" aria-pressed="false" onclick="tpShowView('Report')">② 탐구보고서</button>
+    <button type="button" class="tp-choice-btn" id="tabSlides" aria-pressed="false" onclick="tpShowView('Slides')">③ 발표자료</button>
+  </div>
+
+  <div class="tp-save-bar">
+    {% if inquiry_student %}
+    <b>👤 {{ inquiry_student.grade }} {{ inquiry_student.class_no }}반 {{ inquiry_student.number }}번 {{ inquiry_student.name }}</b>
+    <span id="tpSaveNote" role="status">💾 작성하면 자동 저장되고 선생님이 볼 수 있어요.</span>
+    <button type="button" class="tp-clear-btn" onclick="tpLeave()">🚪 저장하고 나가기</button>
+    <form id="tpLeaveForm" method="post" action="{% url 'inquiry_leave' %}">{% csrf_token %}</form>
+    {% else %}
+    <span id="tpSaveNote">💾 연습 화면이에요. 이 컴퓨터에만 저장되고 선생님은 볼 수 없어요.</span>
+    {% if inquiry_teacher %}<a class="tp-clear-btn" href="{% url 'inquiry_teacher' %}">← 선생님 화면</a>
+    {% else %}<a class="tp-clear-btn" href="{% url 'subject_inquiry' %}">🏫 수업 입장</a>{% endif %}
+    <button type="button" class="tp-clear-btn" onclick="tpClearAll()">🗑️ 내용 모두 지우기</button>
+    {% endif %}
+    {% if show_example %}<button type="button" class="tp-clear-btn" id="tpExampleBtn" onclick="tpFillExample()">🧪 예시 입력 (선생님)</button>{% endif %}
+  </div>
+
+  <div class="tp-view" id="viewSheet">
+  <div class="tp-progress" id="tpProgress"></div>
+
+  <!-- 1. 나의 관심 교과 찾기 -->
+  <div class="tp-section tp-step active" data-step="1">
+    <div class="tp-step-label">1. 나의 관심 교과 찾기</div>
+
+    <div class="tp-field-label">나의 학년</div>
+    <div class="tp-btn-group" id="gradeBtns"></div>
+    <p class="tp-section-note" id="curriculumNote" style="margin-top:10px;"></p>
+
+    <div class="tp-field-label">내가 관심 있는 교과</div>
+    <div class="tp-btn-group" id="subjectBtns"></div>
+
+    <div id="courseWrap">
+      <div class="tp-field-label">과목</div>
+      <div class="tp-btn-group" id="courseBtns"></div>
+    </div>
+
+    <div class="tp-field-label">관심 있는 단원</div>
+    <div class="tp-unit-grid" id="unitGrid"></div>
+    <div class="tp-custom-input" id="unitCustomWrap">
+      <input type="text" id="unitCustom" class="tp-input" placeholder="관심 있는 단원이나 내용을 직접 적어 주세요">
+    </div>
+
+    <div id="itemWrap">
+      <div class="tp-field-label" id="itemLabel">관심 있는 내용</div>
+      <div class="tp-item-list" id="itemList"></div>
+    </div>
+
+    <div class="tp-field-label">이 내용을 선택한 이유</div>
+    <textarea id="tpReason" class="tp-textarea tp-short" placeholder="예: 평소 쇼핑할 때 어떤 게 더 저렴한지 헷갈렸던 적이 있어서 궁금했어."></textarea>
+
+    <div class="tp-field-label">수업을 들으며 궁금했던 점</div>
+    <textarea id="tpCuriosity" class="tp-textarea tp-short" placeholder="예: 포장 용량이 다른 두 상품 중 어느 것이 더 저렴한지 비율로 비교하고 싶어."></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" disabled>이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(2)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- 2. 질문 만들기 -->
+  <div class="tp-section tp-step" data-step="2">
+    <div class="tp-step-label">2. 질문 만들기</div>
+    <p class="tp-section-note">내가 선택한 교과와 관련하여 떠올린 질문은 무엇인가요?</p>
+    <textarea id="tpQuestion" class="tp-textarea" placeholder="궁금했던 점을 완전한 질문 문장으로 다듬어서 적어 보세요."></textarea>
+    <button type="button" class="tp-nav-btn" style="margin-top:8px;" onclick="tpFillFromCuriosity()">⬆️ 1번에서 적은 궁금한 점 가져오기</button>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(1)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(3)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- 3. 생성형 AI에게 질문하기 - STEP1 기본 질문 -->
+  <div class="tp-section tp-step" data-step="3">
+    <div class="tp-step-label">3. 생성형 AI에게 질문하기 - STEP 1. 기본 질문</div>
+
+    <div class="tp-field-label">내가 AI에게 입력한 질문</div>
+    <textarea id="tpStep1Question" class="tp-textarea tp-short" placeholder="2번에서 만든 질문을 그대로, 또는 조금 다듬어서 적어 보세요."></textarea>
+    <button type="button" class="tp-nav-btn" style="margin-top:4px;" onclick="tpFillFromQuestion()">⬆️ 2번 질문 가져오기</button>
+    <div class="tp-generate-wrap" style="margin:16px 0;">
+      <button type="button" class="tp-mini-generate-btn" onclick="tpCopyStep1()">📋 이 질문 복사해서 AI에게 물어보기</button>
+    </div>
+
+    <div class="tp-field-label">AI의 응답 붙여넣기</div>
+    <p class="tp-section-note">ChatGPT/Gemini 등에게 위 질문을 물어본 뒤, 받은 답변을 복사해서 붙여넣어 주세요.</p>
+    <textarea id="tpStep1Answer" class="tp-textarea tp-answer-input" placeholder="AI가 답한 내용을 여기에 붙여넣기"></textarea>
+
+    <div class="tp-field-label">AI가 알려준 내용 중 흥미로웠던 점</div>
+    <textarea id="tpStep1Interesting" class="tp-textarea" placeholder="AI의 답변 중에서 흥미로웠거나 더 알아보고 싶어진 내용을 적어 보세요."></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(2)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(4)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- 4. STEP2 질문을 더 구체적으로 만들기 (CRAFT) -->
+  <div class="tp-section tp-step" data-step="4">
+    <div class="tp-step-label">STEP 2. 질문을 더 구체적으로 만들어 보기</div>
+    <div class="tp-craft-box">
+      좋은 프롬프트에는 다음 내용을 넣을 수 있습니다.<br>
+      <b>맥락 + 역할 + 명령 + 형식 + 어조</b><br>
+      예시: 나는 과학 시간에 식물의 광합성을 배우고 있어. 너는 중학생의 과학 탐구를 도와주는 탐구코치야. 광합성과 관련해 직접 관찰하거나 자료를 조사할 수 있는 탐구 질문 5개를 제안해 줘. 표로 정리해 줘. 중학생이 이해하기 쉬운 말로 설명해 줘.
+    </div>
+
+    <div class="tp-field-label">맥락(Context) - 내가 배우고 있는 교과·단원·관심 내용을 설명해 봅시다.</div>
+    <textarea id="craftContext" class="tp-textarea tp-short" placeholder="예: 나는 수학 시간에 비와 비율을 배우고 있어."></textarea>
+
+    <div class="tp-field-label">역할(Role) - AI에게 어떤 역할을 줄까요?</div>
+    <textarea id="craftRole" class="tp-textarea tp-short" placeholder="예: 너는 중학생의 수학 탐구를 도와주는 탐구코치야."></textarea>
+
+    <div class="tp-field-label">명령(Action) - AI에게 무엇을 해달라고 요청할까요?</div>
+    <textarea id="craftAction" class="tp-textarea tp-short" placeholder="예: 비와 비율을 활용해 탐구할 수 있는 질문 5개를 제안해줘."></textarea>
+
+    <div class="tp-field-label">형식(Format) - 표, 목록, 설명문 등 원하는 결과 형태를 정해 봅시다.</div>
+    <textarea id="craftFormat" class="tp-textarea tp-short" placeholder="예: 표로 정리해줘."></textarea>
+
+    <div class="tp-field-label">어조(Tone) - 어떤 말투·수준으로 답해주면 좋을까요?</div>
+    <textarea id="craftTone" class="tp-textarea tp-short" placeholder="예: 중학생도 바로 이해할 수 있는 쉬운 말로 설명해줘."></textarea>
+
+    <div class="tp-generate-wrap" style="margin:16px 0 0;">
+      <button type="button" class="tp-mini-generate-btn" onclick="tpGenerateCraft()">✨ 완성된 프롬프트 만들기</button>
+    </div>
+    <div id="tpCraftSection" class="tp-prompt-section hidden">
+      <div class="tp-prompt-header"><span>완성된 프롬프트</span></div>
+      <div id="tpCraftBox" class="tp-prompt-box"></div>
+      <button type="button" class="tp-copy-btn" onclick="tpCopyBox('tpCraftBox')">📋 복사하기</button>
+    </div>
+
+    <div class="tp-field-label" style="margin-top:18px;">완성된 프롬프트에 대한 AI의 응답 붙여넣기</div>
+    <p class="tp-section-note">완성된 프롬프트를 복사해서 AI에게 물어본 뒤, 받은 답변을 붙여넣어 주세요. 다음 단계에서 STEP 1 응답과 비교해요.</p>
+    <textarea id="tpStep2Answer" class="tp-textarea tp-answer-input" placeholder="AI가 답한 내용을 여기에 붙여넣기"></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(3)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(5)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- STEP3 두 응답 비교하기 -->
+  <div class="tp-section tp-step" data-step="5">
+    <div class="tp-step-label">STEP 3. 두 AI 응답 비교하기</div>
+    <p class="tp-section-note">STEP 1의 기본 질문과 STEP 2의 완성된 프롬프트에 AI가 어떻게 다르게 답했는지 살펴봅시다.</p>
+
+    <div class="tp-compare">
+      <div class="tp-compare-card"><b>STEP 1 응답 (기본 질문)</b><div class="tp-asked" id="ans1Q"></div><div class="tp-answer" id="ans1A" tabindex="0"></div></div>
+      <div class="tp-compare-card last"><b>STEP 2 응답 (완성된 프롬프트)</b><div class="tp-asked" id="ans2Q"></div><div class="tp-answer" id="ans2A" tabindex="0"></div></div>
+    </div>
+
+    <div class="tp-field-label">두 응답에서 달라진 내용이나 형식을 찾아봅시다.</div>
+    <textarea id="ansDiff" class="tp-textarea" placeholder="예: 두 번째 응답은 표로 정리되었고, 중학생 수준에 맞는 예시가 들어 있었다."></textarea>
+
+    <div class="tp-field-label">내 질문에 더 도움이 된 부분을 적어봅시다.</div>
+    <textarea id="ansHelp" class="tp-textarea" placeholder="어느 응답의 어떤 부분이 도움이 되었는지 적어 보세요."></textarea>
+
+    <div class="tp-field-label">아직 불분명하거나 확인이 필요한 점을 적어봅시다.</div>
+    <textarea id="ansUnclear" class="tp-textarea" placeholder="사실인지 다른 자료로 확인해 보고 싶은 내용, 이해가 안 되는 부분을 적어 보세요."></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(4)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(6)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- 4. 내가 선택한 탐구주제 -->
+  <div class="tp-section tp-step" data-step="6">
+    <div class="tp-step-label">4. 내가 선택한 탐구주제</div>
+    <textarea id="tpTopic" class="tp-textarea tp-short" placeholder="AI와 나눈 대화를 바탕으로 정한 탐구주제를 적어 보세요."></textarea>
+
+    <div class="tp-field-label">이 질문을 선택한 이유</div>
+    <textarea id="tpTopicReason" class="tp-textarea tp-short" placeholder="왜 이 탐구주제를 선택했는지 적어 보세요."></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(5)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(7)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- 5. AI가 제안한 주제를 나의 탐구주제로 바꾸기 -->
+  <div class="tp-section tp-step" data-step="7">
+    <div class="tp-step-label">5. AI가 제안한 주제를 나의 탐구주제로 바꾸기</div>
+    <p class="tp-section-note">AI가 만든 주제를 그대로 사용하지 않고 내 생각을 넣어 수정해 봅시다.</p>
+
+    <div class="tp-field-label">AI가 제안한 주제</div>
+    <textarea id="tpAiTopic" class="tp-textarea tp-short" placeholder="AI가 제안해 준 탐구주제를 적어 보세요."></textarea>
+
+    <div class="tp-field-label">내가 수정한 주제</div>
+    <textarea id="tpMyTopic" class="tp-textarea tp-short" placeholder="내 생각을 더해서 수정한 탐구주제를 적어 보세요."></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(6)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(8)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- 6. 나의 프롬프트 돌아보기 -->
+  <div class="tp-section tp-step" data-step="8">
+    <div class="tp-step-label">6. 나의 프롬프트 돌아보기</div>
+
+    <div class="tp-field-label">AI에게 질문하면서 새롭게 생각하게 된 것은?</div>
+    <textarea id="reflect1" class="tp-textarea tp-short"></textarea>
+
+    <div class="tp-field-label">처음 질문과 마지막 질문은 어떻게 달라졌나요?</div>
+    <div class="tp-compare">
+      <div class="tp-compare-card"><b>처음 질문 (2번)</b><div id="cmpFirst"></div></div>
+      <div class="tp-compare-card last"><b>마지막 질문 (STEP 2 완성 프롬프트)</b><div id="cmpLast"></div></div>
+    </div>
+    <textarea id="reflect2" class="tp-textarea tp-short"></textarea>
+
+    <div class="tp-field-label">다음에 AI에게 질문한다면 무엇을 더 구체적으로 입력하고 싶나요?</div>
+    <textarea id="reflect3" class="tp-textarea tp-short"></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(7)">← 이전</button>
+      <button type="button" class="tp-nav-btn" disabled></button>
+    </div>
+  </div>
+
+  <div class="tp-generate-wrap" id="tpGenerateWrap">
+    <button type="button" class="tp-generate-btn" onclick="tpGenerateSummary()">✨ 활동지 전체 내용 모아보기</button>
+  </div>
+
+  <div id="tpPromptSection" class="tp-prompt-section hidden">
+    <div class="tp-prompt-header">
+      <span>📄 내가 작성한 GAAT 활동지 전체 내용</span>
+      <small>복사해서 보고서나 발표자료를 만드는 데 그대로 활용할 수 있어요.</small>
+    </div>
+    <div id="tpPromptBox" class="tp-prompt-box"></div>
+    <button type="button" class="tp-copy-btn" onclick="tpCopyPrompt()">📋 전체 내용 복사하기</button>
+  </div>
+  </div>
+
+  {% include 'arcade/_inquiry_report.html' %}
+</div>
+<div id="tpToast" class="tp-toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+{% include 'arcade/_curriculum_2022.html' %}
+{% include 'arcade/_keywords_mid.html' %}
+{% include 'arcade/_keywords_high.html' %}
+{% if inquiry_boot %}{{ inquiry_boot|json_script:"inquiryBoot" }}{% endif %}
+<script>
+const GRADES = ['중1', '중2', '중3', '고1', '고2', '고3'];
+
+let tpGrade = GRADES[0];
+let tpSubject = '';
+let tpCourse = 0;
+let tpUnit = 0;     // 단원 번호 또는 '__custom__'
+let tpItem = -1;    // -1 은 단원 전체
+
+function tpLevel() {
+  if (tpGrade.startsWith('중')) return CURRICULUM.mid;
+  return tpGrade === '고1' ? CURRICULUM.high1 : CURRICULUM.high23;
+}
+
+// 중학교 학년 구분. 공식 교육과정은 1~3학년군 통합이라, 나무위키(2022 개정 교육과정 수학과·과학과 중학교)에
+// 정리된 교과서 분권(1·2·3)을 따른다. 값은 [중1이 끝나는 위치, 중2가 끝나는 위치]이며 NCIC 목록 순서 기준.
+const MID_GRADES = ['중1', '중2', '중3'];
+const MID_UNIT_SPLIT = { '과학': [7, 15] };                                  // 단원 위치
+const MID_ITEM_SPLIT = { '수학': [[5, 6], [7, 18], [8, 15], [4, 6]] };       // 영역별 성취기준 위치
+
+function tpIsSplit(subject) {
+  return MID_GRADES.includes(tpGrade) && (subject in MID_UNIT_SPLIT || subject in MID_ITEM_SPLIT);
+}
+
+function tpCourses() {
+  const courses = tpLevel()[tpSubject];
+  if (!tpIsSplit(tpSubject)) return courses;
+  const g = MID_GRADES.indexOf(tpGrade);
+  const cut = (list, ends) => list.slice([0, ...ends][g], [...ends, list.length][g]);
+  return courses.map(course => ({
+    c: course.c,
+    u: tpSubject in MID_UNIT_SPLIT
+      ? cut(course.u, MID_UNIT_SPLIT[tpSubject])
+      : course.u.map((unit, i) => ({ n: unit.n, i: cut(unit.i, MID_ITEM_SPLIT[tpSubject][i]) }))
+  }));
+}
+
+// 단원별 키워드를 고른다(여러 개 가능). 키워드가 없는 단원은 성취기준을 하나 고른다.
+let tpPicked = new Set();
+let tpPickedKey = '';
+
+function tpKeywords(courseName, unitIndex, unitName) {
+  const table = MID_GRADES.includes(tpGrade) ? KEYWORDS_MID : KEYWORDS_HIGH;
+  const words = table[courseName]?.[unitName];
+  if (!words) return null;
+  if (!Array.isArray(words[0])) return words;
+  const g = MID_GRADES.indexOf(tpGrade);
+  const ends = MID_ITEM_SPLIT[tpSubject][unitIndex];
+  return words.slice([0, ...ends][g], [...ends, words.length][g]).flat();
+}
+
+function tpNote() {
+  let note = '2022 개정 교육과정 원문(NCIC 국가교육과정정보센터, 2022.12 고시)의 단원(영역)과 성취기준이에요.';
+  if (tpIsSplit(tpSubject)) note += ' 학년 구분은 원문에 없어 교과서 분권(1·2·3)을 정리한 나무위키를 참고했으니, 교과서와 다르면 직접 입력해 주세요.';
+  else if (MID_GRADES.includes(tpGrade)) note += ' 이 교과는 학년별로 나누지 않아 중학교 1~3학년 내용이 함께 보여요. 지금 배우는 단원은 교과서를 보고 골라 주세요.';
+  note += ' 키워드는 성취기준 문장에서 골라 정리했고, 여러 개를 고를 수 있어요.';
+  return note;
+}
+
+function tpButtons(id, options, current, cls, onPick) {
+  const wrap = document.getElementById(id);
+  wrap.textContent = '';
+  options.forEach(([value, label]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = cls + (value === current ? ' active' : '');
+    btn.textContent = label;
+    btn.setAttribute('aria-pressed', value === current);
+    btn.addEventListener('click', () => onPick(value));
+    wrap.appendChild(btn);
+  });
+}
+
+function tpRenderPicker() {
+  const subjects = Object.keys(tpLevel());
+  if (!subjects.includes(tpSubject)) { tpSubject = subjects[0]; tpCourse = 0; tpUnit = 0; tpItem = -1; }
+  const courses = tpCourses();
+  document.getElementById('curriculumNote').textContent = tpNote();
+
+  tpButtons('gradeBtns', GRADES.map(g => [g, g]), tpGrade, 'tp-choice-btn', g => {
+    if (g === tpGrade) return;
+    const before = tpLevel();
+    const wasSplit = tpIsSplit(tpSubject);
+    tpGrade = g;
+    const levelChanged = tpLevel() !== before;
+    if (levelChanged) tpCourse = 0;
+    if (levelChanged || ((wasSplit || tpIsSplit(tpSubject)) && tpUnit !== '__custom__')) { tpUnit = 0; tpItem = -1; }
+    tpRenderPicker();
+  });
+  tpButtons('subjectBtns', subjects.map(s => [s, s]), tpSubject, 'tp-choice-btn', s => {
+    tpSubject = s; tpCourse = 0; tpUnit = 0; tpItem = -1;
+    tpRenderPicker();
+  });
+
+  document.getElementById('courseWrap').style.display = courses.length > 1 ? '' : 'none';
+  tpButtons('courseBtns', courses.map((c, i) => [i, c.c]), tpCourse, 'tp-choice-btn', i => {
+    tpCourse = i; tpUnit = 0; tpItem = -1;
+    tpRenderPicker();
+  });
+
+  const units = courses[tpCourse].u;
+  tpButtons('unitGrid', units.map((u, i) => [i, u.n]).concat([['__custom__', '✏️ 직접입력']]), tpUnit, 'tp-unit-tile', i => {
+    tpUnit = i; tpItem = -1;
+    tpRenderPicker();
+    if (i === '__custom__') document.getElementById('unitCustom').focus();
+  });
+
+  const custom = tpUnit === '__custom__';
+  document.getElementById('unitCustomWrap').classList.toggle('show', custom);
+  document.getElementById('itemWrap').style.display = custom ? 'none' : '';
+  if (custom) return;
+
+  const course = courses[tpCourse];
+  const unit = course.u[tpUnit];
+  const words = tpKeywords(course.c, tpUnit, unit.n);
+  const key = [tpIsSplit(tpSubject) ? tpGrade : '', tpSubject, tpCourse, tpUnit].join('|');
+  if (key !== tpPickedKey) { tpPicked = new Set(); tpPickedKey = key; }
+
+  document.getElementById('itemLabel').textContent = words ? '관심 있는 키워드' : '관심 있는 내용';
+  const list = document.getElementById('itemList');
+  list.className = words ? 'tp-btn-group' : 'tp-item-list';
+  const options = [[-1, '단원 전체']].concat((words || unit.i).map((t, i) => [i, t]));
+  tpButtons('itemList', options, words ? null : tpItem, words ? 'tp-choice-btn' : 'tp-unit-tile', i => {
+    if (!words) tpItem = i;
+    else if (i < 0) tpPicked.clear();
+    else if (!tpPicked.delete(words[i])) tpPicked.add(words[i]);
+    tpRenderPicker();
+  });
+  if (words) {
+    options.forEach(([i], n) => {
+      const on = i < 0 ? tpPicked.size === 0 : tpPicked.has(words[i]);
+      list.children[n].classList.toggle('active', on);
+      list.children[n].setAttribute('aria-pressed', on);
+    });
+  }
+}
+
+tpRenderPicker();
+
+const TOTAL_STEPS = 8;
+const COMPARE_STEP = 5;
+let tpCurrentStep = 1;
+
+function tpRenderProgress() {
+  const wrap = document.getElementById('tpProgress');
+  let html = '';
+  for (let i = 1; i <= TOTAL_STEPS; i++) {
+    const cls = i === tpCurrentStep ? 'active' : (i < tpCurrentStep ? 'done' : '');
+    const current = i === tpCurrentStep ? ' aria-current="step"' : '';
+    html += `<button type="button" class="tp-progress-dot ${cls}" aria-label="${i}단계로 이동"${current} onclick="tpGoStep(${i})">${i}</button>`;
+    if (i < TOTAL_STEPS) html += '<div class="tp-progress-line"></div>';
+  }
+  wrap.innerHTML = html;
+}
+
+function tpGoStep(n) {
+  tpCurrentStep = n;
+  document.querySelectorAll('.tp-step').forEach(el => {
+    el.classList.toggle('active', Number(el.dataset.step) === n);
+  });
+  document.getElementById('tpGenerateWrap').style.display = (n === TOTAL_STEPS) ? 'block' : 'none';
+  tpRenderProgress();
+  if (n === TOTAL_STEPS) tpRenderCompare();
+  if (n === COMPARE_STEP) tpRenderAnswers();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+tpRenderProgress();
+document.getElementById('tpGenerateWrap').style.display = 'none';
+
+function tpResolveUnit() {
+  if (tpUnit === '__custom__') return document.getElementById('unitCustom').value.trim();
+  const course = tpCourses()[tpCourse];
+  const unit = course.u[tpUnit];
+  let text = course.c === tpSubject ? unit.n : `${course.c} > ${unit.n}`;
+  if (tpKeywords(course.c, tpUnit, unit.n)) {
+    if (tpPicked.size) text += ` (키워드: ${[...tpPicked].join(', ')})`;
+  } else if (tpItem >= 0) {
+    text += ` - ${unit.i[tpItem]}`;
+  }
+  return text;
+}
+
+function tpVal(id) { return document.getElementById(id).value.trim(); }
+
+function tpFillFromCuriosity() {
+  const c = tpVal('tpCuriosity');
+  if (!c) { tpShowToast('1번에 궁금했던 점을 먼저 적어 주세요!'); return; }
+  document.getElementById('tpQuestion').value = c;
+}
+
+function tpFillFromQuestion() {
+  const q = tpVal('tpQuestion');
+  if (!q) { tpShowToast('2번에서 질문을 먼저 만들어 주세요!'); return; }
+  document.getElementById('tpStep1Question').value = q;
+}
+
+function tpCopyStep1() {
+  const q = tpVal('tpStep1Question');
+  if (!q) { tpShowToast('먼저 AI에게 입력할 질문을 적어 주세요!'); return; }
+  tpCopyText(q);
+}
+
+function tpCraftText() {
+  return ['craftContext', 'craftRole', 'craftAction', 'craftFormat', 'craftTone'].map(tpVal).filter(Boolean).join('\n');
+}
+
+function tpShowText(id, text, emptyText) {
+  const el = document.getElementById(id);
+  el.textContent = text || emptyText;
+  el.classList.toggle('blank', !text);
+}
+
+function tpRenderAnswers() {
+  tpShowText('ans1Q', tpVal('tpStep1Question'), 'STEP 1에 적은 질문이 없어요.');
+  tpShowText('ans1A', tpVal('tpStep1Answer'), 'STEP 1에서 AI의 응답을 붙여넣으면 여기에 보여요.');
+  tpShowText('ans2Q', tpCraftText(), 'STEP 2에 적은 프롬프트가 없어요.');
+  tpShowText('ans2A', tpVal('tpStep2Answer'), 'STEP 2에서 AI의 응답을 붙여넣으면 여기에 보여요.');
+}
+
+function tpRenderCompare() {
+  const show = tpShowText;
+  show('cmpFirst', tpVal('tpQuestion') || tpVal('tpStep1Question'), '2번에서 질문을 적으면 여기에 보여요.');
+  show('cmpLast', tpCraftText(), 'STEP 2의 맥락·역할·명령 등을 적으면 여기에 보여요.');
+}
+
+function tpGenerateCraft() {
+  const role = tpVal('craftRole');
+  const action = tpVal('craftAction');
+
+  if (!role || !action) { tpShowToast('최소한 역할과 명령은 적어 주세요!'); return; }
+
+  const prompt = tpCraftText();
+
+  document.getElementById('tpCraftBox').textContent = prompt;
+  document.getElementById('tpCraftSection').classList.remove('hidden');
+}
+
+function tpGenerateSummary() {
+  const unit = tpResolveUnit();
+  if (!unit) { tpGoStep(1); tpShowToast('1번 단원·내용을 먼저 선택해 주세요!'); return; }
+
+  const craftLines = tpCraftText();
+
+  const summary =
+`[GAAT 프롬프트 기록 활동지]
+
+1. 나의 관심 교과 찾기
+- 학년: ${tpGrade}
+- 내가 관심 있는 교과: ${tpSubject}
+- 관심 있는 단원 또는 내용: ${unit}
+- 이 내용을 선택한 이유: ${tpVal('tpReason')}
+- 수업을 들으며 궁금했던 점: ${tpVal('tpCuriosity')}
+
+2. 질문 만들기
+- 떠올린 질문: ${tpVal('tpQuestion')}
+
+3. 생성형 AI에게 질문하기
+STEP 1. 기본 질문
+- 내가 AI에게 입력한 질문: ${tpVal('tpStep1Question')}
+- AI의 응답:
+${tpVal('tpStep1Answer')}
+- AI가 알려준 내용 중 흥미로웠던 점: ${tpVal('tpStep1Interesting')}
+
+STEP 2. 질문을 더 구체적으로 만들어 보기
+- 맥락(Context): ${tpVal('craftContext')}
+- 역할(Role): ${tpVal('craftRole')}
+- 명령(Action): ${tpVal('craftAction')}
+- 형식(Format): ${tpVal('craftFormat')}
+- 어조(Tone): ${tpVal('craftTone')}
+- 완성된 프롬프트:
+${craftLines}
+- AI의 응답:
+${tpVal('tpStep2Answer')}
+
+STEP 3. 두 AI 응답 비교하기
+- 달라진 내용이나 형식: ${tpVal('ansDiff')}
+- 내 질문에 더 도움이 된 부분: ${tpVal('ansHelp')}
+- 아직 불분명하거나 확인이 필요한 점: ${tpVal('ansUnclear')}
+
+4. 내가 선택한 탐구주제
+- 탐구주제: ${tpVal('tpTopic')}
+- 이 질문을 선택한 이유: ${tpVal('tpTopicReason')}
+
+5. AI가 제안한 주제를 나의 탐구주제로 바꾸기
+- AI가 제안한 주제: ${tpVal('tpAiTopic')}
+- 내가 수정한 주제: ${tpVal('tpMyTopic')}
+
+6. 나의 프롬프트 돌아보기
+- AI에게 질문하면서 새롭게 생각하게 된 것: ${tpVal('reflect1')}
+- 처음 질문과 마지막 질문이 달라진 점: ${tpVal('reflect2')}
+- 다음에 더 구체적으로 입력하고 싶은 것: ${tpVal('reflect3')}`;
+
+  document.getElementById('tpPromptBox').textContent = summary;
+  const section = document.getElementById('tpPromptSection');
+  section.classList.remove('hidden');
+  setTimeout(() => section.scrollIntoView({ behavior:'smooth', block:'start' }), 50);
+}
+
+function tpCopyText(text) {
+  navigator.clipboard.writeText(text).catch(() => {
+    const t = document.createElement('textarea');
+    t.value = text; document.body.appendChild(t); t.select();
+    document.execCommand('copy'); document.body.removeChild(t);
+  });
+  tpShowToast('복사 완료! 🚀');
+}
+
+function tpCopyBox(id) {
+  tpCopyText(document.getElementById(id).textContent);
+}
+
+function tpCopyPrompt() {
+  tpCopyText(document.getElementById('tpPromptBox').textContent);
+}
+
+function tpShowToast(msg) {
+  const el = document.getElementById('tpToast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+</script>
+{% include 'arcade/_inquiry_report_js.html' %}
+{% include 'arcade/_inquiry_autosave_js.html' %}
+{% if show_example %}{% include 'arcade/_inquiry_example_js.html' %}{% endif %}
+{% endblock %}

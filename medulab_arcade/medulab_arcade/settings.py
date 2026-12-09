@@ -27,6 +27,27 @@ SITE_BASE_URL = os.environ.get('SITE_BASE_URL', 'https://medulab.kr')
 KAKAO_CLIENT_ID = os.environ.get('KAKAO_CLIENT_ID', '')
 KAKAO_CLIENT_SECRET = os.environ.get('KAKAO_CLIENT_SECRET', '')
 
+# 학부모 카카오 알림톡 (솔라피). 키/채널/템플릿이 모두 설정되어야 실제 발송하고,
+# 하나라도 비어 있으면 발송 없이 NotificationLog에 '테스트(미발송)'으로만 기록한다.
+SOLAPI_API_KEY = os.environ.get('SOLAPI_API_KEY', '')
+SOLAPI_API_SECRET = os.environ.get('SOLAPI_API_SECRET', '')
+SOLAPI_PF_ID = os.environ.get('SOLAPI_PF_ID', '')  # 카카오 비즈니스 채널 연동 ID (KA01PF...)
+SOLAPI_SENDER = os.environ.get('SOLAPI_SENDER', '')  # 등록된 발신번호 (알림톡 실패 시 문자 대체발송용)
+SOLAPI_SMS_FALLBACK = os.environ.get('SOLAPI_SMS_FALLBACK', '1') == '1'
+SOLAPI_TEMPLATE_ATTENDANCE = os.environ.get('SOLAPI_TEMPLATE_ATTENDANCE', '')  # 출석 알림 템플릿 ID
+SOLAPI_TEMPLATE_ABSENCE = os.environ.get('SOLAPI_TEMPLATE_ABSENCE', '')  # 수업 시작 후 미출석 안내 템플릿 ID
+TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', '')  # 관리자 알림용 텔레그램 봇 토큰 (비면 꺼짐)
+TELEGRAM_CHAT_IDS = os.environ.get('TELEGRAM_CHAT_IDS', '')    # 받을 채팅 ID (여러 명이면 쉼표로 구분)
+SOLAPI_TEMPLATE_INVOICE = os.environ.get('SOLAPI_TEMPLATE_INVOICE', '')  # 학원비 청구/미납 안내 템플릿 ID
+SOLAPI_TEMPLATE_SPECIAL = os.environ.get('SOLAPI_TEMPLATE_SPECIAL', '')  # 특강 예약 확정 안내 템플릿 ID
+SOLAPI_TEMPLATE_SPECIAL_REMINDER = os.environ.get('SOLAPI_TEMPLATE_SPECIAL_REMINDER', '')  # 특강 하루 전 안내 템플릿 ID
+# 알림톡 템플릿에 #{확인주소} 변수를 만들었을 때만 1로 (템플릿에 없는 변수를 보내면 발송이 실패할 수 있다)
+SOLAPI_SPECIAL_INCLUDE_URL = os.environ.get('SOLAPI_SPECIAL_INCLUDE_URL', '0') == '1'
+# 알림톡 '예약 확인' 버튼 주소(https://medulab.kr/special/r/#{예약코드}/)를 템플릿에 등록했을 때만 1로
+SOLAPI_SPECIAL_BUTTON_CODE = os.environ.get('SOLAPI_SPECIAL_BUTTON_CODE', '0') == '1'
+# 특강 신청이 들어오면 알려 줄 이메일(쉼표로 여러 개). 비워 두면 관리자(superuser) 이메일로 보낸다
+SPECIAL_NOTIFY_EMAILS = [e.strip() for e in os.environ.get('SPECIAL_NOTIFY_EMAILS', '').split(',') if e.strip()]
+
 # 학원 출석 체크 - 학생의 GPS 좌표가 학원 좌표 기준 반경 이내면 "학원에서 접속"으로 판정
 ACADEMY_LATITUDE = os.environ.get('ACADEMY_LATITUDE', '')
 ACADEMY_LONGITUDE = os.environ.get('ACADEMY_LONGITUDE', '')
@@ -100,6 +121,10 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'allauth.account.middleware.AccountMiddleware',
     'arcade.middleware.SocialOnboardingMiddleware',
+    'arcade.ai_access.AIToolAccessMiddleware',
+    'courses.lecture.LectureGuestMiddleware',
+    'courses.course_access.ProgramAccessMiddleware',
+    'courses.hidden_items.HiddenItemMiddleware',
 ]
 
 ROOT_URLCONF = 'medulab_arcade.urls'
@@ -130,6 +155,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # 한 반 이상이 동시에 자동 저장해도 'database is locked' 대신 차례를 기다린다
+        'OPTIONS': {'timeout': 20},
     }
 }
 
@@ -165,6 +192,19 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # Media files (업로드된 학생 작품)
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+# 마이 리포트의 [수업갤러리] 버튼이 여는 학원 갤러리 (뒤에 ?school=메듀랩&student=이름 을 붙인다)
+CLASS_GALLERY_URL = 'http://medu.ipdisk.co.kr:8000/%EA%B0%A4%EB%9F%AC%EB%A6%AC/gallery_index.html'
+ROBOT_LESSON_DIR = BASE_DIR / 'robot_lessons_media'   # 로봇 수업 교재·조립서 그림 (저작물이라 저장소에 올리지 않고 회원에게만 보여 준다)
+INQUIRY_MEDIA_DIR = BASE_DIR / 'inquiry_media'   # 교과연계탐구 학생 이미지 (권한 확인 후에만 보여 준다)
+# 메듀코드(블록코딩 도구) 빌드 결과를 복사해 두는 폴더 (저장소에는 올리지 않고 서버에 직접 복사)
+MEDUCODE_DIST = BASE_DIR / 'meducode_dist'
+# 메듀코드 TTS (구글 Text-to-Speech). 키는 .env 에만 넣는다. 비어 있으면 음성 만들기가 안내와 함께 거절된다
+GOOGLE_TTS_API_KEY = os.environ.get('GOOGLE_TTS_API_KEY', '')
+MEDUCODE_TTS_VOICE = os.environ.get('MEDUCODE_TTS_VOICE', 'ko-KR-Standard-A')
+MEDUCODE_TTS_USER_DAILY_CHARS = int(os.environ.get('MEDUCODE_TTS_USER_DAILY_CHARS', '500'))   # 회원 한 명의 하루 글자 수
+MEDUCODE_TTS_MONTHLY_CHARS = int(os.environ.get('MEDUCODE_TTS_MONTHLY_CHARS', '1000000'))      # 전체의 한 달 글자 수
+MEDUCODE_TTS_CACHE = BASE_DIR / 'meducode_tts_cache'   # 한 번 만든 음성 보관
+MEDUCODE_EXAMPLES = BASE_DIR / 'meducode_examples'   # 관리자가 메듀코드에서 업데이트한 예제 (서버에 계속 보관)
 
 # 업로드 파일 크기 제한 (50MB)
 FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800
@@ -217,3 +257,7 @@ SOCIALACCOUNT_PROVIDERS = {
         'SCOPE': ['profile_nickname', 'account_email', 'name', 'birthday', 'birthyear', 'phone_number', 'shipping_address'],
     },
 }
+
+# 메듀랩 유튜브 화면(/youtube/)에 보여 줄 채널
+MEDULAB_YOUTUBE_URL = 'https://www.youtube.com/@ai_medulab'
+MEDULAB_YOUTUBE_CHANNEL_ID = 'UCLLxkMMAtGiuQXdPwyOkXdw'

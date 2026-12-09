@@ -1,0 +1,280 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}교과연계탐구 선생님 화면 - 메듀랩{% endblock %}
+
+{% block extra_css %}
+{% include 'arcade/_inquiry_pages_css.html' %}
+<style>
+  .iq-top { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .iq-top .iq-btn { margin-top:0; }
+  .iq-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .iq-head h2 { margin:0; }
+  .iq-card .iq-group { display:flex; align-items:center; gap:7px; font-size:14px; font-weight:800; color:#4B2E9A; margin:18px 0 4px; }
+  .iq-item { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid #eeecf8; }
+  .iq-item .main { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+  .iq-item .main > a { font-weight:800; color:#2E2A4A; word-break:keep-all; }
+  .iq-item .meta { font-size:12.5px; color:#8a84a8; }
+  .iq-chip { display:inline-flex; align-items:center; gap:4px; margin:0; background:#F1F0FF; color:#4B2E9A; border-radius:999px; padding:3px 6px 3px 10px; font-size:12px; font-weight:700; }
+  .iq-chip button { border:none; background:none; cursor:pointer; color:#8a84a8; font-size:14px; line-height:1; padding:0 4px; }
+  .iq-item .iq-actions { flex-wrap:nowrap; }
+  .iq-item .iq-btn { padding:6px 12px; }
+  .iq-item form { margin:0; }
+  .iq-switch { display:inline-flex; align-items:center; gap:6px; border:none; background:none; cursor:pointer; font-family:inherit; font-size:12.5px; font-weight:700; color:#8a84a8; padding:4px 2px; white-space:nowrap; }
+  .iq-switch i { position:relative; width:34px; height:20px; border-radius:999px; background:#cfccdc; transition:background .2s; }
+  .iq-switch i::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left .2s; }
+  .iq-switch.on { color:#1f8a50; }
+  .iq-switch.on i { background:#2fbf71; }
+  .iq-switch.on i::after { left:16px; }
+  @media (max-width:600px) {
+    .iq-item { flex-wrap:wrap; }
+    .iq-item .main { flex-basis:calc(100% - 40px); }
+    .iq-item .iq-actions { margin-left:auto; }
+  }
+  dialog.iq-card { position:fixed; inset:0; margin:auto; height:fit-content; border:none;width:min(460px, calc(100vw - 32px)); box-sizing:border-box; max-height:85vh; overflow-y:auto; }
+  dialog.iq-card::backdrop { background:rgba(46,42,74,.45); }
+  .iq-dialog-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
+  .iq-dialog-actions .iq-btn { margin-top:0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="iq-wrap">
+  {% if is_teacher %}
+  <div class="iq-top">
+    <a class="iq-btn plain" href="{% url 'subject_inquiry' %}?solo=1">📝 활동지·탐구보고서·발표자료 보기</a>
+    {% if is_staff %}<button type="button" class="iq-btn" data-open="iqCreate">＋ 수업 만들기</button>{% endif %}
+  </div>
+  {% endif %}
+  <h1>👩‍🏫 교과연계탐구 선생님 화면</h1>
+  <p class="iq-sub">반을 누르면 접속한 학생과 결과물을 볼 수 있어요.</p>
+
+  {% if error %}<div class="iq-error" role="alert">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="iq-notice" role="status">{{ notice }}</div>{% endif %}
+
+  {% if external_names %}
+  <form class="iq-actions" method="post" action="{% url 'inquiry_teacher_logout' %}" style="justify-content:flex-end; margin-bottom:10px;">
+    {% csrf_token %}
+    <span class="iq-note" style="margin:0;"><b>{{ external_names }}</b> 강사님으로 들어와 있어요.</span>
+    <button type="submit" class="iq-btn plain">나가기</button>
+  </form>
+  {% endif %}
+
+  {% if courses or is_staff %}
+  <div class="iq-card">
+    <div class="iq-head">
+      <h2>내 수업</h2>
+      {% if is_staff and courses %}
+      <div class="iq-actions">
+        <button type="button" class="iq-btn plain iq-bulk-open" data-open-value="0">🔒 입장 끄기</button>
+        <button type="button" class="iq-btn plain iq-bulk-open" data-open-value="1">🔓 입장 켜기</button>
+        <button type="button" class="iq-btn plain" id="iqAssignOpen">👤 강사배치</button>
+        <button type="button" class="iq-btn danger" id="iqBulkDelete">🗑️ 삭제</button>
+      </div>
+      {% endif %}
+    </div>
+
+    {% regroup courses by title as groups %}
+    {% for group in groups %}
+    <label class="iq-group">{% if is_staff %}<input type="checkbox" class="iq-all"> {% endif %}{{ group.grouper }}</label>
+    <div>
+      {% for c in group.list %}
+      <div class="iq-item">
+        {% if is_staff %}<input type="checkbox" class="iq-pick" name="courses" value="{{ c.pk }}" form="iqBulk" aria-label="{{ c.label }} 선택">{% endif %}
+        <div class="main">
+          <a href="{% url 'inquiry_course' c.pk %}">{{ c.label }}</a>
+          <span class="meta">학생 {{ c.student_count }}명{% if not is_staff and not c.is_open %} · 입장 마감{% endif %}</span>
+          {% if is_staff %}
+            {% for t in c.instructors.all %}
+            <form class="iq-chip" method="post" action="{% url 'inquiry_course_unassign' c.pk %}">{% csrf_token %}
+              <input type="hidden" name="account" value="{{ t.pk }}">{{ t.profile.real_name|default:t.username }}
+              <button type="submit" title="배치 빼기" aria-label="{{ t.profile.real_name|default:t.username }} 배치 빼기">×</button>
+            </form>
+            {% endfor %}
+            {% for t in c.external_teachers.all %}
+            <form class="iq-chip" method="post" action="{% url 'inquiry_course_unassign' c.pk %}">{% csrf_token %}
+              <input type="hidden" name="external" value="{{ t.pk }}">{{ t.name }} (외부)
+              <button type="submit" title="배치 빼기" aria-label="{{ t.name }} 배치 빼기">×</button>
+            </form>
+            {% endfor %}
+          {% endif %}
+        </div>
+        {% if is_staff %}
+        <div class="iq-actions">
+          <form method="post" action="{% url 'inquiry_courses_open' %}" class="iq-toggle-form">{% csrf_token %}
+            <input type="hidden" name="courses" value="{{ c.pk }}">
+            <input type="hidden" name="is_open" value="{{ c.is_open|yesno:'0,1' }}">
+            <button type="submit" class="iq-switch{% if c.is_open %} on{% endif %}" role="switch" aria-checked="{{ c.is_open|yesno:'true,false' }}"
+                    aria-label="{{ c.label }} 학생 입장" title="눌러서 {{ c.is_open|yesno:'끄기,켜기' }}"><i></i>{{ c.is_open|yesno:'입장 켜짐,입장 꺼짐' }}</button>
+          </form>
+          <button type="button" class="iq-btn plain iq-edit" data-action="{% url 'inquiry_course_update' c.pk %}"
+                  data-title="{{ c.title }}" data-grade="{{ c.grade }}" data-class="{{ c.class_no }}" data-open-state="{{ c.is_open|yesno:'1,' }}">수정</button>
+          <form method="post" action="{% url 'inquiry_courses_delete' %}" class="iq-delete" data-label="{{ c.label }}">{% csrf_token %}
+            <input type="hidden" name="courses" value="{{ c.pk }}">
+            <button type="submit" class="iq-btn danger">삭제</button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% empty %}
+    <p class="iq-note">아직 수업이 없어요. 오른쪽 위 "수업 만들기"를 눌러 주세요.</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if is_staff %}
+  <dialog class="iq-card" id="iqCreate">
+    <form method="post" action="{% url 'inquiry_course_create' %}" autocomplete="off">
+      {% csrf_token %}
+      <h2>수업 만들기</h2>
+      <label for="newTitle">수업 이름</label>
+      <input type="text" id="newTitle" name="title" maxlength="60" required placeholder="예: 금호중앙중">
+      <label for="newGrade">학년</label>
+      <select id="newGrade" name="grade" required>
+        {% for g in grades %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+      </select>
+      <label for="newCount">반 개수</label>
+      <input type="number" id="newCount" name="count" min="1" max="30" required inputmode="numeric" placeholder="예: 9">
+      <p class="iq-note">1반부터 적은 개수만큼 만들어져요.</p>
+      <div class="iq-dialog-actions">
+        <button type="button" class="iq-btn plain" data-close>취소</button>
+        <button type="submit" class="iq-btn">만들기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <form method="post" action="{% url 'inquiry_courses_assign' %}" id="iqBulk" autocomplete="off" data-delete="{% url 'inquiry_courses_delete' %}" data-toggle="{% url 'inquiry_courses_open' %}">
+    {% csrf_token %}
+    <input type="hidden" name="is_open" id="iqBulkValue">
+    <dialog class="iq-card" id="iqAssign">
+      <h2>강사 배치</h2>
+      <p class="iq-note" id="iqAssignTarget" style="margin-top:0;"></p>
+      <label>강사회원</label>
+      <div class="iq-checks">
+        {% for t in teachers %}
+        <label><input type="checkbox" name="instructors" value="{{ t.pk }}"> {{ t.profile.real_name|default:t.username }}</label>
+        {% empty %}<span class="iq-note">승인된 강사회원이 없어요.</span>{% endfor %}
+      </div>
+      <label for="extName">외부 강사 이름 (계정 없는 강사)</label>
+      <input type="text" id="extName" name="external_name" maxlength="20">
+      <label for="extPassword">외부 강사 비밀번호 (6자 이상)</label>
+      <input type="text" id="extPassword" name="external_password" minlength="6" autocomplete="off">
+      <p class="iq-note">이미 배치한 외부 강사를 다른 반에 더할 때는 비밀번호를 비워 두면 그대로 써요.</p>
+      <div class="iq-dialog-actions">
+        <button type="button" class="iq-btn plain" data-close>취소</button>
+        <button type="submit" class="iq-btn">배치하기</button>
+      </div>
+    </dialog>
+  </form>
+
+  <dialog class="iq-card" id="iqEdit">
+    <form method="post" id="iqEditForm" autocomplete="off">
+      {% csrf_token %}
+      <h2>반 수정</h2>
+      <label for="editTitle">수업 이름</label>
+      <input type="text" id="editTitle" name="title" maxlength="60" required>
+      <label for="editGrade">학년</label>
+      <select id="editGrade" name="grade" required>
+        {% for g in grades %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+      </select>
+      <label for="editClass">반</label>
+      <input type="number" id="editClass" name="class_no" min="1" max="30" required inputmode="numeric">
+      <div class="iq-checks"><label><input type="checkbox" id="editOpen" name="is_open" value="1"> 학생 입장 허용</label></div>
+      <div class="iq-dialog-actions">
+        <button type="button" class="iq-btn plain" data-close>취소</button>
+        <button type="submit" class="iq-btn">저장</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  {% if show_login %}
+  <form class="iq-card" method="post" action="{% url 'inquiry_teacher_login' %}" autocomplete="off">
+    {% csrf_token %}
+    <h2>외부 강사 들어가기</h2>
+    <label for="name">이름</label>
+    <input type="text" id="name" name="name" maxlength="20" required autocomplete="off">
+    <label for="password">비밀번호</label>
+    <input type="password" id="password" name="password" required autocomplete="new-password">
+    <button type="submit" class="iq-btn">들어가기</button>
+    <p class="iq-note">관리자가 배치하면서 알려 준 이름과 비밀번호를 적어 주세요.</p>
+  </form>
+  {% endif %}
+
+  <div class="iq-links">
+    {% if not user.is_authenticated %}<a href="{% url 'login' %}?next={% url 'inquiry_teacher' %}">관리자·강사회원 로그인</a>{% endif %}
+    <a href="{% url 'subject_inquiry' %}">학생 입장 화면</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if is_staff %}
+<script>
+const iqById = id => document.getElementById(id);
+const iqPicked = () => document.querySelectorAll('.iq-pick:checked').length;
+
+document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => iqById(b.dataset.open).showModal()));
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+document.querySelectorAll('.iq-all').forEach(all => {
+  const picks = all.closest('label').nextElementSibling.querySelectorAll('.iq-pick');
+  all.addEventListener('change', () => picks.forEach(p => { p.checked = all.checked; }));
+  picks.forEach(p => p.addEventListener('change', () => { all.checked = [...picks].every(x => x.checked); }));
+});
+
+iqById('iqAssignOpen')?.addEventListener('click', () => {
+  if (!iqPicked()) { alert('강사를 배치할 반을 먼저 골라 주세요.'); return; }
+  iqById('iqAssignTarget').textContent = `고른 반 ${iqPicked()}개에 배치해요.`;
+  iqById('iqAssign').showModal();
+});
+
+document.querySelectorAll('.iq-bulk-open').forEach(button => button.addEventListener('click', () => {
+  if (!iqPicked()) { alert('학생 입장을 바꿀 반을 먼저 골라 주세요.'); return; }
+  const form = iqById('iqBulk');
+  form.action = form.dataset.toggle;
+  iqById('iqBulkValue').value = button.dataset.openValue;
+  iqKeepScroll();
+  form.submit();
+}));
+
+// 켜고 끈 뒤에도 보던 반이 같은 자리에 보이게 한다 (안내 문구가 생겨 위치가 밀리므로 반 기준)
+const iqRow = pk => document.querySelector(`.iq-pick[value="${pk}"]`);
+function iqKeepScroll(pk) {
+  const pick = pk ? iqRow(pk) : document.querySelector('.iq-pick:checked');
+  if (pick) sessionStorage.setItem('iqAnchor', JSON.stringify([pick.value, pick.getBoundingClientRect().top]));
+}
+document.querySelectorAll('.iq-toggle-form').forEach(form =>
+  form.addEventListener('submit', () => iqKeepScroll(form.elements.courses.value)));
+window.addEventListener('load', () => {
+  const saved = JSON.parse(sessionStorage.getItem('iqAnchor') || 'null');
+  sessionStorage.removeItem('iqAnchor');
+  const pick = saved && iqRow(saved[0]);
+  if (pick) setTimeout(() => window.scrollBy({ top: pick.getBoundingClientRect().top - saved[1], behavior: 'instant' }), 0);
+});
+
+iqById('iqBulkDelete')?.addEventListener('click', () => {
+  if (!iqPicked()) { alert('지울 반을 먼저 골라 주세요.'); return; }
+  if (!confirm(`고른 반 ${iqPicked()}개와 그 반 학생 자료·그림을 모두 지울까요? 되돌릴 수 없어요.`)) return;
+  const form = iqById('iqBulk');
+  form.action = form.dataset.delete;
+  form.submit();
+});
+
+document.querySelectorAll('.iq-delete').forEach(form => form.addEventListener('submit', e => {
+  if (!confirm(`${form.dataset.label}과 그 반 학생 자료·그림을 모두 지울까요? 되돌릴 수 없어요.`)) e.preventDefault();
+}));
+
+document.querySelectorAll('.iq-edit').forEach(button => button.addEventListener('click', () => {
+  const d = button.dataset;
+  iqById('iqEditForm').action = d.action;
+  iqById('editTitle').value = d.title;
+  iqById('editGrade').value = d.grade || '중1';
+  iqById('editClass').value = d.class === '0' ? '' : d.class;
+  iqById('editOpen').checked = !!d.openState;
+  iqById('iqEdit').showModal();
+}));
+</script>
+{% endif %}
+{% endblock %}

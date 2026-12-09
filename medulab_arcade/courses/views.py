@@ -19,6 +19,7 @@ from functools import wraps
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
+from django.contrib.auth.views import redirect_to_login
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.contrib.auth.decorators import login_required, user_passes_test
@@ -37,6 +38,8 @@ from arcade.badge_service import (
     get_program_completion_badge,
     get_recent_user_badges,
 )
+from django.db.models import Prefetch
+from .hidden_items import can_see_hidden, open_to, visible_items
 from .models import (
     AnswerZipImportBatch,
     FinderQuestion,
@@ -56,6 +59,9 @@ from .models import (
     OlympiadSubAnswer,
     RoadmapNode,
 )
+from . import course_access
+from . import mission_views
+from . import robot_views
 from .forms import (
     AnswerZipImportForm,
     ChapterForm,
@@ -844,6 +850,44 @@ def require_full_member(view_func):
         return view_func(request, *args, **kwargs)
     return _wrapped
 
+def require_full_member_page(view_func):
+    """문제 페이지용: 로그인한 메듀랩 정회원(승인 완료)과 관리자만 열 수 있다.
+    비로그인은 로그인 화면으로, 정회원이 아니면 안내 후 메인으로 보낸다. 검색 엔진이 색인하지 않도록 noindex도 붙인다."""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        user = request.user
+        if not user.is_authenticated:
+            response = redirect_to_login(request.get_full_path())
+        elif user.is_staff or user.is_superuser:
+            response = view_func(request, *args, **kwargs)
+        elif getattr(request, 'lecture_guest', None):
+            # 특강 코드 입장 학생: 열 수 있는 과정과 시간은 LectureGuestMiddleware 가 이미 검사했다
+            response = view_func(request, *args, **kwargs)
+        else:
+            profile = getattr(user, 'profile', None)
+            if (not profile or not profile.can_learn) and not course_access.is_lecture_teacher_for(request, kwargs):
+                messages.warning(request, course_access.denied_message())
+                response = redirect('home')
+            else:
+                response = view_func(request, *args, **kwargs)
+        response['X-Robots-Tag'] = 'noindex, nofollow'
+        return response
+    return _wrapped
+
+def require_learner(view_func):
+    """학습 기능용: 메듀랩 정회원·강사회원·관리자만 쓸 수 있다 (수강 신청·숙제처럼 정회원 전용 기능은 require_full_member)"""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        user = request.user
+        if user.is_staff or user.is_superuser:
+            return view_func(request, *args, **kwargs)
+        profile = getattr(user, 'profile', None)
+        if (not profile or not profile.can_learn) and not course_access.is_lecture_teacher_for(request, kwargs):
+            messages.warning(request, course_access.denied_message())
+            return redirect('home')
+        return view_func(request, *args, **kwargs)
+    return _wrapped
+
 # --- Python 오류 한글 가이드 매핑 ---
 PYTHON_ERROR_GUIDE = {
     "NameError": "정의되지 않은 이름을 사용했습니다. 오타가 있거나, 변수를 만들기 전에 사용한 건 아닌지 확인해 보세요.",
@@ -937,6 +981,178 @@ def safe_exec(code, input_str=""):
     finally:
         sys.stdout = old_stdout
     return output
+
+
+_TRACE_FILENAME = "<student_code>"
+_TRACE_MAX_STEPS = 400
+
+
+class _TraceLimitExceeded(Exception):
+    pass
+
+
+def _trace_format_value(value):
+    if isinstance(value, str):
+        return value
+    try:
+        return repr(value)
+    except Exception:
+        return "<표시 불가>"
+
+
+_TRACE_COND_RE = re.compile(r'^(if|elif|while)\s+(.+):\s*$')
+
+
+def _trace_eval_condition(frame, line_text, allowed_builtins):
+    """if/elif/while 줄이면 조건식을 현재 변수값으로 치환해 보여주고 실제 결과를 계산한다."""
+    stripped = (line_text or "").strip()
+    m = _TRACE_COND_RE.match(stripped)
+    if not m:
+        return None
+    cond_type, expr = m.group(1), m.group(2).strip()
+    try:
+        value = eval(compile(expr, "<cond>", "eval"), {"__builtins__": allowed_builtins}, dict(frame.f_locals))
+    except Exception:
+        return None
+
+    substituted = expr
+    names = sorted((n for n in frame.f_locals if not n.startswith("__")), key=len, reverse=True)
+    for name in names:
+        try:
+            rep = _trace_format_value(frame.f_locals[name])
+        except Exception:
+            continue
+        substituted = re.sub(
+            r'(?<![A-Za-z0-9_가-힣])' + re.escape(name) + r'(?![A-Za-z0-9_가-힣])',
+            rep,
+            substituted,
+        )
+
+    return {
+        "type": cond_type,
+        "expr": expr,
+        "substituted": substituted,
+        "result": _trace_format_value(value),
+    }
+
+
+def _trace_capture_frames(frame):
+    frames = []
+    f = frame
+    while f is not None and f.f_code.co_filename == _TRACE_FILENAME:
+        label = "전역" if f.f_code.co_name == "<module>" else f.f_code.co_name
+        safe_vars = []
+        for name, value in f.f_locals.items():
+            if name.startswith("__"):
+                continue
+            try:
+                safe_vars.append({
+                    "name": name,
+                    "value": _trace_format_value(value),
+                    "type": type(value).__name__,
+                })
+            except Exception:
+                safe_vars.append({"name": name, "value": "?", "type": "?"})
+        frames.append({"label": label, "vars": safe_vars})
+        f = f.f_back
+    frames.reverse()
+    return frames
+
+
+def trace_exec(code, input_str=""):
+    """학생 코드를 한 줄씩 추적해 (줄 번호, 변수 상태, 누적 출력) 스텝 목록을 만든다."""
+    old_stdout = sys.stdout
+    sys.stdout = captured = io.StringIO()
+    src_lines = code.split("\n")
+
+    class MockInput:
+        def __init__(self, data):
+            self.lines = data.splitlines() if data else []
+            self.idx = 0
+
+        def __call__(self, prompt=""):
+            if self.idx < len(self.lines):
+                res = self.lines[self.idx]
+                self.idx += 1
+                return res
+            return ""
+
+    allowed_builtins = {
+        "print": print, "range": range, "len": len, "int": int, "str": str,
+        "float": float, "list": list, "tuple": tuple, "dict": dict, "set": set,
+        "sum": sum, "abs": abs, "round": round, "map": map, "max": max, "min": min,
+        "sorted": sorted, "enumerate": enumerate, "zip": zip, "input": MockInput(input_str),
+        "type": type, "ord": ord, "chr": chr, "bool": bool, "all": all, "any": any,
+        "reversed": reversed, "pow": pow, "divmod": divmod, "isinstance": isinstance,
+    }
+
+    events = []
+    truncated = {"flag": False}
+    final_frames = {"value": None}
+    final_output = {"value": None}
+
+    def tracer(frame, event_type, arg):
+        if frame.f_code.co_filename != _TRACE_FILENAME:
+            return None
+        if event_type == "line":
+            if len(events) >= _TRACE_MAX_STEPS:
+                truncated["flag"] = True
+                raise _TraceLimitExceeded()
+            line_no = frame.f_lineno
+            line_text = src_lines[line_no - 1] if 0 <= line_no - 1 < len(src_lines) else ""
+            events.append({
+                "line": line_no,
+                "frames": _trace_capture_frames(frame),
+                "output": captured.getvalue(),
+                "cond": _trace_eval_condition(frame, line_text, allowed_builtins),
+            })
+            return tracer
+        if event_type == "return" and frame.f_code.co_name == "<module>":
+            final_frames["value"] = _trace_capture_frames(frame)
+            final_output["value"] = captured.getvalue()
+            return tracer
+        return tracer
+
+    error_msg = None
+    try:
+        code_obj = compile(code, _TRACE_FILENAME, "exec")
+        sys.settrace(tracer)
+        try:
+            exec(code_obj, {"__builtins__": allowed_builtins})
+        finally:
+            sys.settrace(None)
+    except _TraceLimitExceeded:
+        pass
+    except SyntaxError as e:
+        korean_hint = get_korean_error_hint(e)
+        error_msg = f"{e}\n\n[💡 도움말]\n{korean_hint}"
+    except Exception as e:
+        sys.settrace(None)
+        korean_hint = get_korean_error_hint(e)
+        error_msg = f"{e}\n\n[💡 도움말]\n{korean_hint}"
+    finally:
+        sys.stdout = old_stdout
+
+    steps = []
+    n = len(events)
+    for i, ev in enumerate(events):
+        is_last = (i == n - 1)
+        if not is_last:
+            nxt = events[i + 1]
+            frames_disp, output_disp, err = nxt["frames"], nxt["output"], None
+        elif final_frames["value"] is not None:
+            frames_disp, output_disp, err = final_frames["value"], final_output["value"], None
+        else:
+            frames_disp, output_disp, err = ev["frames"], ev["output"], error_msg
+        steps.append({
+            "line": ev["line"], "frames": frames_disp, "output": output_disp, "error": err,
+            "cond": ev.get("cond"),
+        })
+
+    if not events and error_msg:
+        steps.append({"line": None, "frames": [], "output": "", "error": error_msg, "cond": None})
+
+    return {"steps": steps, "truncated": truncated["flag"]}
 
 
 def parse_objective_options(raw_text):
@@ -1124,7 +1340,13 @@ def learning_program_edit(request, program_id):
     if request.method == "POST":
         form = CourseForm(request.POST, request.FILES, instance=program)
         if form.is_valid():
-            form.save()
+            program = form.save(commit=False)
+            # 새 이미지를 고르지 않고 '현재 이미지 삭제'를 체크했을 때만 삭제
+            if request.POST.get("delete_image") and "image" not in request.FILES and program.image:
+                program.image.delete(save=False)
+                program.image = None
+            program.save()
+            form.save_m2m()
             messages.success(request, f"'{program.name}' 과정이 수정되었습니다.")
             return redirect("student_course_list")
     else:
@@ -1290,12 +1512,21 @@ def student_course_list(request):
             Q(program_type=coding_type)
             & (Q(name__icontains="로봇") | Q(name__icontains="프로보") | Q(name__icontains="connect") | Q(name__icontains="커넥트") | Q(description__icontains="로봇") | Q(description__icontains="프로보") | Q(description__icontains="connect") | Q(description__icontains="커넥트"))
         )
+    elif selected_program_type == "ai":
+        all_programs = all_programs.filter(
+            Q(name__icontains="ai") | Q(program_type__name__icontains="ai") | Q(description__icontains="ai")
+        )
     elif selected_program_type == "completed":
         pass
     elif selected_program_type.isdigit() and int(selected_program_type) in contest_prep_ids:
         all_programs = all_programs.filter(program_type_id__in=contest_prep_ids)
     elif selected_program_type.isdigit():
-        all_programs = all_programs.filter(program_type_id=int(selected_program_type))
+        pt_id = int(selected_program_type)
+        type_filter = Q(program_type_id=pt_id)
+        selected_type = available_program_types.filter(id=pt_id).first()
+        if selected_type and selected_type.name == "파이썬코딩":
+            type_filter |= Q(name__icontains="파이썬") | Q(name__icontains="python") | Q(description__icontains="파이썬") | Q(description__icontains="python")
+        all_programs = all_programs.filter(type_filter)
 
     # 학부모가 자녀의 교육프로그램 현황을 보는 경우 처리
     viewing_child = None
@@ -1326,14 +1557,14 @@ def student_course_list(request):
             for row in UserProgress.objects.filter(
                 user=viewing_user,
                 item__chapter__program__is_active=True,
-            ).values("item__chapter__program_id").annotate(
+            ).filter(open_to(viewing_user, "item__")).values("item__chapter__program_id").annotate(
                 completed_items=Count("id", filter=Q(completed=True)),
                 recent_learning_at=Max("updated_at"),
             )
         }
         total_items_by_program = {
             row["chapter__program_id"]: row["total_items"]
-            for row in Item.objects.filter(chapter__program__is_active=True)
+            for row in Item.objects.filter(open_to(viewing_user), chapter__program__is_active=True)
             .values("chapter__program_id")
             .annotate(total_items=Count("id"))
         }
@@ -1347,7 +1578,7 @@ def student_course_list(request):
                 completed_program_ids.add(program_id)
             recent_learning_map[program_id] = stats.get("recent_learning_at") or enrolled_at
         profile = getattr(viewing_user, 'profile', None)
-        can_apply = bool(profile and profile.is_full_member)
+        can_apply = bool(profile and profile.can_learn)
     else:
         enrolled_ids = set()
         completed_program_ids = set()
@@ -1356,9 +1587,13 @@ def student_course_list(request):
 
     if selected_program_type == "completed":
         all_programs = all_programs.filter(id__in=completed_program_ids)
+    elif selected_program_type == "enrolled":
+        all_programs = all_programs.filter(id__in=enrolled_ids)
 
     programs = list(all_programs)
+    viewer_profile = getattr(viewing_user, 'profile', None) if request.user.is_authenticated else None
     for program in programs:
+        program.can_apply_here = bool(can_apply and viewer_profile and course_access.program_allowed(viewer_profile, program.id))
         program.is_enrolled = program.id in enrolled_ids
         program.is_completed_course = program.id in completed_program_ids
         program.recent_learning_at = recent_learning_map.get(program.id)
@@ -1379,7 +1614,20 @@ def student_course_list(request):
     program_filters = []
     contest_filter_added = False
     contest_type_map = {program_type.id: program_type for program_type in available_program_types}
+    ai_filter_added = False
     for program_type in available_program_types:
+        if program_type.name == "로봇코딩" and not ai_filter_added:
+            program_filters.append({
+                "group_ids": [],
+                "buttons": [
+                    {
+                        "value": "ai",
+                        "label": "AI",
+                        "active": selected_program_type == "ai",
+                    },
+                ],
+            })
+            ai_filter_added = True
         if coding_type and program_type.id == coding_type.id:
             program_filters.append({
                 "group_ids": [program_type.id],
@@ -1439,6 +1687,7 @@ def student_course_list(request):
         "show_python_coding_filter": python_coding_filter,
         "show_robot_coding_filter": robot_coding_filter,
         "can_apply": can_apply,
+        "apply_permission_rows": course_access.permission_rows() if request.user.is_staff else [],
         "viewing_child": viewing_child,
         "sibling_links": sibling_links,
     })
@@ -1814,7 +2063,7 @@ def program_finder(request):
 
 # --- (3) 수강 신청 ---
 @login_required
-@require_full_member
+@require_learner
 def student_course_apply(request, program_id):
     program = get_object_or_404(LearningProgram, id=program_id)
     
@@ -1841,9 +2090,10 @@ def course_home(request, program_id):
         recent_badges = []
 
     for ch in chapters:
-        total_items = Item.objects.filter(chapter=ch).count()
+        total_items = Item.objects.filter(open_to(request.user), chapter=ch).count()
         if request.user.is_authenticated:
             completed_items = UserProgress.objects.filter(
+                open_to(request.user, "item__"),
                 user=request.user,
                 item__chapter=ch,
                 completed=True
@@ -1889,7 +2139,9 @@ def reset_program_progress(request, program_id):
 
 def course_curriculum_preview(request, program_id):
     program = get_object_or_404(LearningProgram, id=program_id)
-    chapters = list(Chapter.objects.filter(program=program).order_by("number").prefetch_related('items'))
+    shown = visible_items(Item.objects.order_by("number"), request.user)
+    chapters = list(Chapter.objects.filter(program=program).order_by("number")
+                    .prefetch_related(Prefetch('items', queryset=shown)))
 
     completed_item_ids = set()
     if request.user.is_authenticated:
@@ -1933,10 +2185,16 @@ def course_curriculum_preview(request, program_id):
         "completed_item_ids": completed_item_ids,
     })
 
+def exam_card_title(title):
+    """목록 카드에서 '모의고사 1회' 다음에 줄을 바꿔 주제를 보여 준다. (제목 입력란은 줄바꿈을 저장하지 못한다)"""
+    return re.sub(r'^(\s*모의고사\s*\d+\s*회)\s*(?=\S)', r'\1\n', title or '')
+
+
 # --- (5) 챕터 상세 (항목 목록) ---
 def chapter_detail(request, chapter_id):
     chapter = get_object_or_404(Chapter, id=chapter_id)
-    items = list(Item.objects.filter(chapter=chapter).order_by("number"))
+    items = Item.objects.filter(chapter=chapter).order_by("number")
+    items = list(visible_items(items, request.user))
 
     if request.user.is_authenticated:
         progress_map = {p.item_id: p.completed for p in UserProgress.objects.filter(user=request.user, item__in=items)}
@@ -1944,6 +2202,9 @@ def chapter_detail(request, chapter_id):
         progress_map = {}
     for item in items:
         item.is_completed = progress_map.get(item.id, False)
+        item.card_title = exam_card_title(item.title)
+    if request.user.is_authenticated and any(item.mission_data for item in items):
+        mission_views.attach_stars(items, UserProgress.objects.filter(user=request.user, item__in=items))
 
     # olympiad 아이템은 하위문제별 카드로 확장
     sub_answer_map = {}
@@ -1982,22 +2243,94 @@ def chapter_detail(request, chapter_id):
         "chapter": chapter,
         "items": items,
         "card_list": card_list,
-        "program": chapter.program
+        "program": chapter.program,
+        "can_hide": can_see_hidden(request.user) and "모의고사" in chapter.title,
+        "audiences": Item.AUDIENCES,
     })
 
+# --- 항목 비공개 전환 (관리자) ---
+@login_required
+@user_passes_test(is_admin)
+@require_POST
+def item_set_visibility(request, item_id):
+    item = get_object_or_404(Item, id=item_id)
+    back = redirect("chapter_detail", chapter_id=item.chapter_id)
+    mode = request.POST.get("mode")
+    chosen = request.POST.getlist("audience")
+    codes = [code for code, _ in Item.AUDIENCES if code in chosen]
+    if mode == "hidden":
+        item.is_hidden = True   # 고른 대상은 남겨 두어, 다시 공개할 때 그대로 보이게 한다
+    elif mode == "all":
+        item.is_hidden, item.audience = False, ""
+    elif mode == "some" and codes:
+        item.is_hidden, item.audience = False, f",{','.join(codes)},"
+    else:
+        messages.warning(request, "공개할 회원 유형을 하나 이상 체크해 주세요.")
+        return back
+    item.save(update_fields=["is_hidden", "audience"])
+    state = item.visibility_label or "🌐 전체 공개"
+    messages.success(request, f"'{item.title}' 공개 설정을 바꿨어요: {state}")
+    return back
+
+
+# --- 로봇 수업: 조립서 그림 · 문제 채점 · 미션 ---
+def robot_asset(request, item_id, name):
+    item = get_object_or_404(Item, id=item_id)
+    if name == 'thumb.jpg':   # 로봇 목록에 보이는 작은 그림
+        return robot_views.send_asset(item, name)
+    return _robot_asset_member(request, item, name)
+
+
+@require_full_member_page
+def _robot_asset_member(request, item, name):
+    return robot_views.send_asset(item, name)
+
+
+@require_full_member_page
+def robot_quiz(request, item_id):
+    return robot_views.quiz_view(request, item_id)
+
+
+@require_full_member_page
+def robot_mission(request, item_id):
+    return robot_views.mission_view(request, item_id)
+
+
+# --- 코딩 미션 결과 저장 ---
+@require_full_member_page
+def mission_save(request, item_id):
+    if request.method != "POST":
+        return JsonResponse({"ok": False, "error": "POST required"}, status=405)
+    item = get_object_or_404(Item, id=item_id, mission_data__isnull=False)
+    error, success = mission_views.save_result(request, item)
+    if error:
+        return error
+    new_badges = []
+    if success:
+        new_badges.extend(evaluate_mission_badges(request.user))
+        new_badges.extend(evaluate_program_badges(request.user, item.chapter.program))
+    return JsonResponse({"ok": True, "new_badges": new_badges})
+
+
 # --- (6) 학습 아이템 페이지 ---
+@require_full_member_page
 def item_page(request, item_id):
     item = get_object_or_404(Item, id=item_id)
     program = item.chapter.program
     
     # 이전/다음 이동 로직 (챕터 내 또는 전체 과정 내)
-    all_items = list(Item.objects.filter(chapter__program=program).order_by('chapter__number', 'number'))
+    all_items = Item.objects.filter(chapter__program=program).order_by('chapter__number', 'number')
+    all_items = list(visible_items(all_items, request.user))
     try:
         current_idx = all_items.index(item)
         prev_item = all_items[current_idx - 1] if current_idx > 0 else None
         next_item = all_items[current_idx + 1] if current_idx < len(all_items) - 1 else None
     except ValueError:
         prev_item = next_item = None
+
+    # 모의고사 챕터는 각 문항이 긴 독립 퀴즈라 "다음"으로 바로 다른 회차로 넘기지 않고 목록으로 보낸다
+    if item.chapter.title == "모의고사":
+        next_item = None
 
     # 유저 진행 상황 (기존 코드 등 로드)
     if request.user.is_authenticated:
@@ -2038,6 +2371,11 @@ def item_page(request, item_id):
             for sq in sqs
         ]
 
+    if item.robot_data:
+        return robot_views.render_lesson(request, item, prev_item, next_item, progress)
+    if item.mission_data:
+        return mission_views.render_mission(request, item, prev_item, next_item, progress)
+
     # 템플릿 결정 (과정 이름이나 유형에 따라 분기 가능)
     template_name = "learning_program/item_page.html"
     p_name = program.name.lower()
@@ -2074,7 +2412,18 @@ def item_page(request, item_id):
         except (TypeError, ValueError, json.JSONDecodeError):
             feedback_data = None
 
+    exam_ctx = _build_exam_context(item, progress) if item.exam_data else None
+    if exam_ctx:
+        template_name = "learning_program/item_page_aice_exam.html"
+
     chapter_title = item.chapter.title or ""
+    # AIDU와 나란히 놓고 푸는 답안창 (본문에 자체 채점 문항이 있는 모의고사)
+    explain = item.explain_html or ""
+    has_sheet = (template_name == "learning_program/item_page_aice.html"
+                 and "data-qid=" in explain and "jzGradeAll(" in explain)
+    if has_sheet and request.GET.get("sheet") == "1":
+        template_name = "learning_program/item_page_aice_sheet.html"
+
     is_mock_exam = "모의고사" in chapter_title
     exam_minutes = None
     if is_mock_exam:
@@ -2109,11 +2458,183 @@ def item_page(request, item_id):
         "no_coding": not item.requires_coding,
         "is_mock_exam": is_mock_exam,
         "exam_minutes": exam_minutes,
+        "exam": exam_ctx,
+        "has_sheet": has_sheet,
     })
 
 
+# --- AICE 모의평가 시험 화면 ---
+def _exam_gen_dir(item):
+    return os.path.join(settings.MEDIA_ROOT, "exam_gen", f"item{item.id}")
+
+
+def _exam_gen_url(item, no, prefix="q"):
+    path = os.path.join(_exam_gen_dir(item), f"{prefix}{no}.gen")
+    if os.path.exists(path):
+        return f"{settings.MEDIA_URL}exam_gen/item{item.id}/{prefix}{no}.gen"
+    return ""
+
+
+def _build_exam_context(item, progress):
+    """시험 화면용 데이터. 정답/해설은 제출 전에는 내려보내지 않는다."""
+    try:
+        data = json.loads(item.exam_data)
+    except (TypeError, ValueError):
+        return None
+    questions = []
+    for q in data.get("questions", []):
+        questions.append({
+            "no": q["no"], "kind": q.get("kind", "mcq"), "points": q.get("points", 10),
+            "label": q.get("label", ""), "text": q.get("text", ""), "image": q.get("image", ""),
+            "choices": q.get("choices", []), "gen_url": _exam_gen_url(item, q["no"]),
+        })
+    saved = None
+    if getattr(progress, "completed", False) and progress.last_output:
+        try:
+            saved = json.loads(progress.last_output)
+            if not isinstance(saved, dict) or "exam" not in saved:
+                saved = None
+        except (TypeError, ValueError):
+            saved = None
+    return {
+        "title": data.get("title", "시험"), "minutes": data.get("minutes", 50),
+        "questions": questions, "json": json.dumps({"title": data.get("title", ""), "minutes": data.get("minutes", 50), "questions": questions}, ensure_ascii=False),
+        "saved_json": json.dumps(saved, ensure_ascii=False) if saved else "null",
+    }
+
+
+_GEN_NS = "{https://developers.google.com/blockly/xml}"
+
+
+def _gen_canon_block(el, objmap):
+    """블록 하나를 id/좌표가 빠진 정규화 문자열로 바꾼다 (shadow와 일반 블록은 같게 취급)."""
+    parts = [el.get("type") or ""]
+    for ch in el:
+        tag = ch.tag.replace(_GEN_NS, "")
+        if tag == "field":
+            v = (ch.text or "").strip()
+            parts.append("f:%s=%s" % (ch.get("name"), objmap.get(v, v)))
+        elif tag in ("value", "statement"):
+            inner = [c for c in ch if c.tag.replace(_GEN_NS, "") in ("block", "shadow")]
+            blocks = [c for c in inner if c.tag.replace(_GEN_NS, "") == "block"]
+            pick = blocks[0] if blocks else (inner[0] if inner else None)
+            if pick is not None:
+                parts.append("%s:%s=(%s)" % (tag[0], ch.get("name"), _gen_canon_block(pick, objmap)))
+        elif tag == "next":
+            nb = [c for c in ch if c.tag.replace(_GEN_NS, "") == "block"]
+            if nb:
+                parts.append("next=(%s)" % _gen_canon_block(nb[0], objmap))
+    return "|".join(parts)
+
+
+def _gen_id_map(gen):
+    """오브젝트/소리/장면/신호 id -> 이름 (id는 매번 달라질 수 있어 이름으로 비교)"""
+    m = {}
+    for sc in gen.get("scenes", []):
+        if sc.get("sceneId"):
+            m[sc["sceneId"]] = sc.get("sceneName", "")
+        for o in sc.get("objects", []):
+            if o.get("objectId"):
+                m[o["objectId"]] = o.get("objectName", "")
+        for so in sc.get("sounds", []):
+            if so.get("resId"):
+                m[so["resId"]] = so.get("title", "")
+    for sg in gen.get("signals", []) or []:
+        if sg.get("signalId"):
+            m[sg["signalId"]] = sg.get("signalName", "")
+    return m
+
+
+def _gen_main_program(gen):
+    """코디니 작업(.gen)의 모든 장면에서 이벤트 블록(시작 버튼 클릭, 키보드, 클릭, 신호 등)으로 시작하는
+    프로그램들을 정규화해 돌려준다. 화면에 흩어진 보기 블록 등 이벤트에 연결되지 않은 블록은 무시한다."""
+    try:
+        objmap = _gen_id_map(gen)
+        out = []
+        for si, sc in enumerate(gen["scenes"]):
+            root = ET.fromstring(sc["blockXml"])
+            for b in root:
+                if b.tag.replace(_GEN_NS, "") == "block" and (b.get("type") or "").startswith("eventloop_"):
+                    out.append("%d:%s" % (si, _gen_canon_block(b, objmap)))
+    except (KeyError, IndexError, TypeError, ET.ParseError):
+        return None
+    if not out:
+        return None
+    return sorted(out)
+
+
+def _exam_answer_program(item, no):
+    path = os.path.join(_exam_gen_dir(item), f"a{no}.gen")
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            return _gen_main_program(json.load(f))
+    except (ValueError, OSError):
+        return None
+
+
+def _grade_exam(item, answers, self_ok, works=None):
+    data = json.loads(item.exam_data)
+    works = works or {}
+    total = 0
+    max_total = 0
+    details = []
+    for q in data.get("questions", []):
+        no = str(q["no"]); pts = q.get("points", 10); max_total += pts
+        kind = q.get("kind", "mcq")
+        # 코디니 작업 자동 채점: 정답 .gen의 메인 프로그램과 비교
+        auto = "none"
+        ans_prog = _exam_answer_program(item, q["no"]) if kind != "mcq" else None
+        if ans_prog is not None:
+            mine_prog = _gen_main_program(works[no]) if isinstance(works.get(no), dict) else None
+            if mine_prog is None:
+                auto = "none"
+            else:
+                auto = "match" if mine_prog == ans_prog else "mismatch"
+        mine = answers.get(no) if kind == "mcq" else None
+        if kind == "mcq":
+            ok = mine is not None and int(mine) == int(q.get("answer", 0))
+        else:
+            # 실습형은 코디니에서 코딩한 블록과 정답 .gen 비교로만 채점
+            ok = auto == "match"
+        if ok:
+            total += pts
+        details.append({
+            "no": q["no"], "kind": kind, "points": pts, "ok": ok, "mine": mine,
+            "answer": q.get("answer"), "explain": q.get("explain", ""), "answer_image": q.get("answer_image", ""),
+            "answer_gen": _exam_gen_url(item, q["no"], "a"), "auto": auto,
+        })
+    return {"score": total, "max": max_total, "details": details, "guide": data.get("answer_pages", [])}
+
+
 @login_required
-@require_full_member
+@require_POST
+def submit_exam(request, item_id):
+    item = get_object_or_404(Item, id=item_id)
+    if not item.exam_data:
+        raise Http404
+    try:
+        body = json.loads(request.body.decode("utf-8"))
+        answers = {str(k): v for k, v in (body.get("answers") or {}).items() if v is not None}
+        self_ok = {str(k): bool(v) for k, v in (body.get("self") or {}).items()}
+        works = {str(k): v for k, v in (body.get("works") or {}).items() if isinstance(v, dict)}
+        result = _grade_exam(item, answers, self_ok, works)
+    except (ValueError, TypeError, KeyError):
+        return JsonResponse({"ok": False, "message": "답안 형식이 올바르지 않습니다."}, status=400)
+    result["answers"] = answers
+    result["self"] = self_ok
+    result["exam"] = True
+    progress, _ = UserProgress.objects.get_or_create(user=request.user, item=item)
+    progress.score = result["score"]
+    progress.completed = True
+    progress.last_output = json.dumps(result, ensure_ascii=False)
+    progress.save()
+    return JsonResponse({"ok": True, **result})
+
+
+@login_required
+@require_learner
 def submit_olympiad_answer(request, item_id):
     item = get_object_or_404(Item, id=item_id, item_type="olympiad")
     program = item.chapter.program
@@ -2160,6 +2681,7 @@ def submit_olympiad_answer(request, item_id):
     return redirect("item_page", item_id=item.id)
 
 
+@require_full_member_page
 def sub_question_page(request, item_id, sq_number):
     """하위문제 전용 페이지 — 문제 하나만 표시, 이전/다음 네비게이션"""
     item = get_object_or_404(Item, id=item_id, item_type="olympiad")
@@ -2208,7 +2730,7 @@ def sub_question_page(request, item_id, sq_number):
 
 
 @login_required
-@require_full_member
+@require_learner
 @login_required
 def ocr_preview_sub_answer(request, sub_question_id):
     """사진 OCR만 수행하고 결과를 JSON으로 반환 (저장하지 않음)"""
@@ -2612,6 +3134,22 @@ def submit_ppt_exam(request, item_id):
     finally:
         if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)
+
+# --- (7-1) 코드 실행 과정 추적 API (학생이 작성한 코드를 한 줄씩 추적) ---
+@login_required
+def trace_code(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=400)
+
+    code = request.POST.get("code", "")
+    input_str = request.POST.get("input", "")
+
+    if not code.strip():
+        return JsonResponse({"error": "코드를 먼저 작성해 주세요."}, status=400)
+
+    result = trace_exec(code, input_str)
+    return JsonResponse(result)
+
 
 # --- (7) 코드 채점 API ---
 @login_required
@@ -3281,6 +3819,7 @@ def student_homework_list(request):
 
     for assignment in assignments:
         items = assignment.linked_items.all()
+        items = visible_items(items, request.user)
         if items.exists():
             if request.user.is_staff or request.user.is_superuser:
                 completed_count = 0

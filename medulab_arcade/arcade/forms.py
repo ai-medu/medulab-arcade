@@ -4,7 +4,7 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 from django.contrib.auth.validators import UnicodeUsernameValidator
 
-from .models import Badge, Project, ScheduleEvent, Tag, UserProfile, Notice, Award, Certification, CertInfo, CompetitionType, Contest, Fair, SchoolClass, ConsultInquiry
+from .models import SpecialLecture, Badge, Project, ScheduleEvent, Tag, UserProfile, Notice, Award, Certification, CertInfo, CompetitionType, Contest, Fair, SchoolClass, ConsultInquiry
 
 
 BADGE_CRITERIA_HELP = (
@@ -25,6 +25,23 @@ def _check_children_required_fields(form, children):
         if missing:
             form.add_error(None, f'자녀 {idx}의 {", ".join(missing)}을(를) 입력해 주세요.')
 
+
+
+def normalize_children_info(value):
+    """UserProfile.children_info 를 항상 [{...}, ...] 형태로 돌려준다.
+    과거에 '[]' 같은 문자열(JSON을 한 번 더 감싼 값)로 저장된 데이터도 풀어서 읽는다."""
+    import json
+    for _ in range(3):
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except ValueError:
+                return []
+        else:
+            break
+    if not isinstance(value, list):
+        return []
+    return [c for c in value if isinstance(c, dict)]
 
 class ProjectUploadForm(forms.ModelForm):
     tags_str = forms.CharField(
@@ -164,6 +181,55 @@ class ProjectUploadForm(forms.ModelForm):
             project.tags.add(tag)
 
 
+def signup_extra_fields():
+    """모든 회원 가입 폼이 함께 쓰는 가입 경로/가입 사유 칸"""
+    from .models import SIGNUP_SOURCE_CHOICES
+    choices = [('', '선택해 주세요')] + [(c, c) for c in SIGNUP_SOURCE_CHOICES] + [('other', '직접 입력')]
+    return {
+        'signup_source': forms.ChoiceField(
+            label='가입 경로', required=False, choices=choices,
+            widget=forms.Select(attrs={'class': 'form-input'}),
+        ),
+        'signup_source_other': forms.CharField(
+            label='가입 경로 직접 입력', required=False, max_length=100,
+            widget=forms.TextInput(attrs={'placeholder': '가입 경로를 직접 입력해 주세요.', 'class': 'form-input'}),
+        ),
+        'signup_reason': forms.CharField(
+            label='가입 사유', required=False,
+            widget=forms.Textarea(attrs={'rows': 3, 'placeholder': '가입하시는 이유를 간단히 적어 주세요.', 'class': 'form-input'}),
+        ),
+    }
+
+
+PARENT_PHONE_TYPES = ('parent', 'medulab_parent')
+
+
+def clean_signup_extras(form, cleaned_data):
+    """전화번호·가입 경로(직접 입력 포함)·가입 사유 필수 검사 (가입 경로/사유는 메듀랩 학생 제외)"""
+    asks_source = cleaned_data.get('user_type') != 'medulab_member'
+    source = cleaned_data.get('signup_source') or ''
+    if not asks_source:
+        cleaned_data['signup_source'] = cleaned_data['signup_reason'] = ''
+        source = ''
+    if source == 'other':
+        source = (cleaned_data.get('signup_source_other') or '').strip()
+        if not source:
+            form.add_error('signup_source_other', '가입 경로를 직접 입력해 주세요.')
+    cleaned_data['signup_source'] = source
+    if asks_source and not source and 'signup_source_other' not in form.errors:
+        form.add_error('signup_source', '가입 경로를 선택해 주세요.')
+    if asks_source and not (cleaned_data.get('signup_reason') or '').strip():
+        form.add_error('signup_reason', '가입 사유를 입력해 주세요.')
+    if 'phone_number' not in form.errors and not cleaned_data.get('phone_number'):
+        is_parent = cleaned_data.get('user_type') in PARENT_PHONE_TYPES
+        form.add_error('phone_number', '학부모 전화번호를 입력해 주세요.' if is_parent else '전화번호를 입력해 주세요.')
+
+
+def apply_signup_extras(profile, cleaned_data):
+    profile.signup_source = (cleaned_data.get('signup_source') or '')[:100]
+    profile.signup_reason = (cleaned_data.get('signup_reason') or '').strip()
+
+
 class SignUpForm(UserCreationForm):
     USER_TYPE_CHOICES = UserProfile.PUBLIC_TYPE_CHOICES
 
@@ -190,8 +256,9 @@ class SignUpForm(UserCreationForm):
         help_text='하이픈 없이 숫자만 입력해도 자동으로 정리됩니다.',
     )
     email = forms.EmailField(
-        required=False,
-        widget=forms.EmailInput(attrs={'placeholder': '이메일 주소(선택)', 'class': 'form-input'}),
+        label='이메일',
+        required=True,
+        widget=forms.EmailInput(attrs={'placeholder': '이메일 주소', 'class': 'form-input'}),
     )
     user_type = forms.ChoiceField(
         label='회원 유형',
@@ -219,16 +286,20 @@ class SignUpForm(UserCreationForm):
         self.fields['username'].label = 'ID'
         self.fields['username'].validators = [UnicodeUsernameValidator()]
         self.fields['username'].help_text = '한글, 영문, 숫자, @/./+/-/_ 만 사용할 수 있습니다.'
+        self.fields.update(signup_extra_fields())
+        # 메듀랩 학생은 아이디가 이름+생년월일로 자동 생성되므로 직접 입력하지 않는다
+        if self.data.get('user_type') == 'medulab_member':
+            self.fields['username'].required = False
         self.fields['username'].widget.attrs.update(
             {
-                'placeholder': '사용할 아이디를 입력해 주세요.',
+                'placeholder': '한글, 영문, 숫자, @/./+/-/_ 만 사용할 수 있습니다.',
                 'class': 'form-input',
                 'id': 'id_username_field',
             }
         )
         self.fields['email'].widget.attrs.update(
             {
-                'placeholder': '이메일 주소(선택)',
+                'placeholder': '이메일 주소',
                 'class': 'form-input',
             }
         )
@@ -241,7 +312,8 @@ class SignUpForm(UserCreationForm):
                 {'class': 'form-input', 'placeholder': '비밀번호 확인'}
             )
         self.order_fields(
-            ['real_name', 'birth_date', 'username', 'phone_number', 'email', 'password1', 'password2', 'user_type']
+            ['real_name', 'birth_date', 'username', 'phone_number', 'email', 'password1', 'password2', 'user_type',
+             'address', 'signup_source', 'signup_source_other', 'signup_reason']
         )
 
     def clean_birth_date(self):
@@ -278,11 +350,23 @@ class SignUpForm(UserCreationForm):
     def clean(self):
         cleaned_data = super().clean()
         user_type = cleaned_data.get('user_type')
-        if user_type == 'medulab_parent':
+        if user_type == 'medulab_member':
+            birth = cleaned_data.get('birth_date')
+            name = ''.join((cleaned_data.get('real_name') or '').split())
+            if name and birth:
+                generated = f"{name}{birth.strftime('%Y%m%d')}"
+                if User.objects.filter(username__iexact=generated).exists():
+                    self.add_error('username', '이미 가입된 학생입니다. 아이디를 잊으셨다면 학원에 문의해 주세요.')
+                else:
+                    cleaned_data['username'] = generated
+                    self.errors.pop('username', None)
+            elif not self.errors.get('username'):
+                self.add_error('username', '이름과 생년월일을 입력하면 아이디가 자동으로 만들어집니다.')
+        clean_signup_extras(self, cleaned_data)
+        if user_type == 'medulab_parent' and not (cleaned_data.get('address') or '').strip():
+            self.add_error('address', '메듀랩 학부모는 주소를 입력해 주세요.')
+        if user_type in PARENT_PHONE_TYPES:
             import json
-
-            if not (cleaned_data.get('address') or '').strip():
-                self.add_error('address', '메듀랩 학부모는 주소를 입력해 주세요.')
 
             raw = cleaned_data.get('children_info') or '[]'
             try:
@@ -307,8 +391,11 @@ class SignUpForm(UserCreationForm):
             profile.phone_number = self.cleaned_data.get('phone_number', '')
             profile.address = self.cleaned_data.get('address', '')
             profile.children_info = self.cleaned_data.get('children_info') or None
+            apply_signup_extras(profile, self.cleaned_data)
             profile.is_approved = user_type in UserProfile.AUTO_APPROVE_TYPES
             profile.save()
+            from .special_lecture import grant_welcome_coupon
+            grant_welcome_coupon(user)   # 회원가입 선물: 특강 1회 무료 참여 쿠폰
         return user
 
 
@@ -347,14 +434,109 @@ class AdminUserForm(forms.ModelForm):
 
 
 class AdminUserProfileForm(forms.ModelForm):
+    birth_date = forms.DateField(
+        label='생년월일', required=False,
+        input_formats=['%Y.%m.%d', '%Y-%m-%d', '%Y%m%d'],
+        widget=forms.TextInput(attrs={'class': 'form-input', 'placeholder': '예: 2016.03.15'}),
+        error_messages={'invalid': '날짜 형식이 올바르지 않습니다. (예: 2016.03.15)'},
+    )
+
     class Meta:
         model = UserProfile
-        fields = ('user_type', 'is_approved')
-        labels = {'user_type': '회원 유형', 'is_approved': '승인 여부'}
+        fields = ('user_type', 'is_approved', 'real_name', 'birth_date', 'phone_number', 'nickname',
+                  'address', 'notify_attendance', 'notify_news', 'signup_source', 'signup_reason')
+        labels = {
+            'signup_source': '가입 경로', 'signup_reason': '가입 사유',
+            'user_type': '회원 유형', 'is_approved': '승인 여부', 'real_name': '이름',
+            'phone_number': '전화번호', 'nickname': '닉네임(표시 이름)', 'address': '주소',
+            'notify_attendance': '출석 알림 수신', 'notify_news': '소식 알림 수신',
+        }
         widgets = {
             'user_type': forms.Select(attrs={'class': 'form-input'}),
             'is_approved': forms.CheckboxInput(attrs={'class': 'form-checkbox'}),
+            'real_name': forms.TextInput(attrs={'class': 'form-input'}),
+            'phone_number': forms.TextInput(attrs={'class': 'form-input', 'inputmode': 'numeric', 'placeholder': '숫자만 입력해도 됩니다'}),
+            'nickname': forms.TextInput(attrs={'class': 'form-input'}),
+            'address': forms.TextInput(attrs={'class': 'form-input'}),
+            'signup_source': forms.TextInput(attrs={'class': 'form-input'}),
+            'signup_reason': forms.Textarea(attrs={'class': 'form-input', 'rows': 3}),
+            'notify_attendance': forms.CheckboxInput(attrs={'class': 'form-checkbox'}),
+            'notify_news': forms.CheckboxInput(attrs={'class': 'form-checkbox'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # 주소와 알림 수신 설정은 학부모 회원에게만 의미가 있어, 학부모가 아니면 칸을 없앤다
+        # (없애지 않으면 화면에 없는 체크박스가 저장 때 '해제'로 덮어써진다)
+        if self.instance.pk and self.instance.user_type not in ('parent', 'medulab_parent'):
+            for name in ('address', 'notify_attendance', 'notify_news'):
+                del self.fields[name]
+
+    def clean_phone_number(self):
+        digits = ''.join(ch for ch in (self.cleaned_data.get('phone_number') or '') if ch.isdigit())
+        if not digits:
+            return ''
+        if len(digits) < 9 or len(digits) > 11:
+            raise forms.ValidationError('전화번호는 숫자 기준 9자리에서 11자리로 입력해 주세요.')
+        return digits
+
+    def clean(self):
+        cleaned_data = super().clean()
+        # 메듀랩 학부모는 주소 필수 (주소 칸이 있는 폼에서만 검사한다)
+        if (cleaned_data.get('user_type') == 'medulab_parent' and 'address' in self.fields
+                and not (cleaned_data.get('address') or '').strip()):
+            self.add_error('address', '메듀랩 학부모는 주소를 입력해 주세요.')
+        return cleaned_data
+
+
+class AdminOnboardingForm(forms.Form):
+    """관리자가 '추가정보 입력 전' 소셜 가입 계정의 정보를 대신 입력하고 가입을 완료(승인)시키는 폼"""
+
+    user_type = forms.ChoiceField(label='회원 유형', choices=UserProfile.PUBLIC_TYPE_CHOICES)
+    real_name = forms.CharField(label='이름', max_length=20)
+    birth_date = forms.CharField(label='생년월일')
+    email = forms.EmailField(label='이메일')
+    phone_number = forms.CharField(label='전화번호')
+    address = forms.CharField(label='주소', required=False)
+    signup_source = forms.CharField(label='가입 경로', required=False, max_length=100)
+    signup_reason = forms.CharField(label='가입 사유', required=False)
+    approve = forms.BooleanField(label='승인', required=False)
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean_birth_date(self):
+        import datetime
+
+        raw = (self.cleaned_data.get('birth_date') or '').strip()
+        for fmt in ('%Y.%m.%d', '%Y-%m-%d', '%Y%m%d'):
+            try:
+                return datetime.datetime.strptime(raw, fmt).date()
+            except ValueError:
+                continue
+        raise forms.ValidationError('생년월일 형식이 올바르지 않습니다. (예: 2016.03.15)')
+
+    def clean_phone_number(self):
+        digits = ''.join(ch for ch in (self.cleaned_data.get('phone_number') or '') if ch.isdigit())
+        if len(digits) < 9 or len(digits) > 11:
+            raise forms.ValidationError('전화번호는 숫자 기준 9자리에서 11자리로 입력해 주세요.')
+        return digits
+
+    def clean_email(self):
+        email = (self.cleaned_data.get('email') or '').strip()
+        others = User.objects.filter(email__iexact=email)
+        if self.user is not None:
+            others = others.exclude(pk=self.user.pk)
+        if others.exists():
+            raise forms.ValidationError('이미 다른 회원이 사용 중인 이메일 주소입니다.')
+        return email
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get('user_type') == 'medulab_parent' and not (cleaned_data.get('address') or '').strip():
+            self.add_error('address', '메듀랩 학부모는 주소를 입력해 주세요.')
+        return cleaned_data
 
 
 class BadgeForm(forms.ModelForm):
@@ -414,9 +596,7 @@ class EmailOrUsernameAuthenticationForm(AuthenticationForm):
 
 
 class UserProfileUpdateForm(forms.ModelForm):
-    # 메듀랩 학부모는 주소/자녀정보가 필요해 별도의 '전환 신청' 화면에서만 선택 가능
-    USER_TYPE_CHOICES = [c for c in SignUpForm.USER_TYPE_CHOICES if c[0] != 'medulab_parent']
-
+    # 회원 유형은 관리자만 바꿀 수 있어 이 폼에는 없다 (화면에는 읽기 전용으로만 보여 준다)
     username = forms.CharField(
         label='아이디',
         required=False,
@@ -449,11 +629,6 @@ class UserProfileUpdateForm(forms.ModelForm):
         ),
         help_text='하이픈 없이 숫자만 입력해도 자동으로 정리됩니다.',
     )
-    user_type = forms.ChoiceField(
-        label='회원 유형',
-        choices=USER_TYPE_CHOICES,
-        widget=forms.Select(attrs={'class': 'form-input'}),
-    )
     nickname = forms.CharField(
         label='닉네임(표시 이름)',
         required=False,
@@ -476,8 +651,8 @@ class UserProfileUpdateForm(forms.ModelForm):
     class Meta:
         model = UserProfile
         fields = (
-            'real_name', 'birth_date', 'phone_number', 'user_type', 'nickname',
-            'address', 'notify_attendance', 'notify_news',
+            'real_name', 'birth_date', 'phone_number', 'nickname',
+            'address', 'notify_attendance',
         )
 
     def __init__(self, *args, **kwargs):
@@ -492,10 +667,20 @@ class UserProfileUpdateForm(forms.ModelForm):
             self.instance.birth_date.strftime('%Y.%m.%d') if self.instance.birth_date else ''
         )
         self.fields['phone_number'].initial = self.instance.phone_number
-        self.fields['user_type'].initial = self.instance.user_type
         self.fields['address'].initial = self.instance.address
+        # 주소·자녀 정보·알림 수신 설정은 메듀랩 학부모 화면에만 있다. 화면에 없는 칸이 저장 때 비워지거나
+        # '해제'로 덮어써지지 않도록 학부모가 아니면 폼에서 뺀다
+        self.has_parent_fields = self.instance.user_type == 'medulab_parent'
+        # 자녀 정보는 학부모회원·메듀랩 학부모 모두 수정할 수 있다
+        self.has_children_fields = self.instance.user_type in PARENT_PHONE_TYPES
+        if not self.has_parent_fields:
+            for name in ('address', 'notify_attendance'):
+                del self.fields[name]
+        if not self.has_children_fields:
+            del self.fields['children_info']
         import json as _json
-        self.fields['children_info'].initial = _json.dumps(self.instance.children_info or [])
+        if self.has_children_fields:
+            self.fields['children_info'].initial = _json.dumps(normalize_children_info(self.instance.children_info))
 
     def clean_email(self):
         email = (self.cleaned_data.get('email') or '').strip()
@@ -529,32 +714,30 @@ class UserProfileUpdateForm(forms.ModelForm):
             raise forms.ValidationError('전화번호는 숫자 기준 9자리에서 11자리로 입력해 주세요.')
         return digits
 
+    def clean_address(self):
+        address = (self.cleaned_data.get('address') or '').strip()
+        if self.has_parent_fields and not address:
+            raise forms.ValidationError('메듀랩 학부모는 주소를 입력해 주세요.')
+        return address
+
     def save(self, commit=True):
         import json
 
         profile = super().save(commit=False)
-        previous_user_type = self.instance.user_type
-        new_user_type = self.cleaned_data['user_type']
         user = profile.user
 
         user.email = self.cleaned_data['email']
         profile.real_name = self.cleaned_data['real_name']
         profile.birth_date = self.cleaned_data['birth_date']
         profile.phone_number = self.cleaned_data['phone_number']
-        profile.user_type = new_user_type
         profile.nickname = self.cleaned_data['nickname']
-        profile.address = self.cleaned_data.get('address', '')
-
-        try:
-            profile.children_info = json.loads(self.cleaned_data.get('children_info') or '[]') or None
-        except (ValueError, TypeError):
-            profile.children_info = None
-
-        if new_user_type in UserProfile.AUTO_APPROVE_TYPES:
-            profile.is_approved = True
-        elif previous_user_type != new_user_type:
-            profile.is_approved = False
-            profile.approved_at = None
+        if self.has_parent_fields:
+            profile.address = self.cleaned_data.get('address', '')
+        if self.has_children_fields:
+            try:
+                profile.children_info = normalize_children_info(self.cleaned_data.get('children_info') or '[]') or None
+            except (ValueError, TypeError):
+                profile.children_info = None
 
         if commit:
             user.save(update_fields=['email'])
@@ -626,6 +809,29 @@ class SocialOnboardingForm(forms.Form):
         widget=forms.HiddenInput(),
     )
 
+    email = forms.EmailField(
+        label='이메일',
+        widget=forms.EmailInput(attrs={'class': 'form-input'}),
+    )
+
+    def __init__(self, *args, user=None, locked_type=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        self.fields.update(signup_extra_fields())
+        # 유형이 정해진 가입 링크로 들어온 경우 그 유형만 선택할 수 있다
+        if locked_type:
+            self.fields['user_type'].choices = [c for c in self.USER_TYPE_CHOICES if c[0] == locked_type]
+            self.fields['user_type'].initial = locked_type
+
+    def clean_email(self):
+        email = (self.cleaned_data.get('email') or '').strip()
+        others = User.objects.filter(email__iexact=email)
+        if self.user is not None:
+            others = others.exclude(pk=self.user.pk)
+        if others.exists():
+            raise forms.ValidationError('이미 가입된 이메일 주소입니다.')
+        return email
+
     def clean_birth_date(self):
         birth_date = self.cleaned_data.get('birth_date', '').strip()
         import datetime
@@ -651,9 +857,10 @@ class SocialOnboardingForm(forms.Form):
 
         cleaned_data = super().clean()
         user_type = cleaned_data.get('user_type')
-        if user_type == 'medulab_parent':
-            if not (cleaned_data.get('address') or '').strip():
-                self.add_error('address', '메듀랩 학부모는 주소를 입력해 주세요.')
+        clean_signup_extras(self, cleaned_data)
+        if user_type == 'medulab_parent' and not (cleaned_data.get('address') or '').strip():
+            self.add_error('address', '메듀랩 학부모는 주소를 입력해 주세요.')
+        if user_type in PARENT_PHONE_TYPES:
             raw = cleaned_data.get('children_info') or '[]'
             try:
                 children = json.loads(raw)
@@ -886,8 +1093,14 @@ class SchoolClassForm(forms.ModelForm):
 class ConsultInquiryForm(forms.ModelForm):
     class Meta:
         model = ConsultInquiry
-        fields = ['applicant_type', 'name', 'age_or_grade', 'phone_number', 'message']
+        fields = ['applicant_type', 'name', 'age_or_grade', 'phone_number', 'message',
+                  'address', 'experience', 'preferred_time', 'consult_method', 'referral_source']
         widgets = {
+            'address': forms.TextInput(attrs={'class': 'fi', 'placeholder': '주소 검색을 눌러 주세요 (상세주소는 안 적으셔도 돼요)', 'id': 'id_address'}),
+            'experience': forms.Select(attrs={'class': 'fi'}),
+            'preferred_time': forms.Select(attrs={'class': 'fi'}),
+            'consult_method': forms.Select(attrs={'class': 'fi'}),
+            'referral_source': forms.Select(attrs={'class': 'fi'}),
             'applicant_type': forms.RadioSelect(attrs={'class': 'applicant-radio'}),
             'name': forms.TextInput(attrs={'class': 'fi', 'placeholder': '이름'}),
             'age_or_grade': forms.TextInput(attrs={'class': 'fi', 'placeholder': '나이 또는 학년 (예: 8세, 초등 3학년)'}),
@@ -903,6 +1116,12 @@ class ConsultInquiryForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['name'].required = False
         self.fields['age_or_grade'].required = False
+        from .models import CONSULT_EXPERIENCE, CONSULT_METHODS, CONSULT_REFERRALS, CONSULT_TIMES
+        for name, options in (('experience', CONSULT_EXPERIENCE), ('preferred_time', CONSULT_TIMES),
+                              ('consult_method', CONSULT_METHODS), ('referral_source', CONSULT_REFERRALS)):
+            self.fields[name] = forms.ChoiceField(
+                required=False, label=self.fields[name].label, widget=self.fields[name].widget,
+                choices=[('', '선택해 주세요')] + [(o, o) for o in options])
 
     def clean_phone_number(self):
         phone_number = self.cleaned_data.get('phone_number', '')
@@ -1117,3 +1336,27 @@ class FairForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'class': 'form-input', 'rows': 5, 'style': 'width:100%; padding: 10px; margin-bottom: 15px; border-radius:8px; background: rgba(255,255,255,0.05); color:white; border: 1px solid rgba(255,255,255,0.1);'}),
         }
 
+
+class SpecialLectureForm(forms.ModelForm):
+    """관리자용 특강 등록/수정 폼"""
+
+    class Meta:
+        model = SpecialLecture
+        fields = ('title', 'summary', 'description', 'lecture_at', 'end_time', 'location', 'capacity', 'base_price',
+                  'friend_discount', 'registration_open', 'is_active', 'poster', 'thumb_emoji')
+        widgets = {
+            'lecture_at': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
+            'end_time': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+            'description': forms.Textarea(attrs={'rows': 8}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['lecture_at'].input_formats = ['%Y-%m-%dT%H:%M', '%Y-%m-%d %H:%M']
+        self.fields['title'].widget.attrs['placeholder'] = '예: AI 활용 나만의 머그컵 만들기'
+        self.fields['summary'].widget.attrs['placeholder'] = '목록 카드에 보이는 한 줄 소개'
+        self.fields['location'].widget.attrs['placeholder'] = '장소 이름 (주소는 괄호 안에)'
+        self.fields['description'].widget.attrs['placeholder'] = '수업 소개, 진행 순서, 준비물, 대상 등을 적어 주세요.'
+        self.fields['capacity'].widget.attrs.update({'min': 0, 'step': 1})
+        self.fields['base_price'].widget.attrs.update({'min': 0, 'step': 1000})
+        self.fields['friend_discount'].widget.attrs.update({'min': 0, 'step': 1000})

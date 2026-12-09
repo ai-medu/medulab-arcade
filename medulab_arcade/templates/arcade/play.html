@@ -224,7 +224,7 @@
                     <div class="game-header-author">제작: {{ project.author_display_name }}</div>
                 </div>
             </div>
-            <a href="{% url 'home' %}" class="back-btn">← 목록으로</a>
+            <a href="{% url 'works_gallery' %}" class="back-btn">← 목록으로</a>
         </div>
 
         <!-- 게임 프레임 -->
@@ -239,7 +239,7 @@
                 </div>
             {% elif project.play_url %}
                 <div class="game-frame-stage" id="gameStage">
-                    <iframe id="projectFrame" src="{{ project.play_url }}" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups"></iframe>
+                    <iframe id="projectFrame" src="{{ project.play_url }}" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-modals allow-pointer-lock"></iframe>
                 </div>
             {% else %}
             <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;">
@@ -302,7 +302,19 @@ function toggleFullscreen() {
     } else {
         document.exitFullscreen();
     }
+    focusGame();
 }
+
+// 전체화면 버튼에 선택이 남으면 스페이스·엔터가 버튼을 다시 눌러 버리므로, 선택을 게임으로 넘긴다
+function focusGame() {
+    const button = document.querySelector('.fullscreen-btn');
+    if (button) button.blur();
+    const frame = document.getElementById('projectFrame');
+    if (!frame) return;
+    frame.focus({ preventScroll: true });
+    try { frame.contentWindow.focus(); } catch (error) {}
+}
+document.addEventListener('fullscreenchange', focusGame);
 
 function fitProjectFrame() {
     const wrap = document.getElementById('gameWrap');
@@ -310,8 +322,35 @@ function fitProjectFrame() {
     const frame = document.getElementById('projectFrame');
     if (!wrap || !stage || !frame) return;
 
+    // 전체화면: 게임 창을 화면 크기에 꽉 맞춘다. 화면보다 넓은 고정폭 게임만 축소한다
+    if (document.fullscreenElement === wrap) {
+        const screenWidth = window.innerWidth;
+        const screenHeight = window.innerHeight;
+        frame.style.transform = 'none';
+        frame.style.width = `${screenWidth}px`;
+        frame.style.height = `${screenHeight}px`;
+
+        let neededWidth = screenWidth;
+        try {
+            neededWidth = Math.max(screenWidth, frame.contentDocument.documentElement.scrollWidth);
+        } catch (error) {}
+        const fitScale = screenWidth / neededWidth;
+
+        frame.style.width = `${neededWidth}px`;
+        frame.style.height = `${Math.round(screenHeight / fitScale)}px`;
+        frame.style.transform = `scale(${fitScale})`;
+        stage.style.width = `${screenWidth}px`;
+        stage.style.height = `${screenHeight}px`;
+        wrap.style.minHeight = `${screenHeight}px`;
+        return;
+    }
+
     let contentWidth = 1280;
     let contentHeight = 720;
+
+    // 전체화면에서 돌아온 뒤 큰 크기가 남지 않도록 기본 크기로 되돌리고 잰다
+    frame.style.width = `${contentWidth}px`;
+    frame.style.height = `${contentHeight}px`;
 
     try {
         const doc = frame.contentDocument || frame.contentWindow.document;
@@ -339,7 +378,14 @@ function fitProjectFrame() {
     const availableWidth = Math.max(wrap.clientWidth, 320);
     const scale = Math.min(1, availableWidth / contentWidth);
     const scaledWidth = Math.round(contentWidth * scale);
-    const scaledHeight = Math.round(contentHeight * scale);
+    let scaledHeight = Math.round(contentHeight * scale);
+
+    // 게임 화면이 너무 길면 한 화면 높이로 제한하고, 넘치는 부분은 게임 안에서 스크롤되게 한다
+    const maxScaledHeight = Math.max(560, Math.round(window.innerHeight * 0.9));
+    if (scaledHeight > maxScaledHeight) {
+        scaledHeight = maxScaledHeight;
+        contentHeight = Math.round(maxScaledHeight / scale);
+    }
 
     frame.style.width = `${contentWidth}px`;
     frame.style.height = `${contentHeight}px`;
@@ -350,6 +396,7 @@ function fitProjectFrame() {
 }
 
 window.addEventListener('resize', fitProjectFrame);
+document.addEventListener('fullscreenchange', fitProjectFrame);
 window.addEventListener('load', fitProjectFrame);
 document.addEventListener('DOMContentLoaded', function () {
     const frame = document.getElementById('projectFrame');

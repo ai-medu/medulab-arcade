@@ -43,6 +43,8 @@ tr:hover td { background:rgba(255,255,255,0.02); }
 .amount-final { font-weight:800; color:#fff; }
 .amount-base { font-size:11px; color:var(--text-muted); text-decoration:line-through; }
 .amount-deduction { font-size:11px; color:#fbbf24; }
+.amount-discount { font-size:11px; color:#f472b6; font-weight:700; }
+.amount-discount.extra { color:#f59e0b; }
 .date-line { font-size:11px; color:var(--text-secondary); white-space:nowrap; }
 .date-line + .date-line { margin-top:3px; }
 .date-line .dl-label { color:var(--text-muted); margin-right:4px; }
@@ -74,6 +76,10 @@ tr:hover td { background:rgba(255,255,255,0.02); }
 .bulk-btn { padding:9px 16px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer; border:none; }
 .bulk-btn.status { background:rgba(59,130,246,0.15); color:#93c5fd; }
 .bulk-btn.status:hover { background:rgba(59,130,246,0.25); }
+.bulk-btn.recalc { background:rgba(16,185,129,0.15); color:#6ee7b7; }
+.bulk-btn.recalc:hover { background:rgba(16,185,129,0.28); }
+.bulk-btn.notify { background:rgba(250,204,21,0.15); color:#fde047; }
+.bulk-btn.notify:hover { background:rgba(250,204,21,0.28); }
 .bulk-btn.delete { background:rgba(239,68,68,0.15); color:#fca5a5; }
 .bulk-btn.delete:hover { background:rgba(239,68,68,0.25); }
 
@@ -148,13 +154,7 @@ tr:hover td { background:rgba(255,255,255,0.02); }
                         <div class="class-period">{{ inv.billing_period_label }}</div>
                     </td>
                     <td><button type="button" class="att-link" onclick="openAttendanceModal({{ inv.id }})">{{ inv.attended_count }}/{{ inv.school_class.monthly_sessions }}</button></td>
-                    <td>
-                        <div class="amount-final">{{ inv.amount|intcomma }}원</div>
-                        {% if inv.absence_deduction %}
-                        <div class="amount-base">{{ inv.base_amount|intcomma }}원</div>
-                        <div class="amount-deduction">결석 {{ inv.absence_count }}회 -{{ inv.absence_deduction|intcomma }}원</div>
-                        {% endif %}
-                    </td>
+                    <td>{% include 'arcade/admin/_tuition_amount_cell.html' with inv=inv %}</td>
                     <td>{% include 'arcade/admin/_tuition_status_cell.html' with inv=inv today=today %}</td>
                     <td>
                         <div class="date-line due"><span class="dl-label">기한</span>{{ inv.due_date|date:"Y.m.d" }}</div>
@@ -206,6 +206,13 @@ tr:hover td { background:rgba(255,255,255,0.02); }
     </div>
     {% endif %}
 
+    {% if all_unpaid and all_overdue_count %}
+    <form method="post" action="{% url 'tuition_notify_overdue' %}" style="margin:0 0 14px;" onsubmit="return confirm('납부 기한이 지난 미납 {{ all_overdue_count }}건의 학부모에게 결제 링크가 담긴 미납 안내 알림톡을 다시 보낼까요?\n\n· 방금 이미 보낸 건과 학부모 번호가 없는 건은 건너뜁니다.\n· 발송 건당 요금이 발생합니다.');">
+        {% csrf_token %}
+        <button type="submit" class="bulk-btn notify" style="padding:10px 18px; font-size:14px; font-weight:800;">📨 기한 지난 미납 {{ all_overdue_count }}건 안내 재발송</button>
+    </form>
+    {% endif %}
+
     <form class="filter-bar" method="GET">
         <input type="hidden" name="view" value="{{ all_view }}">
         <input type="text" name="q" placeholder="학생 이름/아이디 검색..." value="{{ search_query }}">
@@ -221,6 +228,7 @@ tr:hover td { background:rgba(255,255,255,0.02); }
         <a href="?year={{ next_year }}&month={{ next_month }}" class="nav-arrow">다음 달 →</a>
         <a href="?view=unpaid" class="nav-arrow view-unpaid">📋 전체 미납 보기</a>
         <a href="?view=paid" class="nav-arrow view-paid">✅ 전체 완납 보기</a>
+        {% if si_enabled %}<button type="button" class="nav-arrow view-generate" onclick="openSingleInvoiceModal()">➕ {{ month }}월 청구서 개별 생성</button>{% endif %}
         <form method="post" action="{% url 'tuition_generate_invoices_all' %}" onsubmit="return confirm('{{ year }}년 {{ month }}월 청구서를 모든 수업에 대해 일괄 생성할까요? (이미 생성된 청구서는 건너뜁니다)')">
             {% csrf_token %}
             <input type="hidden" name="year" value="{{ year }}">
@@ -271,13 +279,7 @@ tr:hover td { background:rgba(255,255,255,0.02); }
                         <div class="class-period">{{ inv.billing_period_label }}</div>
                     </td>
                     <td><button type="button" class="att-link" onclick="openAttendanceModal({{ inv.id }})">{{ inv.attended_count }}/{{ inv.school_class.monthly_sessions }}</button></td>
-                    <td>
-                        <div class="amount-final">{{ inv.amount|intcomma }}원</div>
-                        {% if inv.absence_deduction %}
-                        <div class="amount-base">{{ inv.base_amount|intcomma }}원</div>
-                        <div class="amount-deduction">결석 {{ inv.absence_count }}회 -{{ inv.absence_deduction|intcomma }}원</div>
-                        {% endif %}
-                    </td>
+                    <td>{% include 'arcade/admin/_tuition_amount_cell.html' with inv=inv %}</td>
                     <td>{% include 'arcade/admin/_tuition_status_cell.html' with inv=inv today=today %}</td>
                     <td>
                         <div class="date-line due"><span class="dl-label">기한</span>{{ inv.due_date|date:"Y.m.d" }}</div>
@@ -368,6 +370,14 @@ document.addEventListener('keydown', function (e) {
         var actionType = document.getElementById('bulkActionType').value;
         if (actionType === 'delete') {
             if (!confirm(checked.length + '건의 청구서를 삭제할까요? 되돌릴 수 없습니다.')) {
+                e.preventDefault();
+            }
+        } else if (actionType === 'recalc') {
+            if (!confirm(checked.length + '건 중 미납 청구서의 전월 출석·결석 차감·금액을 출석부 기준으로 다시 계산할까요?' + '\n\n· 금액이 바뀔 수 있습니다.' + '\n· 직접 수정한 금액과 완납/취소 건은 건너뜁니다.' + '\n· 할인은 그대로 유지됩니다.')) {
+                e.preventDefault();
+            }
+        } else if (actionType === 'notify') {
+            if (!confirm(checked.length + '건 중 미납 청구서의 학부모에게 카카오 알림톡(결제 링크 포함)을 발송할까요?' + '\n\n· 이미 보낸 건도 다시 발송됩니다.' + '\n· 완납/취소 건과 학부모 번호가 없는 건은 건너뜁니다.' + '\n· 발송 건당 요금이 발생합니다.')) {
                 e.preventDefault();
             }
         } else if (actionType === 'status') {
@@ -485,4 +495,6 @@ document.addEventListener('keydown', function (e) {
     }
 })();
 </script>
+{% if si_enabled %}{% include 'arcade/admin/_tuition_single_invoice_modal.html' %}{% endif %}
+{% include 'arcade/admin/_tuition_amount_modal.html' %}
 {% endblock %}

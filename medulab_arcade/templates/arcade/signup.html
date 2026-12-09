@@ -192,11 +192,11 @@
 
     .form-input {
         width: 100% !important;
-        background: rgba(0, 0, 0, 0.24) !important;
-        border: 1px solid var(--auth-border) !important;
+        background: #fff !important;
+        border: 1px solid #c7cbe0 !important;
         border-radius: 14px !important;
         padding: 14px 16px !important;
-        color: #fff !important;
+        color: #1f2937 !important;
         font-size: 15px !important;
         transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
     }
@@ -283,9 +283,10 @@
             <div style="flex:1; height:1px; background:var(--auth-border);"></div>
         </div>
 
-        <button type="button" id="regularSignupToggle" style="width:100%; padding:13px; border-radius:14px; background:rgba(255,255,255,0.05); border:1px solid var(--auth-border); color:#fff; font-weight:700; font-size:14px; cursor:pointer;">{% if form.errors %}▲ 접기{% else %}✏️ 아이디로 일반 가입하기{% endif %}</button>
+        <button type="button" id="regularSignupToggle" style="width:100%; padding:13px; border-radius:14px; background:rgba(255,255,255,0.05); border:1px solid var(--auth-border); color:#fff; font-weight:700; font-size:14px; cursor:pointer;">{% if form.errors or preselect %}▲ 접기{% else %}✏️ 아이디로 일반 가입하기{% endif %}</button>
 
-        <div id="regularSignupWrap" style="{% if form.errors %}display:block;{% else %}display:none;{% endif %} margin-top:26px;">
+
+        <div id="regularSignupWrap" style="{% if form.errors or preselect %}display:block;{% else %}display:none;{% endif %} margin-top:26px;">
         <form method="POST">
             {% csrf_token %}
 
@@ -296,7 +297,7 @@
             {% endif %}
 
             <label class="type-section-label">ACCOUNT TYPE</label>
-            <div class="type-grid">
+            <div class="type-grid"{% if preselect %} id="typeGridLocked"{% endif %}>
                 <label class="type-item">
                     <input type="radio" name="user_type" value="student" {% if form.user_type.value|default:'student' == 'student' %}checked{% endif %}>
                     <div class="type-card">
@@ -390,16 +391,29 @@
             <label class="section-label">BASIC INFO</label>
             <div class="field-grid">
                 {% for field in form %}
-                    {% if field.name != 'user_type' and field.name != 'children_info' %}
+                    {% if field.name == 'signup_source' %}
+                        <div class="form-group full" id="group_signup_source">
+                            <label class="field-label" for="{{ form.signup_source.id_for_label }}"><span>가입 경로</span><span class="field-badge required">필수</span></label>
+                            {{ form.signup_source }}
+                            {% if form.signup_source.errors %}<span class="error-msg">{{ form.signup_source.errors.0 }}</span>{% endif %}
+                            <div id="signupSourceOtherWrap" style="display:{% if form.signup_source.value == 'other' %}block{% else %}none{% endif %}; margin-top:8px;">{{ form.signup_source_other }}</div>
+                            {% if form.signup_source_other.errors %}<span class="error-msg">{{ form.signup_source_other.errors.0 }}</span>{% endif %}
+                        </div>
+                        <div class="form-group full" id="group_signup_reason">
+                            <label class="field-label" for="{{ form.signup_reason.id_for_label }}"><span>가입 사유</span><span class="field-badge required">필수</span></label>
+                            {{ form.signup_reason }}
+                            {% if form.signup_reason.errors %}<span class="error-msg">{{ form.signup_reason.errors.0 }}</span>{% endif %}
+                        </div>
+                    {% elif field.name != 'user_type' and field.name != 'children_info' and field.name != 'signup_source_other' and field.name != 'signup_reason' %}
                         <div class="form-group {% if field.name == 'username' or field.name == 'email' or field.name == 'password1' or field.name == 'password2' or field.name == 'address' %}full{% endif %}" id="group_{{ field.name }}">
                             <label class="field-label" for="{{ field.id_for_label }}">
-                                <span>{{ field.label }}</span>
-                                {% if field.name == 'real_name' or field.name == 'birth_date' or field.name == 'username' or field.name == 'password1' or field.name == 'password2' %}
+                                <span{% if field.name == 'phone_number' %} id="phoneLabel"{% endif %}>{{ field.label }}</span>
+                                {% if field.name == 'real_name' or field.name == 'birth_date' or field.name == 'username' or field.name == 'email' or field.name == 'password1' or field.name == 'password2' %}
                                     <span class="field-badge required">필수</span>
                                 {% elif field.name == 'address' %}
                                     <span class="field-badge optional" id="address-badge">선택</span>
                                 {% else %}
-                                    <span class="field-badge optional">선택</span>
+                                    {% if field.name == 'phone_number' %}<span class="field-badge required" id="phoneBadge">필수</span>{% else %}<span class="field-badge optional">선택</span>{% endif %}
                                 {% endif %}
                             </label>
                             {% if field.name == 'address' %}
@@ -418,7 +432,7 @@
                                 <div id="birth-check-msg" class="help-text"></div>
                             {% endif %}
 
-                            {% if field.help_text %}
+                            {% if field.help_text and field.name != 'username' %}
                                 <div class="help-text">{{ field.help_text }}</div>
                             {% endif %}
                             {% if field.errors %}
@@ -488,26 +502,45 @@
 
         function toggleNote() {
             const checked = document.querySelector('input[name="user_type"]:checked');
+            const isMember = !!checked && checked.value === 'medulab_member';
+            ['group_signup_source', 'group_signup_reason'].forEach(id => {
+                const g = document.getElementById(id);
+                if (g) g.style.display = isMember ? 'none' : '';
+            });
             if (checked && reviewTypes.includes(checked.value)) {
                 note.classList.add('active');
-                usernameInput.placeholder = '아이디(이름+생년월일 추천)';
-                updateGeneratedID();
             } else {
                 note.classList.remove('active');
-                usernameInput.placeholder = '사용할 아이디를 입력해 주세요.';
             }
+            if (isMember) {
+                usernameInput.readOnly = true;
+                usernameInput.style.background = 'rgba(120,120,140,0.12)';
+                usernameInput.placeholder = '이름과 생년월일을 입력하면 자동으로 만들어져요.';
+                updateGeneratedID();
+            } else {
+                if (usernameInput.readOnly) usernameInput.value = '';
+                usernameInput.readOnly = false;
+                usernameInput.style.background = '';
+                usernameInput.placeholder = '한글, 영문, 숫자, @/./+/-/_ 만 사용할 수 있습니다.';
+                if (checkMsg) checkMsg.textContent = '';
+            }
+
+            // 학부모 / 메듀랩 학부모는 전화번호가 학부모 전화번호이고 필수
+            const phoneLabel = document.getElementById('phoneLabel');
+            const phoneBadge = document.getElementById('phoneBadge');
+            const isParentPhone = !!checked && (checked.value === 'parent' || checked.value === 'medulab_parent');
+            if (phoneLabel) phoneLabel.textContent = isParentPhone ? '학부모 전화번호' : '전화번호';
 
             const parentFields = document.getElementById('medulabParentFields');
             const addressBadge = document.getElementById('address-badge');
+            parentFields.style.display = isParentPhone ? 'block' : 'none';
             if (checked && checked.value === 'medulab_parent') {
-                parentFields.style.display = 'block';
                 if (addressBadge) {
                     addressBadge.textContent = '필수';
                     addressBadge.classList.remove('optional');
                     addressBadge.classList.add('required');
                 }
             } else {
-                parentFields.style.display = 'none';
                 if (addressBadge) {
                     addressBadge.textContent = '선택';
                     addressBadge.classList.remove('required');
@@ -523,18 +556,20 @@
             const type = checked ? checked.value : 'general';
             const googleBtn = document.getElementById('googleSignupBtn');
             const kakaoBtn = document.getElementById('kakaoSignupBtn');
-            if (googleBtn) googleBtn.href = googleBtn.href.split('?')[0] + '?user_type=' + encodeURIComponent(type);
-            if (kakaoBtn) kakaoBtn.href = kakaoBtn.href.split('?')[0] + '?user_type=' + encodeURIComponent(type);
+            // 유형이 정해진 가입 링크(?type=...)로 들어온 경우, 추가정보 화면에서도 그 유형만 고를 수 있도록 lock 표시를 남긴다
+            const lock = document.getElementById('typeGridLocked') ? '&lock=1' : '';
+            if (googleBtn) googleBtn.href = googleBtn.href.split('?')[0] + '?user_type=' + encodeURIComponent(type) + lock;
+            if (kakaoBtn) kakaoBtn.href = kakaoBtn.href.split('?')[0] + '?user_type=' + encodeURIComponent(type) + lock;
         }
 
         function updateGeneratedID() {
             const checked = document.querySelector('input[name="user_type"]:checked');
-            if (!checked || !reviewTypes.includes(checked.value)) return;
+            if (!checked || checked.value !== 'medulab_member') return;
 
             const name = (nameInput?.value || '').trim();
             const birthDigits = digitsOnly(birthInput?.value || '');
             if (name && birthDigits.length === 8) {
-                const generated = `${name}${birthDigits}`;
+                const generated = `${name.replace(/\s+/g, '')}${birthDigits}`;
                 usernameInput.value = generated;
                 validateUsername(generated);
             }
@@ -585,7 +620,24 @@
         }
 
         radios.forEach(radio => radio.addEventListener('change', toggleNote));
+        // 회원 유형이 정해진 가입 링크(?type=...)에서는 해당 유형만 보여 준다
+        const lockedGrid = document.getElementById('typeGridLocked');
+        if (lockedGrid) {
+            lockedGrid.querySelectorAll('.type-item').forEach(item => {
+                if (!item.querySelector('input').checked) item.style.display = 'none';
+                else item.style.gridColumn = '1 / -1';
+            });
+        }
         toggleNote();
+
+        // ── 가입 경로: '직접 입력'을 고르면 입력칸 표시 ──
+        const sourceSelect = document.getElementById('id_signup_source');
+        const sourceOtherWrap = document.getElementById('signupSourceOtherWrap');
+        if (sourceSelect && sourceOtherWrap) {
+            sourceSelect.addEventListener('change', function() {
+                sourceOtherWrap.style.display = this.value === 'other' ? 'block' : 'none';
+            });
+        }
 
         // ── 주소 검색 (다음 우편번호 서비스) ──
         const addressSearchBtn = document.getElementById('addressSearchBtn');

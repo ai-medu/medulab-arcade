@@ -283,6 +283,103 @@
         color: var(--text-muted);
         line-height: 1.7;
     }
+
+    /* 코드 실행 과정 모달 (실시간 트레이싱) */
+    .trace-overlay {
+        display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+        z-index: 5000; align-items: center; justify-content: center; padding: 24px;
+    }
+    .trace-overlay.open { display: flex; }
+    .trace-modal {
+        width: 100%; max-width: 1100px; height: 86vh; background: #15171f; border-radius: 16px;
+        border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+        display: flex; flex-direction: column; overflow: hidden;
+    }
+    .trace-header {
+        padding: 14px 20px; border-bottom: 1px solid rgba(255,255,255,0.08);
+        display: flex; align-items: center; justify-content: space-between;
+    }
+    .trace-header strong { color: #fff; font-size: 15px; }
+    .trace-close {
+        background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1;
+        border-radius: 8px; width: 30px; height: 30px; cursor: pointer; font-size: 14px;
+    }
+    .trace-close:hover { background: rgba(239,68,68,0.2); color: #fff; }
+    .trace-body { flex: 1; display: flex; gap: 0; overflow: hidden; }
+    .trace-code-pane {
+        width: 42%; background: #0b0d12; overflow-y: auto; padding: 14px 0;
+        font-family: 'JetBrains Mono', monospace; font-size: 13.5px; line-height: 1.9;
+        border-right: 1px solid rgba(255,255,255,0.08);
+    }
+    .trace-code-pane .tline { padding: 1px 16px; white-space: pre; color: #8b94a8; position: relative; }
+    .trace-code-pane .tline .tln { display: inline-block; width: 22px; color: #3a3f4d; user-select: none; }
+    .trace-code-pane .tline.active {
+        background: rgba(168, 85, 247, 0.18); color: #fff; border-left: 3px solid #a855f7; padding-left: 13px;
+    }
+    .trace-state-pane { width: 58%; display: flex; flex-direction: column; overflow-y: auto; padding: 18px 20px; gap: 14px; }
+    .trace-desc {
+        padding: 10px 14px; border-radius: 10px; background: rgba(168, 85, 247, 0.08);
+        border: 1px solid rgba(168, 85, 247, 0.25); color: #e9d5ff; font-size: 13.5px; min-height: 18px;
+    }
+    .trace-desc.error { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.35); color: #fca5a5; white-space: pre-wrap; }
+    .trace-cond {
+        padding: 10px 14px; border-radius: 10px; background: rgba(34, 197, 94, 0.07);
+        border: 1px solid rgba(34, 197, 94, 0.25); color: #bbf7d0; font-size: 13px; display: none;
+        flex-direction: column; gap: 4px;
+    }
+    .trace-cond.show { display: flex; }
+    .trace-cond .trace-cond-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .trace-cond .trace-cond-arrow { color: #64748b; }
+    .trace-cond .trace-cond-result { font-weight: 800; }
+    .trace-cond .trace-cond-result.is-true { color: #4ade80; }
+    .trace-cond .trace-cond-result.is-false { color: #f87171; }
+    .trace-frame { border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: rgba(255,255,255,0.02); padding: 12px 14px; }
+    .trace-frame-label { font-size: 11px; font-weight: 800; color: #64748b; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .trace-boxes { display: flex; flex-wrap: wrap; gap: 10px; }
+    .trace-box {
+        position: relative; display: flex; flex-direction: column; min-width: 64px; border-radius: 10px;
+        border: 2px solid rgba(125, 211, 252, 0.35); background: rgba(125, 211, 252, 0.06); overflow: hidden;
+        animation: traceBoxIn 0.35s ease;
+    }
+    @keyframes traceBoxIn { 0% { transform: scale(0.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .trace-box.pulse { animation: traceBoxPulse 0.5s ease; }
+    @keyframes traceBoxPulse {
+        0% { transform: scale(1); }
+        40% { transform: scale(1.12); border-color: #34d399; background: rgba(52, 211, 153, 0.18); }
+        100% { transform: scale(1); }
+    }
+    .trace-box-name {
+        font-size: 10.5px; font-weight: 800; color: #7dd3fc; background: rgba(125,211,252,0.12);
+        padding: 3px 8px; font-family: 'JetBrains Mono', monospace;
+    }
+    .trace-box-value {
+        padding: 8px 10px; color: #fff; font-family: 'JetBrains Mono', monospace; font-size: 14px;
+        word-break: break-all;
+    }
+    .trace-box-type { position: absolute; top: 2px; right: 6px; font-size: 8.5px; color: #475569; }
+    .trace-output-wrap { margin-top: auto; }
+    .trace-output-label { font-size: 11px; font-weight: 800; color: #64748b; margin-bottom: 6px; text-transform: uppercase; }
+    .trace-output {
+        background: #000; border: 1px solid rgba(16,185,129,0.2); border-radius: 10px; padding: 12px 14px;
+        min-height: 48px; font-family: 'JetBrains Mono', monospace; font-size: 13.5px; color: #10b981;
+        white-space: pre-wrap; position: relative;
+    }
+    .trace-flight {
+        position: fixed; z-index: 6000; padding: 4px 10px; border-radius: 6px; background: #34d399; color: #000;
+        font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; pointer-events: none;
+        transition: left 0.6s cubic-bezier(.3,0,.2,1), top 0.6s cubic-bezier(.3,0,.2,1), opacity 0.6s;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    }
+    .trace-controls { padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 10px; }
+    .trace-controls button {
+        padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(168, 85, 247, 0.3);
+        background: rgba(168, 85, 247, 0.1); color: #c4b5fd; cursor: pointer; font-size: 13px; font-weight: 700;
+    }
+    .trace-controls button:hover { background: rgba(168, 85, 247, 0.22); }
+    .trace-controls button:disabled { opacity: 0.3; cursor: default; }
+    .trace-step-count { color: #64748b; font-size: 12px; margin-left: auto; }
+    .trace-truncated { color: #fbbf24; font-size: 11.5px; margin-top: 4px; }
+    .trace-loading { display: flex; align-items: center; justify-content: center; flex: 1; color: #94a3b8; font-size: 14px; }
 </style>
 {% endblock %}
 
@@ -315,7 +412,7 @@
             {% if item.item_type == 'example' and item.answer_code %}
             <div class="section-part">
                 <div class="part-label">💻 예시 코드</div>
-                <pre class="code-view" id="example-code-pre">{{ item.answer_code }}{% if user.is_staff %}<button class="btn-copy" onclick="copyExampleCode()">복사</button>{% endif %}</pre>
+                <pre class="code-view" id="example-code-pre">{{ item.answer_code }}</pre>
             </div>
             {% endif %}
 
@@ -353,7 +450,11 @@
             
             <div id="answer-box" class="section-part" style="display:none; background: rgba(168, 85, 247, 0.05);">
                 <div class="part-label" style="color: var(--accent-purple);">✅ 정답 공개</div>
+                {% if user.is_staff or user_progress.completed %}
                 <pre class="code-view" id="answer-code-pre" style="color: var(--accent-purple); {% if not user.is_staff %}user-select: none; -webkit-user-select: none;{% endif %}">{{ item.answer_code }}{% if user.is_staff %}<button class="btn-copy" onclick="copyAnswerCode()">복사</button>{% endif %}</pre>
+                {% else %}
+                <div class="part-content" style="font-size: 14px; color: var(--text-muted);">🔒 채점하기를 눌러 정답을 맞히면 정답을 볼 수 있어요.</div>
+                {% endif %}
             </div>
         </div>
 
@@ -368,7 +469,7 @@
             
             <div class="btn-group">
                 <button class="btn-mini" onclick="toggleAux('hint-box')">힌트 보기</button>
-                <button class="btn-mini" onclick="toggleAux('answer-box')">정답 보기</button>
+                <button class="btn-mini" onclick="showAnswer()">정답 보기</button>
             </div>
             <div class="btn-group">
                 {% if prev_item %}
@@ -420,6 +521,7 @@
             <div id="editor">{{ user_progress.code|default:"" }}</div>
         </div>
         <div class="editor-footer">
+            <button class="btn-main" style="background: rgba(168, 85, 247, 0.15); color: #c4b5fd; border: 1px solid rgba(168, 85, 247, 0.3);" onclick="openTraceModal()">🎬 실행 과정 보기</button>
             <button class="btn-main btn-run" onclick="runCode()">실행 (Run)</button>
             <button class="btn-main btn-grade" onclick="submitCode()">채점하기 (Grade)</button>
         </div>
@@ -455,6 +557,39 @@
 
 <div id="toast" style="position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 12px 30px; border-radius: 10px; z-index: 9999; display: none; font-weight: 800; box-shadow: 0 10px 30px rgba(0,0,0,0.5);"></div>
 
+<!-- 코드 실행 과정 모달 -->
+<div id="trace-overlay" class="trace-overlay">
+    <div class="trace-modal">
+        <div class="trace-header">
+            <strong>🎬 내 코드가 실행되는 과정</strong>
+            <button class="trace-close" onclick="closeTraceModal()">✕</button>
+        </div>
+        <div id="trace-loading" class="trace-loading">코드를 분석하는 중...</div>
+        <div id="trace-content" style="display:none; flex: 1; overflow: hidden; display: flex; flex-direction: column;">
+            <div class="trace-body">
+                <div id="trace-code-pane" class="trace-code-pane"></div>
+                <div class="trace-state-pane">
+                    <div id="trace-desc" class="trace-desc"></div>
+                    <div id="trace-cond" class="trace-cond"></div>
+                    <div id="trace-frames"></div>
+                    <div class="trace-output-wrap">
+                        <div class="trace-output-label">🖥 출력 (OUTPUT)</div>
+                        <div id="trace-output" class="trace-output"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="trace-controls">
+                <button id="trace-prev" onclick="traceStep(-1)">◀ 이전</button>
+                <button id="trace-next" onclick="traceStep(1)">다음 ▶</button>
+                <div>
+                    <span id="trace-count" class="trace-step-count"></span>
+                    <div id="trace-truncated" class="trace-truncated" style="display:none;">⚠ 실행 과정이 너무 길어 일부만 표시해요.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block extra_js %}
@@ -464,6 +599,7 @@
 <script>
     const isObjective = {{ is_objective|yesno:'true,false' }};
     const objectiveNextUrl = `{% if next_item %}{% url 'item_page' next_item.id %}{% endif %}`;
+    const answerUnlocked = {{ user_progress.completed|yesno:'true,false' }} || {{ user.is_staff|yesno:'true,false' }};
 
     {% if is_mock_exam and exam_minutes %}
     (function () {
@@ -571,6 +707,14 @@
         el.style.display = (el.style.display === 'block') ? 'none' : 'block';
     }
 
+    function showAnswer() {
+        if (!answerUnlocked) {
+            showToast('채점하기를 눌러 정답을 맞히면 정답을 볼 수 있어요!', 'error');
+            return;
+        }
+        toggleAux('answer-box');
+    }
+
     function showToast(msg, type) {
         const t = document.getElementById('toast');
         t.innerText = msg;
@@ -658,6 +802,9 @@
                 gd.style.color = "#10b981";
                 showToast("정답입니다!", 'success');
                 showNewBadgeToast(data.new_badges);
+                if (!answerUnlocked) {
+                    setTimeout(() => { window.location.reload(); }, 1200);
+                }
             } else {
                 gd.innerText = "❌ 오답입니다.";
                 gd.style.background = "rgba(239, 68, 68, 0.2)";
@@ -745,18 +892,266 @@
         });
     }
 
-    // 예시 코드 복사
-    function copyExampleCode() {
+    // 정답 코드 복사
+    function copyAnswerCode() {
+        if (!answerUnlocked) {
+            return;
+        }
         const code = `{{ item.answer_code|escapejs }}`;
         const btn = event.currentTarget;
         copyText(code, btn);
     }
 
-    // 정답 코드 복사
-    function copyAnswerCode() {
-        const code = `{{ item.answer_code|escapejs }}`;
-        const btn = event.currentTarget;
-        copyText(code, btn);
+    // ===== 코드 실행 과정 모달 (내가 작성한 코드를 실시간으로 추적) =====
+    let traceSteps = [];
+    let traceLines = [];
+    let traceIdx = -1;
+    let traceBoxEls = {}; // name -> box element (현재 보이는 박스들, 변수 영속 표시용)
+    let tracePrevOutput = '';
+
+    function traceEsc(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
+
+    function openTraceModal() {
+        if (isObjective) return;
+        const overlay = document.getElementById('trace-overlay');
+        overlay.classList.add('open');
+        document.getElementById('trace-loading').style.display = 'flex';
+        document.getElementById('trace-content').style.display = 'none';
+
+        const code = editor.getValue();
+        if (!code.trim()) {
+            showToast('코드를 먼저 작성해 주세요.', 'error');
+            overlay.classList.remove('open');
+            return;
+        }
+        traceLines = code.split('\n');
+        const inputData = getSerializedInput();
+
+        if (/\binput\s*\(/.test(code) && !inputData.trim()) {
+            overlay.classList.remove('open');
+            showToast('input()에 사용할 값을 오른쪽 "입력값" 칸에 먼저 입력한 뒤 실행 과정을 봐주세요!', 'error');
+            return;
+        }
+
+        const fd = new FormData();
+        fd.append('code', code);
+        fd.append('input', inputData);
+        fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+        fetch('{% url "trace_code" %}', { method: 'POST', body: fd })
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('trace-loading').style.display = 'none';
+            document.getElementById('trace-content').style.display = 'flex';
+            if (data.error) {
+                showToast(data.error, 'error');
+                closeTraceModal();
+                return;
+            }
+            traceSteps = data.steps || [];
+            document.getElementById('trace-truncated').style.display = data.truncated ? 'block' : 'none';
+            if (!traceSteps.length) {
+                showToast('실행할 코드가 없어요.', 'error');
+                closeTraceModal();
+                return;
+            }
+            traceIdx = 0;
+            traceBoxEls = {};
+            tracePrevOutput = '';
+            document.getElementById('trace-frames').innerHTML = '';
+            document.getElementById('trace-output').innerText = '';
+            traceApplyStep(0, false);
+        })
+        .catch(() => {
+            showToast('실행 과정을 불러오지 못했어요.', 'error');
+            closeTraceModal();
+        });
+    }
+
+    function closeTraceModal() {
+        document.getElementById('trace-overlay').classList.remove('open');
+    }
+
+    function traceRenderCode(activeLine) {
+        const el = document.getElementById('trace-code-pane');
+        el.innerHTML = traceLines.map((line, i) => {
+            const n = i + 1;
+            const cls = (n === activeLine) ? 'tline active' : 'tline';
+            const safe = traceEsc(line) || ' ';
+            return `<div class="${cls}" data-line="${n}"><span class="tln">${n}</span>${safe}</div>`;
+        }).join('');
+        if (activeLine) {
+            const activeEl = el.querySelector(`[data-line="${activeLine}"]`);
+            if (activeEl) activeEl.scrollIntoView({ block: 'center' });
+        }
+    }
+
+    function traceBoxKey(frameLabel, name) {
+        return frameLabel + '::' + name;
+    }
+
+    function traceRenderFrames(frames) {
+        const wrap = document.getElementById('trace-frames');
+        const seenKeys = new Set();
+        const seenFrameLabels = new Set((frames || []).map(f => f.label));
+
+        // 사라진 함수 프레임(함수 호출이 끝난 경우) 제거
+        Array.from(wrap.children).forEach(child => {
+            if (!seenFrameLabels.has(child.dataset.frameLabel)) {
+                child.remove();
+            }
+        });
+
+        (frames || []).forEach(frame => {
+            let frameEl = wrap.querySelector(`[data-frame-label="${CSS.escape(frame.label)}"]`);
+            if (!frameEl) {
+                frameEl = document.createElement('div');
+                frameEl.className = 'trace-frame';
+                frameEl.dataset.frameLabel = frame.label;
+                frameEl.innerHTML = `<div class="trace-frame-label">${frame.label === '전역' ? '🌐 전역 변수' : '📦 ' + traceEsc(frame.label) + '() 함수 안'}</div><div class="trace-boxes"></div>`;
+                wrap.appendChild(frameEl);
+            }
+            const boxesEl = frameEl.querySelector('.trace-boxes');
+            const seenNamesHere = new Set();
+
+            (frame.vars || []).forEach(v => {
+                const key = traceBoxKey(frame.label, v.name);
+                seenKeys.add(key);
+                seenNamesHere.add(v.name);
+                let box = traceBoxEls[key];
+                if (!box) {
+                    box = document.createElement('div');
+                    box.className = 'trace-box';
+                    box.innerHTML = `<span class="trace-box-type"></span><span class="trace-box-name"></span><span class="trace-box-value"></span>`;
+                    boxesEl.appendChild(box);
+                    traceBoxEls[key] = box;
+                }
+                const valEl = box.querySelector('.trace-box-value');
+                const prevVal = valEl.innerText;
+                box.querySelector('.trace-box-name').innerText = v.name;
+                box.querySelector('.trace-box-type').innerText = v.type || '';
+                valEl.innerText = v.value;
+                if (prevVal !== '' && prevVal !== v.value) {
+                    box.classList.remove('pulse'); void box.offsetWidth; box.classList.add('pulse');
+                }
+            });
+
+            // 이 프레임에서 사라진 변수(드물지만) 제거
+            Object.keys(traceBoxEls).forEach(key => {
+                if (key.startsWith(frame.label + '::') && !seenKeys.has(key)) {
+                    const el = traceBoxEls[key];
+                    if (el && el.parentElement === boxesEl) el.remove();
+                    delete traceBoxEls[key];
+                }
+            });
+        });
+    }
+
+    function traceFindSourceBox(lineText) {
+        // 방금 실행된 줄에 등장하는 변수 이름 중, 현재 박스로 떠 있는 것을 찾아 '출발점'으로 사용
+        if (!lineText) return null;
+        const names = Object.keys(traceBoxEls);
+        for (const key of names) {
+            const varName = key.split('::').pop();
+            const re = new RegExp('(^|[^A-Za-z0-9_가-힣])' + varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z0-9_가-힣]|$)');
+            if (re.test(lineText) && traceBoxEls[key]) {
+                return traceBoxEls[key];
+            }
+        }
+        return null;
+    }
+
+    function traceFlyToOutput(text, sourceEl) {
+        const outputEl = document.getElementById('trace-output');
+        const outRect = outputEl.getBoundingClientRect();
+        const startRect = sourceEl ? sourceEl.getBoundingClientRect() : outRect;
+
+        const ghost = document.createElement('div');
+        ghost.className = 'trace-flight';
+        ghost.innerText = text.length > 24 ? text.slice(0, 24) + '…' : text;
+        ghost.style.left = startRect.left + startRect.width / 2 + 'px';
+        ghost.style.top = startRect.top + 'px';
+        ghost.style.opacity = '1';
+        document.body.appendChild(ghost);
+
+        requestAnimationFrame(() => {
+            ghost.style.left = (outRect.left + 16) + 'px';
+            ghost.style.top = (outRect.top + 10) + 'px';
+            ghost.style.opacity = '0.2';
+        });
+        setTimeout(() => ghost.remove(), 650);
+    }
+
+    function traceApplyStep(i, animateOutput) {
+        const step = traceSteps[i];
+        if (!step) return;
+        traceRenderCode(step.line);
+        const descEl = document.getElementById('trace-desc');
+        if (step.error) {
+            descEl.className = 'trace-desc error';
+            descEl.innerText = '❌ 오류 발생: ' + step.error;
+        } else {
+            descEl.className = 'trace-desc';
+            const lineText = step.line ? (traceLines[step.line - 1] || '').trim() : '';
+            descEl.innerText = lineText ? `실행 중: ${lineText}` : '';
+        }
+
+        const condEl = document.getElementById('trace-cond');
+        if (step.cond) {
+            const c = step.cond;
+            const isTrue = c.result === 'True';
+            condEl.classList.add('show');
+            condEl.innerHTML = `
+                <div class="trace-cond-row">🔍 조건 확인: <code>${traceEsc(c.expr)}</code></div>
+                <div class="trace-cond-row"><span class="trace-cond-arrow">→</span> <code>${traceEsc(c.substituted)}</code></div>
+                <div class="trace-cond-row"><span class="trace-cond-arrow">→</span> <span class="trace-cond-result ${isTrue ? 'is-true' : 'is-false'}">${traceEsc(c.result)}</span>${isTrue ? ' (참, 이 블록을 실행해요)' : ' (거짓, 이 블록을 건너뛰어요)'}</div>
+            `;
+        } else {
+            condEl.classList.remove('show');
+            condEl.innerHTML = '';
+        }
+
+        traceRenderFrames(step.frames);
+
+        const outputEl = document.getElementById('trace-output');
+        const newOutput = step.output || '';
+        if (animateOutput && newOutput.length > tracePrevOutput.length && newOutput.startsWith(tracePrevOutput)) {
+            const added = newOutput.slice(tracePrevOutput.length).replace(/\n+$/, '');
+            if (added) {
+                const lineText = step.line ? traceLines[step.line - 1] : '';
+                const src = traceFindSourceBox(lineText);
+                traceFlyToOutput(added, src);
+            }
+        }
+        outputEl.innerText = newOutput;
+        tracePrevOutput = newOutput;
+
+        document.getElementById('trace-count').innerText = `${i + 1} / ${traceSteps.length}`;
+        document.getElementById('trace-prev').disabled = (i <= 0);
+        document.getElementById('trace-next').disabled = (i >= traceSteps.length - 1);
+    }
+
+    function traceRebuildUpTo(i) {
+        traceBoxEls = {};
+        tracePrevOutput = '';
+        document.getElementById('trace-frames').innerHTML = '';
+        for (let k = 0; k <= i; k++) {
+            traceApplyStep(k, false);
+        }
+    }
+
+    function traceStep(delta) {
+        const next = traceIdx + delta;
+        if (next < 0 || next >= traceSteps.length) return;
+        traceIdx = next;
+        if (delta > 0) {
+            traceApplyStep(traceIdx, true);
+        } else {
+            traceRebuildUpTo(traceIdx);
+        }
+    }
+
 </script>
 {% endblock %}

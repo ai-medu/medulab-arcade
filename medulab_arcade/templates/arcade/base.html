@@ -22,6 +22,7 @@
     <meta name="author" content="Medulab">
     <link rel="canonical" href="{{ request.build_absolute_uri }}">
 
+    {% block social_meta %}
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ request.build_absolute_uri }}">
@@ -36,6 +37,7 @@
     <meta property="twitter:description" content="메듀랩 - 타자연습, AI로봇코딩, 무료 온라인게임 만들며 배우는 융합교육">
     <meta property="twitter:image"
         content="{{ request.scheme }}://{{ request.get_host }}{% static 'arcade/img/logo.png' %}">
+    {% endblock %}
 
     <!-- Structured Data for Google Search -->
     <script type="application/ld+json">
@@ -866,6 +868,9 @@
             color: #facc15 !important;
             font-weight: 700;
         }
+        .dropdown-content .acc-student_course_list { color: #10b981 !important; }
+        .dropdown-content .acc-special_lecture_list { color: #f97316 !important; }
+        .dropdown-content .acc-ai_prompts { color: #a855f7 !important; }
 
         /* 옵션 메뉴 */
         .site-options-panel { min-width: 240px; padding: 14px 16px; right: 0; left: auto; }
@@ -928,30 +933,39 @@
                             {% for item in nav_notices %}
                             <a href="{% url item.url_name %}{{ item.url_extra }}"
                                {% if item.new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
-                               {% if item.is_accent %}class="accent-text"{% endif %}>
+                               {% if item.is_accent %}class="accent-text acc-{{ item.url_name }}"{% endif %}>
                                {{ item.emoji }} {{ item.name }}
                             </a>
                             {% endfor %}
                         </div>
                     </div>
 
-                    <!-- 2. 타자연습 -->
-                    <a href="{% url 'typing_home' %}" class="nav-link"
-                        style="background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); white-space: nowrap;">
-                        ⌨️ 타자연습
-                    </a>
+                    <!-- 2. 플레이 -->
+                    <div class="nav-dropdown">
+                        <button class="nav-link dropdown-toggle"
+                            style="background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 4px;">
+                            🎮 플레이 <span style="font-size: 10px;">▼</span>
+                        </button>
+                        <div class="dropdown-content">
+                            <a href="{% url 'mouse_practice' %}">🖱️ 마우스연습</a>
+                            <a href="{% url 'typing_home' %}">⌨️ 타자연습</a>
+                            <a href="{% url 'typing_game' %}">🎮 타자게임</a>
+                            <a href="{% url 'meducode' %}">🧩 메듀코드</a>
+                            <a href="{% url 'works_gallery' %}">🎨 플레이존</a>
+                        </div>
+                    </div>
 
-                    <!-- 3. 러닝센터 -->
+                    <!-- 3. 클래스 -->
                     <div class="nav-dropdown">
                         <button class="nav-link dropdown-toggle"
                             style="background: rgba(168, 85, 247, 0.15); color: var(--accent-purple); border: 1px solid rgba(168, 85, 247, 0.3); white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 4px;">
-                            🏫 러닝센터 <span style="font-size: 10px;">▼</span>
+                            🏫 클래스 <span style="font-size: 10px;">▼</span>
                         </button>
                         <div class="dropdown-content">
                             {% for item in nav_learning %}
                             <a href="{% url item.url_name %}{{ item.url_extra }}"
                                {% if item.new_tab %}target="_blank" rel="noopener noreferrer"{% endif %}
-                               {% if item.is_accent %}class="accent-text"{% endif %}>
+                               {% if item.is_accent %}class="accent-text acc-{{ item.url_name }}"{% endif %}>
                                {{ item.emoji }} {{ item.name }}
                             </a>
                             {% endfor %}
@@ -965,17 +979,18 @@
                         {% with utype=user.profile.user_type %}
                         {% if user.is_staff %}🎓 학생 현황
                         {% elif utype == 'medulab_parent' %}📊 자녀 리포트
-                        {% elif utype == 'student' or utype == 'parent' or utype == 'general' or utype == 'teacher' %}💬 상담안내
+                        {% elif utype == 'teacher' or utype == 'medulab_teacher' %}👩‍🏫 강사 리포트
+                        {% elif utype == 'student' or utype == 'parent' or utype == 'general' %}💬 상담안내
                         {% else %}📊 마이 리포트
                         {% endif %}
                         {% endwith %}
                     </a>
                     {% endif %}
 
-                    <!-- 5. 홈플레이 -->
+                    <!-- 5. 숙제 -->
                     <a href="{% url 'student_homework_list' %}" class="nav-link restriction-check"
                         style="background: rgba(249, 115, 22, 0.15); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.3); white-space: nowrap;">
-                        🏠 홈플레이
+                        📝 숙제
                     </a>
                 </div>
 
@@ -1004,7 +1019,20 @@
                     </div>
                     {% if user.is_authenticated %}
                     {% if user.is_staff %}
-                    <a href="{% url 'my_report' %}" class="nav-link accent-text">👤 {{ user.profile.nickname|default:user.profile.real_name|default:user.username }}</a>
+                    <a href="{% url 'profile' %}" class="nav-link accent-text">👤 {{ user.profile.nickname|default:user.profile.real_name|default:user.username }}</a>
+                    <div class="nav-dropdown notranslate" id="bellBox">
+                        <button type="button" class="nav-link dropdown-toggle" id="bellBtn" title="알림" aria-label="알림"
+                            style="position:relative; border:none; background:rgba(255,255,255,0.06); cursor:pointer; font-size:17px; padding:6px 10px;">
+                            🔔<span id="bellBadge" style="display:none; position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#ef4444; color:#fff; font-size:11px; font-weight:800; line-height:18px; text-align:center;">0</span>
+                        </button>
+                        <div class="dropdown-content" id="bellPanel" style="right:0; left:auto; width:340px; max-width:92vw; padding:0; max-height:70vh; overflow-y:auto;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; border-bottom:1px solid var(--border); position:sticky; top:0; background:inherit;">
+                                <strong style="font-size:14px;">🔔 알림</strong>
+                                <button type="button" id="bellReadAll" style="border:none; background:none; color:#60a5fa; font-size:12.5px; cursor:pointer;">모두 읽음</button>
+                            </div>
+                            <div id="bellList"><div style="padding:22px; text-align:center; color:var(--text-muted); font-size:13px;">불러오는 중…</div></div>
+                        </div>
+                    </div>
                     <div class="nav-dropdown">
                         <button class="nav-link dropdown-toggle"
                             style="color: #60a5fa; border: none; background: rgba(255,255,255,0.06); cursor: pointer; display: flex; align-items: center; gap: 4px;">
@@ -1015,9 +1043,12 @@
                             <a href="{% url 'my_projects' %}">🎨 작품 관리</a>
                             <a href="{% url 'student_course_list' %}">⚙️ 과정 관리</a>
                             <a href="{% url 'homework_admin_list' %}">📝 과제 관리</a>
+                            <a href="{% url 'admin_message_list' %}">📋 안내 메시지</a>
                             <a href="{% url 'member_list' %}">⚙️ 회원 관리</a>
                             <a href="{% url 'badge_list' %}">🏅 배지 관리</a>
                             <a href="{% url 'class_admin_list' %}">🏫 수업 관리</a>
+                            <a href="{% url 'special_admin_list' %}">🎤 특강 관리</a>
+                            <a href="{% url 'lecture_code_list' %}">🎟️ 특강 입장 코드</a>
                             <a href="{% url 'tuition_admin_dashboard' %}">💳 납부 관리</a>
                             <a href="{% url 'consult_inquiry_admin_list' %}">💬 상담 문의 관리</a>
                             <a href="{% url 'schedule_admin_list' %}">📅 일정 관리</a>
@@ -1028,8 +1059,7 @@
                         </div>
                     </div>
                     {% else %}
-                    <a href="{% url 'my_report' %}" class="nav-link">👤 {{ user.profile.nickname|default:user.profile.real_name|default:user.username }}</a>
-                    <a href="{% url 'upload' %}" class="nav-link accent">📤 업로드</a>
+                    <a href="{% url 'profile' %}" class="nav-link">👤 {{ user.profile.nickname|default:user.profile.real_name|default:user.username }}</a>
                     {% endif %}
                     <form action="{% url 'logout' %}" method="post" style="display: inline;">
                         {% csrf_token %}
@@ -1057,7 +1087,7 @@
     {% if user.is_authenticated and user.profile.needs_approval %}
     <div
         style="background: rgba(255, 193, 7, 0.15); border: 1px solid rgba(255, 193, 7, 0.3); color: #ffc107; padding: 12px; text-align: center; font-size: 14px; margin-bottom: 20px;">
-        ⚠️ 회원 가입 심사 중입니다. 관리자 승인이 완료될 때까지 기다려 주세요. (승인 후 교육 프로그램 이용 가능)
+        ⚠️ 회원 가입 심사 중입니다. 관리자 승인이 완료될 때까지 기다려 주세요. (승인 후 메듀랩 클래스 이용 가능)
     </div>
     {% endif %}
 
@@ -1065,6 +1095,14 @@
     {% block content %}{% endblock %}
 
     <!-- 푸터 -->
+    {% if request.lecture_guest %}
+    <form method="post" action="{% url 'logout' %}" style="position:fixed; left:12px; bottom:12px; z-index:9500; display:flex; align-items:center; gap:10px; background:#1e293b; color:#fff; border-radius:999px; padding:7px 8px 7px 16px; font-size:13px; box-shadow:0 6px 20px rgba(0,0,0,.35);">
+        {% csrf_token %}
+        <span>🎟️ {{ request.lecture_guest.name }} · {{ request.lecture_guest.lecture.end_at|date:"m/d H:i" }}까지</span>
+        <button type="submit" style="border:none; border-radius:999px; background:#ef4444; color:#fff; font-weight:800; font-size:12px; padding:5px 12px; cursor:pointer;">나가기</button>
+    </form>
+    {% endif %}
+
     <footer class="footer">
         <div class="footer-biz-info">
             메듀랩 AI로봇코딩 융합학원 · 대표자 {{ ACADEMY_CEO_NAME|default:"-" }} ·
@@ -1147,6 +1185,47 @@
             }
         })();
     </script>
+    {% if user.is_authenticated and user.is_staff %}
+    <script>
+        /* ── 관리자 알림 종 ── */
+        (function () {
+            var LIST_URL = "{% url 'admin_notification_list' %}";
+            var READ_ALL_URL = "{% url 'admin_notification_read_all' %}";
+            var READ_URL = "{% url 'admin_notification_read' 0 %}";
+            var badge = document.getElementById('bellBadge');
+            var listEl = document.getElementById('bellList');
+            if (!badge || !listEl) return;
+            function csrf() { var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : '{{ csrf_token }}'; }
+            function post(url) { return fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrf() }, credentials: 'same-origin' }).then(function (r) { return r.json(); }); }
+            function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+            function setCount(n) { badge.textContent = n > 99 ? '99+' : n; badge.style.display = n > 0 ? 'block' : 'none'; }
+            function render(data) {
+                setCount(data.unread);
+                if (!data.items.length) { listEl.innerHTML = '<div style="padding:26px; text-align:center; color:var(--text-muted); font-size:13px;">새 알림이 없어요.</div>'; return; }
+                listEl.innerHTML = data.items.map(function (n) {
+                    return '<a href="#" data-id="' + n.id + '" data-url="' + esc(n.url) + '" style="display:block; padding:12px 14px; border-bottom:1px solid var(--border); text-decoration:none; ' + (n.read ? 'opacity:.55;' : 'background:rgba(96,165,250,.08);') + '">' +
+                        '<div style="font-weight:' + (n.read ? '600' : '800') + '; font-size:13.5px; line-height:1.4;">' + esc(n.title) + '</div>' +
+                        (n.body ? '<div style="font-size:12.5px; color:var(--text-muted); margin-top:3px; line-height:1.4;">' + esc(n.body) + '</div>' : '') +
+                        '<div style="font-size:11.5px; color:var(--text-muted); margin-top:4px;">' + esc(n.at) + '</div></a>';
+                }).join('');
+            }
+            function load() { return fetch(LIST_URL, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(render).catch(function () {}); }
+            document.getElementById('bellBtn').addEventListener('click', load);
+            document.getElementById('bellReadAll').addEventListener('click', function (e) {
+                e.stopPropagation(); post(READ_ALL_URL).then(load);
+            });
+            listEl.addEventListener('click', function (e) {
+                var a = e.target.closest('a[data-id]');
+                if (!a) return;
+                e.preventDefault();
+                var url = a.getAttribute('data-url');
+                post(READ_URL.replace('/0/', '/' + a.getAttribute('data-id') + '/')).then(function () { if (url) window.location.href = url; else load(); });
+            });
+            load();
+            setInterval(function () { if (!document.hidden) fetch(LIST_URL, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) { setCount(d.unread); if (document.getElementById('bellBox').classList.contains('is-open')) render(d); }).catch(function () {}); }, 60000);
+        })();
+    </script>
+    {% endif %}
     <script>
         /* ── 드롭다운 클릭 토글 ── */
         (function () {
@@ -1278,11 +1357,19 @@
                 clearInterval(timerIntervalId);
                 
                 let expireTime = localStorage.getItem('sessionExpireTime');
+                // 저장된 만료시각이 '이 로그인 세션'의 것이 아니면(이전 로그인에서 남은 값) 버리고 새로 시작
+                const sessionKey = "{{ request.session.session_key|default:'' }}";
+                let storedKey = null;
+                try { storedKey = localStorage.getItem('sessionExpireKey'); } catch (e) {}
+                if (expireTime && storedKey !== sessionKey) {
+                    expireTime = null;
+                }
                 console.log("[SessionTimer] Read expireTime from localStorage:", expireTime);
-                
+
                 if (!expireTime || isRefresh) {
                     expireTime = Date.now() + sessionDuration * 1000;
                     localStorage.setItem('sessionExpireTime', expireTime);
+                    localStorage.setItem('sessionExpireKey', sessionKey);
                     console.log("[SessionTimer] Set new expireTime:", expireTime);
                 } else {
                     expireTime = parseInt(expireTime, 10);
@@ -1372,6 +1459,8 @@
                 <h3 style="color:#fff; margin:0 0 8px; font-size:18px;">지금 학원 안에 있나요?</h3>
                 {% if checkin_today_class %}
                 <p style="color:#10b981; font-size:14px; font-weight:700; margin:0 0 16px;">오늘 수업: {% if checkin_today_class.start_time %}{{ checkin_today_class.start_time|time:"H:i" }} {% endif %}{{ checkin_today_class.name }}</p>
+                {% elif checkin_makeup_time %}
+                <p style="color:#60a5fa; font-size:14px; font-weight:700; margin:0 0 16px;">오늘 보강: {{ checkin_makeup_time|time:"H:i" }}</p>
                 {% else %}
                 <p style="color:#9ca3af; font-size:13px; margin:0 0 16px;">오늘은 배정된 수업이 없는 날이에요.</p>
                 {% endif %}

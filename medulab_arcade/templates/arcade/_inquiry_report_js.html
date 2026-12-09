@@ -1,0 +1,581 @@
+<script>
+// 첨부2(탐구보고서)·첨부3(발표자료 목차). 활동지 스크립트의 tpVal 등을 함께 쓴다.
+const RP_METHODS = ['교과서 및 책 조사', '인터넷 자료 조사', '생성형 AI 활용', '관찰', '실험', '설문조사', '자료·데이터 분석', '사례 비교', '기타'];
+const RP_VERIFY = ['누가 만든 자료인지 확인했다.', '자료가 언제 만들어졌는지 확인했다.', '다른 자료와 내용을 비교했다.', 'AI가 알려준 정보도 다른 자료에서 확인했다.', '실제로 존재하는 출처인지 확인했다.'];
+const SL_SLIDES = [
+  ['나의 탐구주제', ['탐구주제', '이름', '관심 교과·단원']],
+  ['왜 이 주제를 선택했을까?', ['수업에서 배운 내용', '궁금했던 점', '탐구동기', '핵심 탐구질문']],
+  ['어떻게 탐구했을까?', ['탐구방법(자료조사·실험·관찰·설문·비교 등)', '진행과정']],
+  ['생성형 AI를 어떻게 활용했을까?', ['사용한 프롬프트', 'AI가 도움을 준 부분', 'AI 답변 중 검증·수정한 내용']],
+  ['탐구해서 무엇을 발견했을까?', ['핵심 탐구내용', '조사·실험 결과', '중요한 발견']],
+  ['결과를 한눈에!', ['시각화 자료(표·그래프·사진·이미지)', '자료 해석']],
+  ['나의 결론 & 다음 질문', ['탐구질문에 대한 나의 답', '새롭게 알게 된 점', '느낀 점', '후속 탐구질문']]
+];
+const RP_MAX_IMAGES = 4;
+// 수업에 입장한 학생이면 서버가 넣어 준 정보, 연습 화면이면 null
+const TP_BOOT = document.getElementById('inquiryBoot') ? JSON.parse(document.getElementById('inquiryBoot').textContent) : null;
+let rpPhotos = [];   // { slot, url }
+
+// 올리기 전에 긴 변 1600px JPEG 로 줄여 학교 인터넷과 서버 부담을 던다.
+async function tpShrink(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    return blob && blob.size < file.size ? blob : file;
+  } catch (e) {
+    return file;
+  }
+}
+
+// 서버에 올리고 주소를 돌려준다. 실패하면 null
+async function tpUploadImage(kind, slot, file) {
+  tpShowToast('그림을 올리는 중이에요…');
+  const body = new FormData();
+  body.append('student', TP_BOOT.id);
+  body.append('kind', kind);
+  body.append('slot', slot);
+  body.append('image', await tpShrink(file), 'image.jpg');
+  try {
+    const res = await tpPost('{% url "inquiry_upload" %}', body);
+    if (res.ok) {
+      tpShowToast('그림을 저장했어요.');
+      return (await res.json()).image.url;
+    }
+    if (tpHandleRefusal(res.status)) return null;
+  } catch (e) {}
+  tpShowToast('그림을 올리지 못했어요. PNG·JPG 파일인지, 인터넷 연결을 확인해 주세요.');
+  return null;
+}
+
+async function tpDeleteImage(kind, slot) {
+  try {
+    const res = await tpPost('{% url "inquiry_image_delete" %}', { student: TP_BOOT.id, kind, slot });
+    if (res.ok) return true;
+    if (tpHandleRefusal(res.status)) return false;
+  } catch (e) {}
+  tpShowToast('그림을 빼지 못했어요. 인터넷 연결을 확인해 주세요.');
+  return false;
+}
+
+function tpShowView(name) {
+  ['Sheet', 'Report', 'Slides'].forEach(v => {
+    document.getElementById('view' + v).hidden = v !== name;
+    const tab = document.getElementById('tab' + v);
+    tab.classList.toggle('active', v === name);
+    tab.setAttribute('aria-pressed', v === name);
+  });
+}
+
+function rpBuildChecks(id, labels) {
+  labels.forEach(text => {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = text;
+    label.append(box, text);
+    document.getElementById(id).appendChild(label);
+  });
+}
+
+function rpChecked(id) {
+  return [...document.querySelectorAll(`#${id} input:checked`)].map(el => el.value);
+}
+
+function rpFill(el, value) {
+  if (el && !el.value.trim() && value) el.value = value;
+}
+
+function rpSheetUnit() {
+  if (tpUnit === '__custom__') return { course: tpSubject, unit: tpVal('unitCustom'), concept: '' };
+  const course = tpCourses()[tpCourse];
+  return { course: course.c, unit: course.u[tpUnit].n, concept: [...tpPicked].join(', ') };
+}
+
+// 활동지를 전혀 쓰지 않았으면 기본 선택값(첫 교과·단원)을 가져오지 않는다.
+function rpSheetUsed() {
+  return tpPicked.size > 0 || [...document.querySelectorAll('#viewSheet textarea, #unitCustom')].some(el => el.value.trim());
+}
+
+function rpImport() {
+  if (!rpSheetUsed()) { tpShowToast('먼저 활동지를 작성해 주세요!'); return; }
+  const s = rpSheetUnit();
+  const set = (id, value) => {
+    const el = document.getElementById(id);
+    if (el.value.trim() || !value) return;
+    el.value = value;
+    el.classList.add('rp-imported');   // 가져온 칸은 연한 색으로 구별한다. 학생이 고치면 색이 없어진다.
+  };
+  set('rpGrade', tpGrade);
+  set('rpTopic', tpVal('tpMyTopic') || tpVal('tpTopic') || tpVal('tpQuestion'));
+  set('rpMotive', [tpVal('tpReason'), tpVal('tpCuriosity')].filter(Boolean).join('\n'));
+  set('rpSubject', s.course);
+  set('rpUnit', s.unit);
+  set('rpConcept', s.concept);
+  tpShowToast('활동지 내용을 가져왔어요!');
+}
+
+document.getElementById('viewReport').addEventListener('input', e => e.target.classList.remove('rp-imported'));
+
+function rpMethodList() {
+  const etc = tpVal('rpMethodEtc');
+  const list = rpChecked('rpMethods').filter(m => m !== '기타');
+  if (etc) list.push(`기타: ${etc}`);
+  else if (rpChecked('rpMethods').includes('기타')) list.push('기타');
+  return list.join(', ');
+}
+
+function rpRenderThumbs() {
+  const wrap = document.getElementById('rpThumbs');
+  wrap.textContent = '';
+  rpPhotos.forEach(({ slot, url }, i) => {
+    const figure = document.createElement('figure');
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = `탐구결과 그림 ${i + 1}`;
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = '빼기';
+    del.addEventListener('click', async () => {
+      if (TP_BOOT && !(await tpDeleteImage('result', slot))) return;
+      if (!TP_BOOT) URL.revokeObjectURL(url);
+      rpPhotos = rpPhotos.filter(p => p.slot !== slot);
+      rpRenderThumbs();
+    });
+    figure.append(img, del);
+    wrap.appendChild(figure);
+  });
+}
+
+document.getElementById('rpImages').addEventListener('change', async e => {
+  const files = [...e.target.files].filter(f => f.type.startsWith('image/'));
+  const room = RP_MAX_IMAGES - rpPhotos.length;
+  if (files.length > room) tpShowToast(`그림은 ${RP_MAX_IMAGES}장까지 넣을 수 있어요.`);
+  e.target.value = '';
+  for (const file of files.slice(0, room)) {
+    const slot = [1, 2, 3, 4].find(n => !rpPhotos.some(p => p.slot === n));
+    if (!slot) break;
+    const url = TP_BOOT ? await tpUploadImage('result', slot, file) : URL.createObjectURL(file);
+    if (!url) continue;
+    rpPhotos.push({ slot, url });
+    rpRenderThumbs();
+  }
+});
+
+function rpEl(tag, text, parent) {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  if (parent) parent.appendChild(el);
+  return el;
+}
+
+function rpBuildPrint() {
+  const root = document.getElementById('rpPrint');
+  document.body.appendChild(root);   // 인쇄할 때 다른 영역을 숨길 수 있게 body 바로 아래에 둔다.
+  root.textContent = '';
+  rpEl('h1', 'GAAT 기반 교과연계 탐구보고서', root);
+  const blank = id => tpVal(id) || '______';
+  rpEl('div', `학년: ${blank('rpGrade')}   반: ${blank('rpClass')}   번호: ${blank('rpNumber')}   이름: ${blank('rpName')}`, root).className = 'info';
+  const body = rpEl('tbody', '', rpEl('table', '', root));
+  const row = (title, text) => {
+    const tr = rpEl('tr', '', body);
+    rpEl('th', title, tr);
+    return rpEl('td', text, tr);
+  };
+  const checks = (id, items, sep) => {
+    const on = rpChecked(id);
+    return items.map(t => `${on.includes(t) ? '☑' : '☐'} ${t}`).join(sep);
+  };
+
+  row('탐구주제\n(제목)', tpVal('rpTopic'));
+  row('탐구동기 및\n목적', tpVal('rpMotive'));
+  row('교과연계', `관련 교과: ${tpVal('rpSubject')}\n관련 단원: ${tpVal('rpUnit')}\n관련 개념: ${tpVal('rpConcept')}`);
+  const etc = tpVal('rpMethodEtc');
+  row('탐구방법', checks('rpMethods', RP_METHODS, '   ') + (etc ? `: ${etc}` : ''));
+  row('탐구내용', tpVal('rpContent'));
+
+  const analysis = row('자료분석', '');
+  const inner = rpEl('tbody', '', rpEl('table', '', analysis));
+  const head = rpEl('tr', '', inner);
+  ['자료', '알게 된 내용', '출처'].forEach((t, i) => { rpEl('th', t, head).style.width = ['18%', '54%', '28%'][i]; });
+  ['①', '②', '③'].forEach((mark, i) => {
+    const tr = rpEl('tr', '', inner);
+    rpEl('td', `자료 ${mark}`, tr);
+    rpEl('td', tpVal(`rpLearn${i + 1}`), tr);
+    rpEl('td', tpVal(`rpFrom${i + 1}`), tr);
+  });
+  rpEl('div', `자료를 찾을 때 확인한 것\n${checks('rpVerify', RP_VERIFY, '\n')}`, analysis);
+
+  const result = row('탐구결과', tpVal('rpResult'));
+  if (rpPhotos.length) {
+    const box = rpEl('div', '', result);
+    rpPhotos.forEach(({ url }) => { rpEl('img', '', box).src = url; });
+  }
+  row('결론 및\n느낀점', tpVal('rpConclusion'));
+  row('참고자료', `• 책(도서명 / 저자): ${tpVal('rpBook')}\n• 인터넷 자료(자료명 / 기관): ${tpVal('rpWeb')}\n• 기타 자료: ${tpVal('rpOther')}`);
+  row('후속탐구', `새로운 질문\nQ. ${tpVal('rpNewQ')}\n다음 탐구에서 알아보고 싶은 것\n${tpVal('rpNext')}`);
+  return root;
+}
+
+async function rpPrintReport() {
+  const root = rpBuildPrint();
+  await Promise.all([...root.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+  document.body.classList.add('rp-printing');
+  window.print();
+}
+
+window.addEventListener('afterprint', () => document.body.classList.remove('rp-printing'));
+
+function slBuild() {
+  const list = document.getElementById('slList');
+  SL_SLIDES.forEach(([title, fields], s) => {
+    const section = rpEl('div', '', list);
+    section.className = 'tp-section';
+    rpEl('div', `슬라이드 ${s + 1}. ${title}`, section).className = 'tp-step-label';
+    fields.forEach((name, f) => {
+      const label = rpEl('label', name, section);
+      label.className = 'tp-field-label';
+      label.style.display = 'block';
+      label.htmlFor = `sl${s}_${f}`;
+      const area = rpEl('textarea', '', section);
+      area.id = `sl${s}_${f}`;
+      area.className = 'tp-textarea tp-short';
+    });
+
+    const make = rpEl('button', '🖼️ 이 슬라이드 이미지 프롬프트 만들기', section);
+    make.type = 'button';
+    make.className = 'tp-mini-generate-btn';
+    make.style.marginTop = '14px';
+    make.addEventListener('click', () => slShowPrompt(s));
+
+    const result = rpEl('div', '', section);
+    result.id = `slResult${s}`;
+    result.className = 'tp-prompt-section hidden';
+    rpEl('div', '', result).className = 'tp-prompt-box';
+    const copy = rpEl('button', `📋 슬라이드 ${s + 1} 프롬프트 복사하기`, result);
+    copy.type = 'button';
+    copy.className = 'tp-copy-btn';
+    copy.addEventListener('click', () => tpCopyText(slPrompt(s)));
+  });
+}
+
+// ── 완성한 슬라이드 이미지 올리기 ──
+// 학생은 서버에 저장하고, 선생님 화면은 같은 칸을 미리보기로만 쓴다.
+const SL_BASE_SLOTS = 8;
+const SL_MAX_SLOTS = 16;   // inquiry.py 의 IMAGE_SLOTS['slide'] 와 같아야 한다
+const slImages = {};       // 칸 번호 → 그림 주소
+const slBusy = new Set();  // 올리는 중인 칸
+let slSlotCount = SL_BASE_SLOTS;
+let slSelected = 0;        // 붙여넣을 칸. 0이면 첫 빈 칸
+let slPickSlot = 0;
+
+function slSelect(n) {
+  slSelected = n;
+  [...document.getElementById('slGallery').children].forEach((box, i) => box.classList.toggle('selected', i + 1 === n));
+}
+
+function slPick(n) {
+  slPickSlot = n;
+  document.getElementById('slFileInput').click();
+}
+
+function slButton(text, parent, onClick) {
+  const button = rpEl('button', text, parent);
+  button.type = 'button';
+  button.className = 'tp-clear-btn';
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function slRenderGallery() {
+  const grid = document.getElementById('slGallery');
+  grid.textContent = '';
+  for (let n = 1; n <= slSlotCount; n++) {
+    const box = rpEl('div', '', grid);
+    box.className = n === slSelected ? 'sl-slot selected' : 'sl-slot';
+    box.tabIndex = 0;
+    box.addEventListener('click', () => slSelect(n));
+    rpEl('div', `슬라이드 ${n}`, box).className = 'tp-field-label';
+    const frame = rpEl('div', '', box);
+    frame.className = 'sl-frame';
+    if (slBusy.has(n)) frame.textContent = '올리는 중…';
+    else if (slImages[n]) {
+      const img = rpEl('img', '', frame);
+      img.src = slImages[n];
+      img.alt = `슬라이드 ${n} 이미지`;
+    } else frame.textContent = '비어 있어요';
+    const actions = rpEl('div', '', box);
+    actions.className = 'sl-actions';
+    slButton('📁 파일 선택', actions, () => slPick(n));
+    slButton('📋 붙여넣기', actions, () => slPasteInto(n));
+    if (slImages[n]) slButton('빼기', actions, () => slRemove(n));
+    actions.querySelectorAll('button').forEach(b => { b.disabled = slBusy.has(n); });
+  }
+  document.getElementById('slMore').disabled = slSlotCount >= SL_MAX_SLOTS;
+}
+
+// 첫 장은 고른 칸(있던 그림은 바뀜)에, 나머지는 빈 칸에 차례로 넣는다.
+async function slAddFiles(files, first) {
+  const images = [...files].filter(f => f.type.startsWith('image/'));
+  if (!images.length) return;
+  const targets = first && !slBusy.has(first) ? [first] : [];
+  for (let n = 1; n <= SL_MAX_SLOTS && targets.length < images.length; n++) {
+    if (!slImages[n] && !slBusy.has(n) && !targets.includes(n)) targets.push(n);
+  }
+  if (targets.length < images.length) tpShowToast(`슬라이드 이미지는 ${SL_MAX_SLOTS}장까지 올릴 수 있어요.`);
+  if (!targets.length) return;
+  targets.forEach(n => slBusy.add(n));
+  slSlotCount = Math.max(slSlotCount, ...targets);
+  slSelected = 0;
+  slRenderGallery();
+  for (const [i, n] of targets.entries()) {
+    const url = TP_BOOT ? await tpUploadImage('slide', n, images[i]) : URL.createObjectURL(images[i]);
+    if (url) slImages[n] = url;
+    slBusy.delete(n);
+    slRenderGallery();
+  }
+}
+
+async function slPasteInto(n) {
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type) {
+        slAddFiles([new File([await item.getType(type)], 'paste', { type })], n);
+        return;
+      }
+    }
+    tpShowToast('복사한 이미지가 없어요. 이미지를 먼저 복사해 주세요.');
+  } catch (e) {   // 브라우저가 클립보드 읽기를 막으면 단축키로 안내
+    slSelect(n);
+    tpShowToast('이 칸이 선택됐어요. Ctrl+V를 눌러 붙여넣으세요.');
+  }
+}
+
+async function slRemove(n) {
+  if (TP_BOOT && !(await tpDeleteImage('slide', n))) return;
+  delete slImages[n];
+  slRenderGallery();
+}
+
+function slBuildGallery() {
+  if (!document.getElementById('slGallery')) return;
+  (TP_BOOT?.images || []).filter(i => i.kind === 'slide').forEach(({ slot, url }) => {
+    slImages[slot] = url;
+    slSlotCount = Math.max(slSlotCount, slot);
+  });
+  const input = document.getElementById('slFileInput');
+  input.addEventListener('change', () => {
+    slAddFiles([...input.files], slPickSlot);
+    input.value = '';
+  });
+  document.getElementById('slMany').addEventListener('click', () => slPick(0));
+  document.getElementById('slMore').addEventListener('click', () => {
+    slSlotCount = Math.min(SL_MAX_SLOTS, slSlotCount + 1);
+    slRenderGallery();
+  });
+  document.addEventListener('paste', e => {
+    if (document.getElementById('viewSlides').hidden) return;
+    const files = [...e.clipboardData.files].filter(f => f.type.startsWith('image/'));
+    // 글 칸에 글을 붙여넣을 때는 그대로 둔다
+    if (!files.length || (e.target.closest?.('textarea, input') && e.clipboardData.getData('text/plain'))) return;
+    e.preventDefault();
+    slAddFiles(files, slSelected);
+  });
+  slRenderGallery();
+}
+
+// 발표자료 디자인. [버튼 이름, 프롬프트에 넣을 설명]
+const SL_STYLES = [
+  ['깔끔한 학술형', '장식이 적고 깔끔한 학술 발표 스타일, 흰 배경, 단순한 선 아이콘'],
+  ['과학 탐구 노트', '모눈종이 탐구 노트 스타일, 손그림 느낌의 아이콘과 메모지, 테이프 장식'],
+  ['귀여운 일러스트', '둥근 도형과 귀여운 벡터 일러스트가 있는 밝고 친근한 스타일'],
+  ['미래형 테크', '어두운 배경에 빛나는 선과 도형을 쓴 미래 기술 스타일'],
+  ['자연·친환경', '나뭇잎과 부드러운 곡선을 쓴 자연 친화 스타일']
+];
+const SL_COLORS = [
+  ['파랑', '파란색 계열(진한 파랑 #1F4E9A, 하늘색 #3FA9F5)'],
+  ['초록', '초록색 계열(진한 초록 #1F6B45, 연두색 #8CCB5E)'],
+  ['보라', '보라색 계열(진한 보라 #4B2E9A, 연보라 #8C6BFA)'],
+  ['주황', '주황색 계열(진한 주황 #C4561A, 살구색 #FFB36B)'],
+  ['흑백+노랑', '검정과 흰색 바탕에 노란색(#FFC93C) 강조']
+];
+const SL_LAYOUTS = [
+  '표지. 탐구주제를 가장 크게 가운데에 두고, 아래에 이름과 교과·단원, 옆에 주제와 어울리는 그림',
+  '수업 내용 → 궁금했던 점 → 탐구동기가 화살표로 이어지고, 마지막의 핵심 탐구질문을 강조 상자로',
+  '탐구 진행과정을 번호가 붙은 단계 흐름도로 보여 주고, 탐구방법은 아이콘과 함께',
+  '사용한 프롬프트는 말풍선으로, AI가 도움을 준 부분과 검증·수정한 내용은 좌우 두 칸으로',
+  '중요한 발견이 눈에 띄도록 내용별 카드로 나누어 배치',
+  '적어 준 결과를 큰 표나 그래프로 시각화하고, 아래에 자료 해석을 한 줄로',
+  '탐구질문에 대한 답을 크게 강조하고, 후속 탐구질문은 따로 상자에 넣어 마무리 느낌으로'
+];
+const slDesign = { style: 0, color: 0 };
+
+function slRenderDesign() {
+  [['slStyleBtns', SL_STYLES, 'style'], ['slColorBtns', SL_COLORS, 'color']].forEach(([id, list, key]) => {
+    tpButtons(id, list.map(([name], i) => [i, name]), slDesign[key], 'tp-choice-btn', i => {
+      slDesign[key] = i;
+      slRenderDesign();
+      slRefresh();
+    });
+  });
+}
+
+function slFilled(s) {
+  return SL_SLIDES[s][1].map((name, f) => [name, tpVal(`sl${s}_${f}`)]).filter(([, value]) => value);
+}
+
+// 모든 슬라이드에 똑같이 들어가는 디자인 설명
+function slDesignLines(pageNumber) {
+  const topic = tpVal('sl0_0') || tpVal('rpTopic') || tpVal('tpMyTopic') || tpVal('tpTopic');
+  const extra = tpVal('slExtra');
+  return [
+    '[공통 디자인] 모든 슬라이드에 똑같이 적용',
+    '- 크기: 16:9 가로',
+    `- 스타일: ${SL_STYLES[slDesign.style][1]}`,
+    `- 색상: ${SL_COLORS[slDesign.color][1]}`,
+    '- 글꼴: 제목은 굵은 고딕체, 본문은 읽기 쉬운 고딕체',
+    `- 배치: 왼쪽 위에 큰 제목, 오른쪽 위에 ${pageNumber}, 여백은 넉넉하게`,
+    extra ? `- 추가 요청: ${extra}` : null,
+    topic ? `- 발표 전체 주제: ${topic}` : null
+  ].filter(line => line !== null);
+}
+
+function slBlock(s) {
+  const content = slFilled(s)
+    .map(([name, value]) => `  · ${name}: ${value.replace(/\n/g, '\n    ')}`).join('\n');
+  return [
+    `[슬라이드 ${s + 1}] 제목: "${SL_SLIDES[s][0]}"`,
+    `- 화면 구성: ${SL_LAYOUTS[s]}`,
+    '- 들어갈 내용:',
+    content
+  ];
+}
+
+const SL_RULES = [
+  '[꼭 지킬 것]',
+  '- 한글은 맞춤법에 맞게 또렷하게 써 줘. 글이 길면 뜻을 바꾸지 말고 짧게 줄여 줘.',
+  '- 위에 적지 않은 사실, 숫자, 그래프 값, 출처는 지어내지 마.'
+];
+
+function slPrompt(s) {
+  return [
+    '발표용 PPT 슬라이드 이미지를 딱 1장 만들어 줘.',
+    '',
+    ...slDesignLines(`"${s + 1} / ${SL_SLIDES.length}"`),
+    '',
+    ...slBlock(s),
+    '',
+    ...SL_RULES
+  ].join('\n');
+}
+
+// 내용을 적은 슬라이드 번호(0부터)
+function slWritten() {
+  return SL_SLIDES.map((slide, s) => s).filter(s => slFilled(s).length);
+}
+
+function slAllPrompt() {
+  const written = slWritten();
+  return [
+    `발표용 PPT 슬라이드 이미지를 모두 ${written.length}장 만들어 줘.`,
+    '- 슬라이드마다 따로 된 이미지 1장씩 만들고, 여러 장을 한 그림에 모아 붙이지 마.',
+    '- 아래 순서대로 만들어 줘. 한 번에 다 만들 수 없으면 한 장씩 만들고, 내가 "다음"이라고 하면 이어서 만들어 줘.',
+    '',
+    ...slDesignLines(`각 슬라이드의 번호 / ${SL_SLIDES.length}`),
+    '',
+    ...written.flatMap(s => [...slBlock(s), '']),
+    ...SL_RULES
+  ].join('\n');
+}
+
+// 비어 있는 슬라이드는 프롬프트에서 빠지므로 알려 준다
+function slRenderAll() {
+  const written = slWritten();
+  const missing = SL_SLIDES.map((slide, s) => s + 1).filter(n => !written.includes(n - 1));
+  document.getElementById('slAllNote').textContent = missing.length
+    ? `내용이 없는 슬라이드(${missing.join(', ')}번)는 빠졌어요.` : `슬라이드 ${written.length}장이 모두 들어갔어요.`;
+  document.getElementById('slAllBox').textContent = slAllPrompt();
+}
+
+function slShowAll() {
+  if (!slWritten().length) { tpShowToast('슬라이드에 넣을 내용을 먼저 적어 주세요!'); return; }
+  slRenderAll();
+  document.getElementById('slAllResult').classList.remove('hidden');
+}
+
+function slShowPrompt(s) {
+  if (!slFilled(s).length) { tpShowToast('이 슬라이드에 넣을 내용을 먼저 적어 주세요!'); return; }
+  const result = document.getElementById(`slResult${s}`);
+  result.querySelector('.tp-prompt-box').textContent = slPrompt(s);
+  result.classList.remove('hidden');
+}
+
+// 이미 만들어 둔 프롬프트는 내용·디자인이 바뀌면 따라 바뀐다. 내용이 다 지워지면 감춘다.
+function slRefresh() {
+  SL_SLIDES.forEach((slide, s) => {
+    const result = document.getElementById(`slResult${s}`);
+    if (result.classList.contains('hidden')) return;
+    if (slFilled(s).length) result.querySelector('.tp-prompt-box').textContent = slPrompt(s);
+    else result.classList.add('hidden');
+  });
+  const all = document.getElementById('slAllResult');
+  if (all.classList.contains('hidden')) return;
+  if (slWritten().length) slRenderAll();
+  else all.classList.add('hidden');
+}
+
+document.getElementById('viewSlides').addEventListener('input', slRefresh);
+
+function slImport() {
+  const used = rpSheetUsed();
+  const s = used ? rpSheetUnit() : { course: '', unit: '', concept: '' };
+  const subject = tpVal('rpSubject') || s.course;
+  const unit = tpVal('rpUnit') || s.unit;
+  const sources = [1, 2, 3]
+    .map(i => [tpVal(`rpLearn${i}`), tpVal(`rpFrom${i}`)])
+    .filter(([learn]) => learn)
+    .map(([learn, from]) => from ? `${learn} (출처: ${from})` : learn).join('\n');
+  const changed = tpVal('tpAiTopic') && tpVal('tpMyTopic')
+    ? `AI가 제안한 주제: ${tpVal('tpAiTopic')}\n내가 수정한 주제: ${tpVal('tpMyTopic')}` : '';
+  const values = [
+    [tpVal('rpTopic') || tpVal('tpMyTopic') || tpVal('tpTopic'), tpVal('rpName'), [subject, unit].filter(Boolean).join(' · ')],
+    [tpVal('rpConcept') || s.concept, tpVal('tpCuriosity'), tpVal('rpMotive') || tpVal('tpReason'), tpVal('tpQuestion')],
+    [rpMethodList(), ''],
+    [tpCraftText() || tpVal('tpStep1Question'), tpVal('tpStep1Interesting'), changed],
+    [tpVal('rpContent'), sources, ''],
+    [tpVal('rpResult'), ''],
+    ['', tpVal('rpConclusion'), '', tpVal('rpNewQ')]
+  ];
+  let filled = 0;
+  values.forEach((fields, i) => fields.forEach((value, f) => {
+    const el = document.getElementById(`sl${i}_${f}`);
+    if (value && !el.value.trim()) { el.value = value; filled++; }
+  }));
+  slRefresh();
+  tpShowToast(filled ? '작성한 내용을 가져왔어요!' : '새로 가져올 내용이 없어요.');
+}
+
+function slCopy() {
+  const blocks = SL_SLIDES.map(([title, fields], s) =>
+    `[슬라이드 ${s + 1}] ${title}\n` + fields.map((name, f) => `- ${name}: ${tpVal(`sl${s}_${f}`)}`).join('\n'));
+  tpCopyText(blocks.join('\n\n'));
+}
+
+rpBuildChecks('rpMethods', RP_METHODS);
+rpBuildChecks('rpVerify', RP_VERIFY);
+slBuild();
+slBuildGallery();
+slRenderDesign();
+if (TP_BOOT) {
+  rpPhotos = TP_BOOT.images.filter(i => i.kind === 'result').map(({ slot, url }) => ({ slot, url }));
+  rpRenderThumbs();
+}
+</script>

@@ -1,0 +1,37 @@
+{% extends "arcade/base.html" %}
+
+{% block title %}특강 입장 - MEDULAB{% endblock %}
+
+{% block extra_css %}
+<style>
+    .lec-box { max-width: 440px; margin: 40px auto 60px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 22px; padding: 34px 28px; }
+    .lec-box h1 { font-size: 26px; margin: 0 0 8px; color: var(--text-primary); text-align: center; }
+    .lec-box > p { text-align: center; color: var(--text-secondary); margin: 0 0 22px; line-height: 1.6; }
+    .lec-box label { display: block; font-weight: 800; font-size: 14px; color: var(--text-primary); margin: 14px 0 6px; }
+    .lec-box input { width: 100%; box-sizing: border-box; padding: 14px; border-radius: 12px; border: 1.5px solid #94a3b8; background: #fff; color: #0f172a; font-size: 17px; }
+    .lec-help { margin-top: 6px; font-size: 13px; color: var(--text-secondary); }
+    .lec-box button { width: 100%; margin-top: 22px; padding: 15px; border: none; border-radius: 12px; background: #2563eb; color: #fff; font-size: 17px; font-weight: 800; cursor: pointer; }
+    .lec-error { background: #fee2e2; color: #b91c1c; border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; font-weight: 700; line-height: 1.55; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lec-box">
+    <h1>🎟️ 특강 입장</h1>
+    <p>회원가입 없이, 선생님이 알려준 코드로 들어와요.</p>
+    {% if error %}<div class="lec-error">{{ error }}</div>{% endif %}
+    {% for message in messages %}<div class="lec-error">{{ message }}</div>{% endfor %}
+    <form method="post" autocomplete="off">
+        {% csrf_token %}
+        <label for="lecCode">입장 코드</label>
+        <input id="lecCode" name="code" value="{{ code }}" maxlength="60" placeholder="예: 이리공업고 1조" required {% if not code %}autofocus{% endif %}>
+        <label for="lecNo">학년반번호</label>
+        <input id="lecNo" name="student_no" value="{{ student_no }}" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="예: 2101" title="숫자 4자리 (2학년 1반 1번 → 2101)" required {% if code %}autofocus{% endif %}>
+        <div class="lec-help">2학년 1반 1번 → <b>2101</b> (학년 1자리 + 반 1자리 + 번호 2자리)</div>
+        <label for="lecName">이름</label>
+        <input id="lecName" name="name" value="{{ name }}" maxlength="20" placeholder="예: 홍길동" required>
+        <button type="submit">입장하기</button>
+    </form>
+    <p style="margin:18px 0 0;font-size:13px;">다시 들어올 때 <b>같은 코드, 학년반번호, 이름</b>을 적으면 이어서 할 수 있어요.</p>
+</div>
+{% endblock %}

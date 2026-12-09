@@ -4,6 +4,15 @@ tools: 이미 만들어져 있는 AI 프롬프트 도구(AI_PROMPT_CARDS의 key)
        비어 있으면 '준비 중' 카드로 표시된다. 도구가 새로 만들어지면 여기에 key만 추가하면 된다.
 """
 
+# 20선과 함께 같은 그리드에서 드래그 정렬되는 강조 캠프/특별 프로그램. no=0으로 예약.
+FEATURED_PROGRAM = {
+    'no': 0, 'featured': True,
+    'title': 'AI로 발견하는 광주 미래직업 지역문제 해결캠프', 'tag': '캠프', 'icon': '🏕️',
+    'grades': '중·고', 'duration': '90분~2시간',
+    'desc': '광주 지역의 문제를 AI로 분석하고, 나의 미래직업과 연결지어 해결 아이디어를 기획하는 캠프 프로그램입니다.',
+    'tools': ['gwangju_view', 'local_problem_finder', 'self_exploration', 'camp_planner', 'ai_website_builder'],
+}
+
 AI_PROGRAMS = [
     {'no': 1, 'title': '생성형 AI 체험', 'tag': 'AI 기초', 'icon': '💡', 'grades': '초·중·고', 'duration': '90분~2시간',
      'desc': 'ChatGPT, Gemini와 함께 생성형 AI의 원리를 이해하고 다양한 질문과 활용을 체험합니다.', 'tools': ['ai_explorer']},
@@ -50,4 +59,10 @@ AI_PROGRAMS = [
      'desc': '희망 직업을 선정하고 AI 면접관과 모의 면접을 진행하여 자기소개와 피드백을 받아봅니다.', 'tools': ['ai_career_interview']},
     {'no': 20, 'title': 'AI 로봇 프로젝트', 'tag': '로봇·융합', 'icon': '🤖', 'grades': '초·중·고', 'duration': '2~6시간',
      'desc': '로봇의 구조와 센서를 이해하고 AI와 결합된 로봇 프로젝트를 직접 체험합니다.', 'tools': ['ai_robot_project']},
+    {'no': 21, 'title': 'AI 활용 머그컵 만들기', 'tag': '굿즈 제작', 'icon': '☕', 'grades': '유아~성인', 'duration': '60분~90분',
+     'desc': '대상에 맞게 그리고 싶은 그림을 정하면 AI가 머그컵(200×90mm) 인쇄용 이미지 생성 프롬프트를 만들어 줍니다.',
+     'tools': ['mug_cup_maker']},
+    {'no': 22, 'title': 'AI활용 교과연계탐구', 'tag': '교과 탐구', 'icon': '📚', 'grades': '중·고', 'duration': '4차시',
+     'desc': '관심 교과에서 질문을 찾고 AI 답변을 비교·검증하며 나만의 탐구주제, 탐구보고서, 발표자료를 완성합니다.',
+     'tools': ['subject_inquiry']},
 ]

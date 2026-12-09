@@ -4,8 +4,22 @@
 
 {% block extra_css %}
 <style>
-.fi { width:100%; padding:10px; border-radius:8px; background:rgba(255,255,255,0.05); color:white; border:1px solid rgba(255,255,255,0.1); font-size:14px; }
-.fi:focus { outline:none; border-color:rgba(59,130,246,0.5); }
+.fi { width:100%; padding:12px 14px; border-radius:10px; background:#fff; color:#1f2937; border:1px solid #c7cbe0; font-size:14px; }
+.fi::placeholder { color:#9ca3af; }
+.fi:focus { outline:none; border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,0.15); }
+.cancel-modal { display:none; position:fixed; inset:0; z-index:1000; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:20px; }
+.cancel-modal.show { display:flex; }
+.cancel-modal-box { width:100%; max-width:380px; background:#fff; border-radius:20px; padding:30px 26px 22px; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.3); animation:cmPop .18s ease; }
+@keyframes cmPop { from { transform:scale(.94); opacity:0; } to { transform:scale(1); opacity:1; } }
+.cancel-modal-icon { font-size:38px; margin-bottom:10px; }
+.cancel-modal-box h3 { margin:0 0 8px; font-size:18px; font-weight:900; color:#1f2937; }
+.cancel-modal-box p { margin:0 0 22px; font-size:13.5px; line-height:1.6; color:#6b7280; }
+.cancel-modal-actions { display:flex; gap:10px; }
+.cancel-modal-actions button { flex:1; padding:13px; border-radius:12px; font-size:14.5px; font-weight:800; cursor:pointer; border:1px solid #c7cbe0; background:#fff; color:#4b5563; }
+.cancel-modal-actions button.danger { background:#ef4444; border-color:#ef4444; color:#fff; }
+.req-badge, .opt-badge { display:inline-block; margin-left:6px; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:800; vertical-align:middle; }
+.req-badge { background:#fee2e2; color:#b91c1c; }
+.opt-badge { background:#e5e7eb; color:#6b7280; }
 label.fl { display:block; color:var(--text-muted); margin-bottom:7px; font-weight:700; font-size:13px; }
 .fgroup { margin-bottom:22px; }
 
@@ -15,18 +29,18 @@ label.fl { display:block; color:var(--text-muted); margin-bottom:7px; font-weigh
 .type-card {
     background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.12);
     border-radius:12px; padding:12px; text-align:center; font-size:13px; font-weight:700;
-    color:rgba(255,255,255,0.7); transition:all .15s;
+    color:#374151; background:#fff; transition:all .15s;
 }
-.type-item input:checked + .type-card { border-color:#00ffb4; background:rgba(0,255,180,0.08); color:#fff; }
+.type-item input:checked + .type-card { border-color:#00c896; background:#e6fff7; color:#065f46; }
 
-.child-editor { border:1px solid rgba(255,255,255,0.1); border-radius:12px; overflow:hidden; margin-top:6px; }
+.child-editor { border:1px solid #c7cbe0; border-radius:12px; overflow:hidden; margin-top:6px; }
 .child-editor-head { display:grid; grid-template-columns:1fr 130px 1fr 90px 36px; background:rgba(255,255,255,0.05); border-bottom:1px solid rgba(255,255,255,0.08); }
 .child-editor-head span { padding:9px 12px; font-size:12px; font-weight:700; color:var(--text-muted); }
 .child-row { display:grid; grid-template-columns:1fr 130px 1fr 90px 36px; border-bottom:1px solid rgba(255,255,255,0.05); }
 .child-row:last-child { border-bottom:none; }
-.child-row input { width:100%; padding:9px 12px; background:transparent; color:#e0e0e0; border:none; border-right:1px solid rgba(255,255,255,0.05); font-size:13px; outline:none; }
+.child-row input { width:100%; padding:9px 12px; background:#fff; color:#1f2937; border:none; border-right:1px solid #e5e7eb; font-size:13px; outline:none; }
 .child-row-del { display:flex; align-items:center; justify-content:center; background:transparent; border:none; color:rgba(255,80,80,0.5); cursor:pointer; font-size:16px; }
-.child-add-btn { width:100%; padding:9px; background:rgba(255,255,255,0.03); border:none; border-top:1px solid rgba(255,255,255,0.07); color:rgba(255,255,255,0.4); font-size:13px; cursor:pointer; }
+.child-add-btn { width:100%; padding:9px; background:rgba(255,255,255,0.03); border:none; border-top:1px solid rgba(255,255,255,0.07); color:#6b7280; font-size:13px; cursor:pointer; }
 </style>
 {% endblock %}
 
@@ -51,20 +65,25 @@ label.fl { display:block; color:var(--text-muted); margin-bottom:7px; font-weigh
             {% csrf_token %}
 
             <div class="fgroup">
-                <label class="fl">이름 <span style="color:#ef4444;">*</span></label>
+                <label class="fl">이름 <span class="req-badge">필수</span></label>
                 <input type="text" name="real_name" class="fi" value="{{ form.real_name.value|default:'' }}">
             </div>
             <div class="fgroup">
-                <label class="fl">생년월일 <span style="color:#ef4444;">*</span></label>
+                <label class="fl">생년월일 <span class="req-badge">필수</span></label>
                 <input type="text" name="birth_date" class="fi" placeholder="예: 1989.01.16" value="{{ form.birth_date.value|default:'' }}">
             </div>
             <div class="fgroup">
-                <label class="fl">전화번호</label>
+                <label class="fl">이메일 <span class="req-badge">필수</span></label>
+                <input type="email" name="email" class="fi" value="{{ form.email.value|default:'' }}">
+                {% if form.email.errors %}<div style="color:#ef4444; font-size:12px; margin-top:4px;">{{ form.email.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="fgroup">
+                <label class="fl"><span id="phoneLabel">전화번호</span> <span class="req-badge">필수</span></label>
                 <input type="text" name="phone_number" class="fi" value="{{ form.phone_number.value|default:'' }}">
             </div>
 
             <div class="fgroup">
-                <label class="fl">주소</label>
+                <label class="fl">주소 <span class="opt-badge" id="addressBadge">선택</span></label>
                 <div style="display:flex; gap:8px; margin-bottom:8px;">
                     <input type="text" name="address" id="id_address" class="fi" value="{{ form.address.value|default:'' }}" style="flex:1;">
                     <button type="button" id="addressSearchBtn" style="flex:0 0 auto; padding:0 18px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.1); color:#fff; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap;">🔍 주소 검색</button>
@@ -72,12 +91,29 @@ label.fl { display:block; color:var(--text-muted); margin-bottom:7px; font-weigh
                 <input type="text" id="id_address_detail" class="fi" placeholder="상세주소 (동/호수 등)">
             </div>
 
+            <div class="fgroup source-fields">
+                <label class="fl">가입 경로 <span class="req-badge">필수</span></label>
+                <select name="signup_source" id="signupSource" class="fi">
+                    {% for value, label in form.fields.signup_source.choices %}
+                    <option value="{{ value }}" {% if form.signup_source.value == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="signup_source_other" id="signupSourceOther" class="fi" placeholder="가입 경로를 직접 입력해 주세요." value="{{ form.signup_source_other.value|default:'' }}" style="display:none; margin-top:8px;">
+                {% if form.signup_source.errors %}<div style="color:#ef4444; font-size:12px; margin-top:4px;">{{ form.signup_source.errors.0 }}</div>{% endif %}
+                {% if form.signup_source_other.errors %}<div style="color:#ef4444; font-size:12px; margin-top:4px;">{{ form.signup_source_other.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="fgroup source-fields">
+                <label class="fl">가입 사유 <span class="req-badge">필수</span></label>
+                <textarea name="signup_reason" class="fi" rows="3" placeholder="가입하시는 이유를 간단히 적어 주세요.">{{ form.signup_reason.value|default:'' }}</textarea>
+                {% if form.signup_reason.errors %}<div style="color:#ef4444; font-size:12px; margin-top:4px;">{{ form.signup_reason.errors.0 }}</div>{% endif %}
+            </div>
+
             <div class="fgroup">
-                <label class="fl">회원 유형 <span style="color:#ef4444;">*</span></label>
+                <label class="fl">회원 유형 <span class="req-badge">필수</span></label>
                 <div class="type-grid">
                     {% for value, label in form.fields.user_type.choices %}
                     <label class="type-item">
-                        <input type="radio" name="user_type" value="{{ value }}" {% if form.user_type.value|default:'general' == value %}checked{% endif %}>
+                        <input type="radio" name="user_type" value="{{ value }}" {% if form.user_type.value|default:'general' == value or form.fields.user_type.choices|length == 1 %}checked{% endif %}>
                         <div class="type-card">{{ label }}</div>
                     </label>
                     {% endfor %}
@@ -85,17 +121,33 @@ label.fl { display:block; color:var(--text-muted); margin-bottom:7px; font-weigh
             </div>
 
             <div class="fgroup" id="parentExtraFields" style="display:none;">
-                <label class="fl">👶 자녀 정보 <span style="color:#ef4444;">*</span></label>
+                <label class="fl">👶 자녀 정보 <span class="req-badge">필수</span></label>
                 <input type="hidden" name="children_info" id="id_children_info" value="{{ form.children_info.value|default:'[]' }}">
                 <div class="child-editor" id="childEditor">
-                    <div class="child-editor-head"><span>이름 *</span><span>생년월일 *</span><span>학교</span><span>학년</span><span></span></div>
+                    <div class="child-editor-head"><span>이름 (필수)</span><span>생년월일 (필수)</span><span>학교 (선택)</span><span>학년 (선택)</span><span></span></div>
                     <div id="childRows"></div>
                 </div>
                 <button type="button" class="child-add-btn" id="childAddBtn">＋ 자녀 추가</button>
             </div>
 
-            <button type="submit" onclick="syncChildJSON()" style="width:100%; margin-top:18px; border:none; border-radius:14px; padding:14px; background:linear-gradient(135deg,#00ffb4,#3b82f6); color:#03140e; font-weight:900; font-size:15px; cursor:pointer;">완료</button>
+            <div style="display:flex; gap:10px; margin-top:18px;">
+                <button type="button" id="onboardCancelBtn" style="flex:1; border:1px solid #c7cbe0; border-radius:14px; padding:14px; background:#fff; color:#6b7280; font-weight:800; font-size:15px; cursor:pointer;">가입 취소</button>
+                <button type="submit" onclick="syncChildJSON()" style="flex:2; border:none; border-radius:14px; padding:14px; background:linear-gradient(135deg,#00ffb4,#3b82f6); color:#03140e; font-weight:900; font-size:15px; cursor:pointer;">완료</button>
+            </div>
         </form>
+        <form method="post" action="{% url 'social_onboarding_cancel' %}" id="onboardCancelForm" style="display:none;">{% csrf_token %}</form>
+    </div>
+</div>
+
+<div class="cancel-modal" id="cancelModal" onclick="if(event.target===this) closeCancelModal();">
+    <div class="cancel-modal-box" role="dialog" aria-modal="true" aria-labelledby="cancelModalTitle">
+        <div class="cancel-modal-icon">👋</div>
+        <h3 id="cancelModalTitle">가입을 취소할까요?</h3>
+        <p>입력한 내용은 저장되지 않고, 가입 중이던 계정이 삭제돼요.<br>언제든 다시 가입할 수 있어요.</p>
+        <div class="cancel-modal-actions">
+            <button type="button" onclick="closeCancelModal()">계속 입력하기</button>
+            <button type="button" class="danger" onclick="document.getElementById('onboardCancelForm').submit()">가입 취소</button>
+        </div>
     </div>
 </div>
 
@@ -174,17 +226,32 @@ document.getElementById('onboardForm').addEventListener('submit', combineAddress
 
 function toggleParentFields() {
     const checked = document.querySelector('input[name="user_type"]:checked');
-    if (checked && checked.value === 'medulab_parent') {
-        parentExtraFields.style.display = 'block';
-    } else {
-        parentExtraFields.style.display = 'none';
-    }
+    const isParentPhone = !!checked && (checked.value === 'parent' || checked.value === 'medulab_parent');
+    document.querySelectorAll('.source-fields').forEach(g => { g.style.display = (checked && checked.value === 'medulab_member') ? 'none' : ''; });
+    document.getElementById('phoneLabel').textContent = isParentPhone ? '학부모 전화번호' : '전화번호';
+    parentExtraFields.style.display = isParentPhone ? 'block' : 'none';
+    const addressBadge = document.getElementById('addressBadge');
+    const addressRequired = !!checked && checked.value === 'medulab_parent';
+    addressBadge.textContent = addressRequired ? '필수' : '선택';
+    addressBadge.className = addressRequired ? 'req-badge' : 'opt-badge';
 }
 
 document.querySelectorAll('input[name="user_type"]').forEach(r => r.addEventListener('change', toggleParentFields));
 document.getElementById('onboardForm').addEventListener('submit', syncChildJSON);
 
+function closeCancelModal() { document.getElementById('cancelModal').classList.remove('show'); }
+document.getElementById('onboardCancelBtn').addEventListener('click', function() {
+    document.getElementById('cancelModal').classList.add('show');
+});
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeCancelModal(); });
+
 loadChildJSON();
 toggleParentFields();
+
+const signupSource = document.getElementById('signupSource');
+const signupSourceOther = document.getElementById('signupSourceOther');
+function toggleSourceOther() { signupSourceOther.style.display = signupSource.value === 'other' ? 'block' : 'none'; }
+signupSource.addEventListener('change', toggleSourceOther);
+toggleSourceOther();
 </script>
 {% endblock %}

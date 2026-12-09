@@ -1,0 +1,44 @@
+{% extends 'arcade/base.html' %}
+{% load humanize %}
+
+{% block title %}특강 프로그램 - 메듀랩{% endblock %}
+
+{% block extra_css %}{% include 'arcade/special/_style.html' %}{% endblock %}
+
+{% block content %}
+<div class="sp-wrap wide">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+        <h1 class="sp-title" style="margin:0;">🎤 특강 프로그램</h1>
+        {% if user.is_staff %}
+        <div style="display:flex; gap:8px;">
+            <a href="{% url 'special_admin_create' %}" class="sp-btn" style="padding:10px 16px; font-size:13.5px;">+ 특강 추가</a>
+            <a href="{% url 'special_admin_list' %}" class="sp-btn ghost" style="padding:10px 16px; font-size:13.5px;">신청 현황 · 관리</a>
+        </div>
+        {% endif %}
+    </div>
+    <p class="sp-sub">메듀랩에서 열리는 특별한 특강이에요. 마음에 드는 특강을 골라 예약 신청해 보세요. <a href="{% url 'special_lookup' %}" style="font-weight:800; white-space:nowrap;">🔎 내 예약 조회</a></p>
+
+    {% if user.is_authenticated and coupon %}
+    <div class="sp-notice good">🎟️ <b>특강 1회 무료 참여 쿠폰</b>을 가지고 계세요! 신청할 때 쿠폰을 사용할 수 있어요.</div>
+    {% elif not user.is_authenticated %}
+    <div class="sp-notice info">회원가입 없이도 신청할 수 있어요. 회원가입하시면 <b>특강 1회 무료 참여 쿠폰</b>을 드려요. <a href="{% url 'signup' %}" style="font-weight:800;">회원가입 →</a></div>
+    {% endif %}
+
+    <div class="sp-grid">
+        {% for lecture in upcoming %}
+        {% include 'arcade/special/_card.html' with past=False %}
+        {% empty %}
+        <div class="sp-card" style="grid-column: 1 / -1; text-align:center; color:var(--text-muted);">지금 모집 중인 특강이 없어요. 새로운 특강이 열리면 이곳에 안내해 드릴게요.</div>
+        {% endfor %}
+    </div>
+
+    {% if past %}
+    <h2 style="margin:36px 0 12px; font-size:16px; color:var(--text-secondary);">지난 특강</h2>
+    <div class="sp-grid">
+        {% for lecture in past %}
+        {% include 'arcade/special/_card.html' with past=True %}
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

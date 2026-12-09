@@ -1,0 +1,227 @@
+{% comment %}
+납부 관리 - '결제금액'을 눌러 여는 결제금액 수정 모달 (미납 청구서만).
+수업비 / 전월 결석 차감(+전월 미리 차감) / 기본할인 / 추가할인 / 최종 결제금액을 고칠 수 있다.
+필요한 context: am_discount_types
+{% endcomment %}
+{% include 'arcade/admin/_invoice_disc_js.html' %}
+<style>
+.amount-btn { background:none; border:none; padding:0; cursor:pointer; font:inherit; display:inline-flex; align-items:center; gap:5px; text-align:left; }
+.amount-btn:hover .amount-final { text-decoration:underline; }
+.amount-edit-icon { font-size:11px; color:var(--text-muted); }
+.am-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:100; align-items:center; justify-content:center; padding:20px; }
+.am-overlay.show { display:flex; }
+.am-box { background:var(--bg-card); border:1px solid var(--border); border-radius:18px; padding:26px 26px 0; max-width:440px; width:100%; box-sizing:border-box; position:relative; max-height:92vh; overflow-y:auto; overscroll-behavior:contain; }
+.am-close { position:absolute; top:14px; right:16px; background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer; line-height:1; }
+.am-close:hover { color:#fff; }
+.am-box h3 { font-size:15px; font-weight:800; color:#fff; margin:0 0 4px; }
+.am-sub { font-size:12.5px; color:var(--text-muted); margin-bottom:14px; }
+.am-fee { display:flex; justify-content:space-between; font-size:13px; padding:8px 12px; border:1px dashed var(--border); border-radius:12px; margin-bottom:10px; }
+.am-abs { padding:10px 12px; border:1px dashed rgba(217,119,6,0.55); border-radius:12px; background:rgba(245,158,11,0.06); margin-bottom:10px; }
+.am-abs-title { font-size:12.5px; font-weight:800; margin-bottom:8px; }
+.am-abs-title small { font-weight:500; font-size:11.5px; color:var(--text-muted); }
+.am-abs-calc { font-size:12px; line-height:1.6; color:var(--text-muted); margin-top:7px; }
+.am-abs-calc button { border:none; background:rgba(16,185,129,0.15); color:#6ee7b7; border-radius:7px; padding:2px 8px; font-size:11.5px; font-weight:800; cursor:pointer; margin-left:4px; }
+.am-in { width:100%; box-sizing:border-box; height:40px; padding:0 12px; border-radius:10px; border:1px solid var(--border); background:rgba(255,255,255,0.06); color:var(--text-primary, #fff); font-size:14px; font-family:inherit; }
+.am-in:disabled { opacity:.6; }
+.am-check { display:flex; align-items:center; gap:8px; margin-top:9px; font-size:13px; font-weight:700; cursor:pointer; }
+.am-check input { width:17px; height:17px; }
+.am-field label { display:block; font-size:11.5px; font-weight:700; color:var(--text-muted); margin-bottom:5px; }
+.am-total { height:46px; font-size:17px; font-weight:900; }
+.am-hint { font-size:12px; line-height:1.6; color:var(--text-muted); margin-top:8px; }
+.am-hint.warn { color:#d97706; }
+.am-msg { margin-top:10px; font-size:13px; font-weight:700; min-height:18px; }
+.am-msg.err { color:#ef4444; } .am-msg.ok { color:var(--accent-green); }
+.am-btns { display:flex; gap:10px; position:sticky; bottom:0; margin:14px -26px 0; padding:12px 26px 18px; background:var(--bg-card); border-top:1px solid var(--border); z-index:2; }
+.am-btn { flex:1; height:42px; border:none; border-radius:10px; font-weight:800; font-size:14px; cursor:pointer; font-family:inherit; }
+.am-btn.go { background:var(--accent-green); color:#03140e; }
+.am-btn.go:disabled { opacity:.5; cursor:not-allowed; }
+.am-btn.cancel { background:rgba(120,120,160,0.14); color:var(--text-secondary); }
+</style>
+
+<div class="am-overlay" id="amOverlay" onclick="if(event.target===this) closeAmountModal();">
+    <div class="am-box">
+        <button type="button" class="am-close" onclick="closeAmountModal()">✕</button>
+        <h3>💳 결제금액 수정</h3>
+        {% csrf_token %}
+        <div class="am-sub" id="amSub"></div>
+
+        <div class="am-fee"><span>수업비</span><strong id="amFee">-</strong></div>
+
+        {% include 'arcade/admin/_invoice_disc_box.html' with p='am' %}
+
+        <div class="am-abs">
+            <div class="am-abs-title">전월 결석 차감 <small id="amAbsInfo"></small></div>
+            <input type="number" id="amAbs" class="am-in" min="0" step="1" inputmode="numeric" placeholder="전월 차감액(원)">
+            <div class="am-abs-calc" id="amAbsCalc"></div>
+            <label class="am-check"><input type="checkbox" id="amPre"> 전월 미리 차감 <small style="font-weight:500; color:var(--text-muted);">(이번 청구서에서는 0원으로 차감)</small></label>
+        </div>
+
+        <div class="am-field">
+            <label for="amAmount">결제금액(원) <span style="font-weight:500;">· 위 내용으로 자동 계산돼요. 필요하면 직접 고칠 수 있어요</span></label>
+            <input type="number" id="amAmount" class="am-in am-total" min="0" step="1" inputmode="numeric" onkeydown="if(event.key==='Enter') saveAmount();">
+        </div>
+        <div class="am-hint warn" id="amWarn" style="display:none;"></div>
+        <div class="am-hint">이미 학부모에게 안내한 금액이 있다면 다시 안내해 주세요.</div>
+        <div class="am-msg" id="amMsg"></div>
+        <div class="am-btns">
+            <button type="button" class="am-btn cancel" onclick="closeAmountModal()">닫기</button>
+            <button type="button" class="am-btn go" id="amSave" onclick="saveAmount()">수정 저장</button>
+        </div>
+    </div>
+</div>
+
+{{ am_discount_types|json_script:"amTypesData" }}
+<script>
+(function () {
+    var TYPES = JSON.parse(document.getElementById('amTypesData').textContent);
+    var current = null;
+    var restoreAbs = 0;
+    var $ = function (id) { return document.getElementById(id); };
+    var won = function (n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; };
+    function say(text, kind) { var m = $('amMsg'); m.textContent = text || ''; m.className = 'am-msg' + (kind ? ' ' + kind : ''); }
+    function csrf() { var el = document.querySelector('#amOverlay input[name=csrfmiddlewaretoken]'); return el ? el.value : ''; }
+
+    // 전월 결석 차감액: '전월 미리 차감'이면 0원
+    function absValue() {
+        if ($('amPre').checked) return 0;
+        return Math.max(0, Math.min(parseInt($('amAbs').value, 10) || 0, current ? current.base : 0));
+    }
+
+    var editor = DiscEditor('am', function () { return TYPES; }, function (r) {
+        $('amAmount').value = r.total;
+        updateWarn();
+    });
+
+    function recalc() {
+        editor.setCtx(current.base, absValue());
+        editor.refresh();   // 금액 칸을 새로 계산된 값으로 채운다
+        renderAbsCalc();
+    }
+
+    // 결석 1회 차감액 = (수업비 - 기본할인) ÷ 월 출석 횟수   예) (140,000 - 5,000) ÷ 4 = 33,750원
+    function baseDiscount() {
+        return Math.max(0, Math.min(parseInt($('amBaseAmt').value, 10) || 0, current ? current.base : 0));
+    }
+    function perSession() {
+        return current && current.sessions ? Math.floor(Math.max(current.base - baseDiscount(), 0) / current.sessions) : 0;
+    }
+    function autoAbs() {
+        return Math.min(perSession() * deducted(), Math.max(current.base - baseDiscount(), 0));
+    }
+    // 차감하는 결석 횟수: 반 종류별 상한까지
+    function deducted() {
+        if (!current) return 0;
+        return current.limit === null ? current.absCount : Math.min(current.absCount, current.limit);
+    }
+    function renderAbsCalc() {
+        var box = $('amAbsCalc');
+        if (!current) { box.textContent = ''; return; }
+        var auto = autoAbs();
+        renderAbsInfo(box, { attendance: current.attendance, fee: current.base, discount: baseDiscount(), sessions: current.sessions,
+            count: current.absCount, limit: current.limit, per: perSession(), auto: auto });
+        if (!current.absCount) return;
+        if (!$('amPre').checked && absValue() !== auto) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = '자동 계산 ' + won(auto) + ' 적용';
+            b.onclick = function () { $('amAbs').value = auto; lastAuto = auto; recalc(); };
+            box.appendChild(b);
+        }
+    }
+    var lastAuto = 0;
+    // 기본할인을 바꾸면, 직접 고치지 않은(자동 계산값 그대로인) 전월 차감액은 새 계산값으로 따라 바꾼다
+    function onDiscountChanged() {
+        if (!current) return;
+        var auto = autoAbs();
+        if (!$('amPre').checked && (parseInt($('amAbs').value, 10) || 0) === lastAuto) {
+            $('amAbs').value = auto;
+            lastAuto = auto;
+            recalc();
+        } else {
+            lastAuto = lastAuto || 0;
+            renderAbsCalc();
+        }
+    }
+    function updateWarn() {
+        var el = $('amWarn'), v = parseInt($('amAmount').value, 10);
+        if (!current || isNaN(v)) { el.style.display = 'none'; return; }
+        var auto = editor.summary().total;
+        if (v !== auto) {
+            el.textContent = '위 내용으로 계산된 금액은 ' + won(auto) + '이에요. 직접 입력한 금액 ' + won(v) + '으로 저장됩니다.';
+            el.style.display = '';
+        } else {
+            el.style.display = 'none';
+        }
+    }
+
+    window.openAmountModal = function (btn) {
+        var d = btn.dataset;
+        current = {
+            id: d.id, base: +d.base, amount: +d.amount, absCount: +d.absenceCount, sessions: +d.sessions, limit: d.limit === '' ? null : +d.limit
+        };
+        var stored = +d.absence;
+        var pre = d.prededucted === '1';
+        $('amSub').textContent = d.student + ' · ' + d.class + ' · ' + d.period;
+        $('amFee').textContent = won(current.base);
+        $('amAbsInfo').textContent = current.absCount ? '· 전월 결석 ' + current.absCount + '회' : '· 전월 결석 없음';
+        $('amPre').checked = pre;
+        $('amAbs').value = pre ? 0 : stored;
+        $('amAbs').disabled = pre;
+        editor.setCtx(current.base, absValue(), current.limit);
+        editor.fill(d.discountReason, +d.discount, d.extraReason, +d.extra, +d.extraSessions || 1, true);  // 저장된 금액을 그대로 보여 준다
+        lastAuto = autoAbs();   // 저장된 차감액이 이 계산값과 같으면 '자동' 상태로 보고, 기본할인을 바꿀 때 따라 바꾼다
+        restoreAbs = stored > 0 ? stored : lastAuto;
+        renderAbsCalc();
+        var opened = current;
+        loadAbsAttendance(opened.id).then(function (a) { if (current === opened) { current.attendance = a; renderAbsCalc(); } });
+        $('amAmount').value = current.amount;
+        $('amSave').disabled = false;
+        say('');
+        updateWarn();
+        $('amOverlay').classList.add('show');
+        $('amAmount').focus();
+        $('amAmount').select();
+    };
+    window.closeAmountModal = function () { $('amOverlay').classList.remove('show'); current = null; };
+
+    $('amPre').addEventListener('change', function () {
+        if (this.checked) {
+            var typed = parseInt($('amAbs').value, 10) || 0;
+            if (typed > 0) restoreAbs = typed;
+            $('amAbs').value = 0;
+            $('amAbs').disabled = true;
+        } else {
+            $('amAbs').value = restoreAbs;
+            $('amAbs').disabled = false;
+        }
+        recalc();
+    });
+    $('amAbs').addEventListener('input', recalc);
+    $('amAmount').addEventListener('input', updateWarn);
+    // 기본할인 입력(종류 선택/금액)이 바뀌면 1회 차감액과 자동 계산 차감액을 다시 계산한다 (할인 입력기가 먼저 처리한 뒤 실행됨)
+    $('amBaseSel').addEventListener('change', onDiscountChanged);
+    $('amBaseAmt').addEventListener('input', onDiscountChanged);
+
+    window.saveAmount = function () {
+        if (!current) return;
+        var v = parseInt($('amAmount').value, 10);
+        if (isNaN(v) || v < 0) { say('금액을 0원 이상의 숫자로 입력해 주세요.', 'err'); return; }
+        var btn = $('amSave');
+        btn.disabled = true; say('저장 중...');
+        var payload = Object.assign({
+            amount: v,
+            absence_deduction: absValue(),
+            absence_prededucted: $('amPre').checked
+        }, editor.values());
+        fetch('/admin-services/tuition/' + current.id + '/amount/', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
+            body: JSON.stringify(payload)
+        }).then(function (r) { return r.json().then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || '저장하지 못했어요.'); return j; }); })
+          .then(function (j) { say('✅ ' + won(j.old_amount) + ' → ' + won(j.amount) + ' 으로 수정했어요!', 'ok'); setTimeout(function () { location.reload(); }, 700); })
+          .catch(function (e) { say(e.message, 'err'); btn.disabled = false; });
+    };
+
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') window.closeAmountModal(); });
+})();
+</script>

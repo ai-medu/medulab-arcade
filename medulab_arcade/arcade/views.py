@@ -21,14 +21,19 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.db import DatabaseError
 from django.db.models import Count, Q, Case, When, Value, IntegerField, Sum
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib import messages
 from django.core.files.uploadedfile import InMemoryUploadedFile
 from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required, user_passes_test
 from .badge_service import get_active_badges_with_user_state, get_recent_user_badges, get_user_badge_count
-from .models import Badge, Project, Category, Like, Bookmark, Tag, UserProfile, EmailChangeRequest, SignupEmailVerification, ScheduleAttachment, ScheduleEvent, Notice, Award, Certification, CertInfo, CompetitionType, Contest, Fair, SchoolClass, ClassEnrollment, ParentChildLink, TuitionInvoice, ClassAttendance, TuitionBatchPayment, InstagramConfig, InstagramPost, InstagramUploadDraft, InstagramUploadDraftItem, FutureCareerSave, ContentFinderSubmission, ContentIdeaThumbnailSubmission, AIPromptCardOrder, ContentFinderDraft, ContentIdeaFinderDraft, ContentPlanDraft, ChannelBrandingDraft
-from .forms import ProjectUploadForm, SignUpForm, AdminUserForm, AdminUserProfileForm, BadgeForm, ScheduleEventForm, TimetableForm, UserProfileUpdateForm, MedulabParentUpgradeForm, SocialOnboardingForm, SchoolClassForm
+from .makeup import (MAKEUP_NO, SAME_MONTH_MESSAGE, cancel_planned, day_label, made_up_dates, month_end, same_month,
+                     set_makeup, sync_request_text)
+from .parent_notify import notify_attendance
+from .tuition_alerts import notify_canceled, notify_paid
+from . import absence_policy
+from .models import ClassDiscountType, Badge, Project, Category, Like, Bookmark, Tag, UserProfile, EmailChangeRequest, SignupEmailVerification, ScheduleAttachment, ScheduleEvent, Notice, Award, Certification, CertInfo, CompetitionType, Contest, Fair, SchoolClass, ClassEnrollment, ParentChildLink, TuitionInvoice, ClassAttendance, TuitionBatchPayment, InstagramConfig, InstagramPost, InstagramUploadDraft, InstagramUploadDraftItem, FutureCareerSave, ContentFinderSubmission, ContentIdeaThumbnailSubmission, MugCupSubmission, AIPromptCardOrder, AIToolAccess, ContentFinderDraft, ContentIdeaFinderDraft, ContentPlanDraft, ChannelBrandingDraft
+from .forms import AdminOnboardingForm, apply_signup_extras, normalize_children_info, ProjectUploadForm, SignUpForm, AdminUserForm, AdminUserProfileForm, BadgeForm, ScheduleEventForm, TimetableForm, UserProfileUpdateForm, MedulabParentUpgradeForm, SocialOnboardingForm, SchoolClassForm
 from .holiday_utils import ensure_holidays
 
 
@@ -44,8 +49,8 @@ def get_certinfo_group_name(name):
     return re.sub(r'\s+', ' ', (name or '').strip())
 
 
-def home(request):
-    """메인 페이지 - 작품 리스트"""
+def _works_context(request):
+    """학생 작품 목록(검색/카테고리 필터) 화면에 필요한 데이터 - 메인 페이지와 학생 작품 갤러리가 함께 쓴다"""
     category_slug = request.GET.get('category', '')
     search = request.GET.get('q', '')
 
@@ -90,7 +95,21 @@ def home(request):
         'total_awards': total_awards,
         'total_certs': total_certs,
     }
+    return context
+
+
+def home(request):
+    """메인 페이지 - 작품 리스트"""
+    context = _works_context(request)
+    context['works_url'] = reverse('home') + '#works'
     return render(request, 'arcade/home.html', context)
+
+
+def works_gallery(request):
+    """학생 작품 갤러리 - 작품 목록만 보여 주는 별도 페이지 (업로드 버튼 포함)"""
+    context = _works_context(request)
+    context['works_url'] = reverse('works_gallery')
+    return render(request, 'arcade/works_gallery.html', context)
 
 
 AI_PROMPT_CARDS = [
@@ -98,6 +117,16 @@ AI_PROMPT_CARDS = [
         'key': 'my_avatar', 'url_name': 'my_avatar', 'icon_class': 'icon-avatar', 'icon': '🤖',
         'title': 'AI 아바타 만들기',
         'desc': '나의 성격·꿈·취미를 입력하면 나만의 아바타 이미지 프롬프트가 완성돼요.',
+    },
+    {
+        'key': 'self_exploration', 'url_name': 'self_exploration', 'icon_class': 'icon-avatar', 'icon': '🧭',
+        'title': '자기탐색',
+        'desc': '질문에 답하며 나를 더 잘 알아가는 자기탐색 결과와 프롬프트가 완성돼요.',
+    },
+    {
+        'key': 'gwangju_view', 'url_name': 'gwangju_view', 'icon_class': 'icon-local', 'icon': '🏙️',
+        'title': '광주를 본다',
+        'desc': 'AI와 광주 AI 산업, 지역자원을 소개하고 알아보는 페이지예요.',
     },
     {
         'key': 'team_name', 'url_name': 'team_name', 'icon_class': 'icon-team', 'icon': '🔤',
@@ -235,6 +264,16 @@ AI_PROMPT_CARDS = [
         'title': 'AI 로봇 설계 프롬프트',
         'desc': '로봇 종류와 센서, 임무를 정하면 로봇을 설계하고 동작 코드를 만드는 프롬프트를 만들어 줘요.',
     },
+    {
+        'key': 'subject_inquiry', 'url_name': 'subject_inquiry', 'icon_class': 'icon-idea', 'icon': '📚',
+        'title': 'AI활용 교과연계탐구',
+        'desc': '관심 교과와 단원을 고르고 궁금한 점을 적으면, 교과와 연결된 탐구 주제를 AI에게 추천받는 프롬프트를 만들어 줘요.',
+    },
+    {
+        'key': 'mug_cup_maker', 'url_name': 'mug_cup_maker', 'icon_class': 'icon-mug', 'icon': '☕',
+        'title': 'AI 활용 머그컵 만들기',
+        'desc': '대상(유아~대학일반)을 고르고 그리고 싶은 그림을 정하면, 머그컵 인쇄(200×90mm)에 바로 쓸 이미지 생성 프롬프트를 만들어 줘요.',
+    },
 ]
 
 
@@ -246,21 +285,80 @@ def ai_prompts(request):
     remaining_keys = [k for k in cards_by_key if k not in ordered_keys]
     cards = [cards_by_key[k] for k in ordered_keys + remaining_keys]
 
-    # 20선 프로그램: 이미 만들어진 도구 중 관련 있는 것을 연결, 없으면 '준비 중' 카드
-    from .ai_program_catalog import AI_PROGRAMS
+    # 카드별 공개 설정: 비공개는 관리자 외에게 숨기고, 카드만공개는 잠금(🔒)으로 보여 준다
+    from .ai_access import access_map, can_access
+    modes = access_map()
+    is_staff = request.user.is_authenticated and request.user.is_staff
+    labels = dict(AIToolAccess.MODE_CHOICES)
+    cards = [dict(c) for c in cards]   # 공유 목록을 건드리지 않도록 복사
+    cards_by_key = {c['key']: c for c in cards}
+    all_cards = cards
+    for c in cards:
+        c['mode'] = modes.get(c['key'], 'public')
+        c['mode_label'] = labels[c['mode']]
+        c['locked'] = not can_access(request.user, c['mode'])
+
+    # 20선 프로그램 + 맨 앞 강조 캠프 카드: 이미 만들어진 도구 중 관련 있는 것을 연결, 없으면 '준비 중' 카드
+    from .ai_program_catalog import AI_PROGRAMS, FEATURED_PROGRAM
     mapped_keys = set()
-    programs = []
-    for program in AI_PROGRAMS:
+    programs_by_no = {}
+    for program in [FEATURED_PROGRAM] + AI_PROGRAMS:
         tools = [cards_by_key[k] for k in program['tools'] if k in cards_by_key]
+        all_modes = {c['mode'] for c in tools}
+        if not is_staff:
+            if tools and all_modes == {'private'}:
+                continue                                  # 전체 비공개 카드는 숨김
+            tools = [c for c in tools if c['mode'] != 'private']
         mapped_keys.update(c['key'] for c in tools)
-        programs.append({**program, 'tool_cards': tools})
+        modes_in = {c['mode'] for c in tools}
+        pmode = (modes_in.pop() if len(modes_in) == 1 else 'mixed') if tools else ''
+        programs_by_no[program['no']] = {**program, 'tool_cards': tools, 'mode': pmode}
+
+    program_order = (order_obj.program_order if order_obj else []) or []
+    ordered_nos = [n for n in program_order if n in programs_by_no]
+    remaining_nos = [n for n in programs_by_no if n not in ordered_nos]
+    if not program_order:
+        # 저장된 순서가 없으면 캠프 카드를 맨 앞에 기본 배치
+        remaining_nos.sort(key=lambda n: (n != 0, n))
+    programs = [programs_by_no[n] for n in ordered_nos + remaining_nos]
 
     # 20선과 관련 없는 기존 도구는 맨 뒤 '기타 도구'로 (관리자가 정한 순서 유지)
-    other_cards = [c for c in cards if c['key'] not in mapped_keys]
+    other_cards = [c for c in cards if c['key'] not in mapped_keys and (is_staff or c['mode'] != 'private')]
     return render(request, 'arcade/ai_prompts.html', {
         'programs': programs, 'other_cards': other_cards,
-        'ready_count': sum(1 for p in programs if p['tool_cards']),
+        'ready_count': sum(1 for p in programs if p['tool_cards'] and not p.get('featured')),
+        'total_count': len(AI_PROGRAMS),
+        'access_cards': all_cards if is_staff else [],
+        'access_modes': AIToolAccess.MODE_CHOICES,
     })
+
+
+@login_required
+@user_passes_test(lambda u: u.is_staff)
+@require_POST
+def ai_prompts_access(request):
+    """관리자용 - AI 도구 카드별 공개 설정 저장"""
+    try:
+        payload = json.loads(request.body)
+    except (ValueError, TypeError):
+        return JsonResponse({'success': False, 'error': '잘못된 요청입니다.'}, status=400)
+    key, mode = payload.get('key'), payload.get('mode')
+    program_no = payload.get('program')
+    if program_no is not None and mode in dict(AIToolAccess.MODE_CHOICES):
+        # 프로그램 카드 전체 설정: 그 카드에 들어 있는 모든 도구에 같은 설정을 적용
+        from .ai_program_catalog import AI_PROGRAMS, FEATURED_PROGRAM
+        program = next((p for p in [FEATURED_PROGRAM] + AI_PROGRAMS if p['no'] == program_no), None)
+        if program is None:
+            return JsonResponse({'success': False, 'error': '프로그램을 찾을 수 없습니다.'}, status=400)
+        valid = {c['key'] for c in AI_PROMPT_CARDS}
+        for k in program['tools']:
+            if k in valid:
+                AIToolAccess.objects.update_or_create(key=k, defaults={'mode': mode})
+        return JsonResponse({'success': True})
+    if key not in {c['key'] for c in AI_PROMPT_CARDS} or mode not in dict(AIToolAccess.MODE_CHOICES):
+        return JsonResponse({'success': False, 'error': '설정 값이 올바르지 않습니다.'}, status=400)
+    AIToolAccess.objects.update_or_create(key=key, defaults={'mode': mode})
+    return JsonResponse({'success': True})
 
 
 @login_required
@@ -286,6 +384,34 @@ def ai_prompts_reorder(request):
         order_obj.save(update_fields=['order'])
     else:
         AIPromptCardOrder.objects.create(order=order)
+
+    return JsonResponse({'success': True})
+
+
+@login_required
+@user_passes_test(lambda u: u.is_staff)
+@require_POST
+def ai_prompts_program_reorder(request):
+    """관리자용 - AI 교육 프로그램 20선 카드 순서 저장"""
+    from .ai_program_catalog import AI_PROGRAMS, FEATURED_PROGRAM
+    try:
+        payload = json.loads(request.body)
+    except (ValueError, TypeError):
+        return JsonResponse({'success': False, 'error': '잘못된 요청입니다.'}, status=400)
+
+    order = payload.get('order')
+    if not isinstance(order, list) or not all(isinstance(n, int) for n in order):
+        return JsonResponse({'success': False, 'error': '순서 데이터가 올바르지 않습니다.'}, status=400)
+
+    valid_nos = {p['no'] for p in AI_PROGRAMS} | {FEATURED_PROGRAM['no']}
+    order = [n for n in order if n in valid_nos]
+
+    order_obj = AIPromptCardOrder.objects.order_by('id').first()
+    if order_obj:
+        order_obj.program_order = order
+        order_obj.save(update_fields=['program_order'])
+    else:
+        AIPromptCardOrder.objects.create(program_order=order)
 
     return JsonResponse({'success': True})
 
@@ -648,6 +774,103 @@ def ai_career_interview(request):
 
 def ai_robot_project(request):
     return render(request, 'arcade/ai_robot_project.html')
+
+
+def mug_cup_maker(request):
+    profile_name = ''
+    profile_birthdate = ''
+    if request.user.is_authenticated:
+        try:
+            profile = request.user.profile
+            profile_name = profile.real_name or request.user.username
+            profile_birthdate = profile.birth_date.strftime('%Y-%m-%d') if profile.birth_date else ''
+        except UserProfile.DoesNotExist:
+            profile_name = request.user.username
+    return render(request, 'arcade/mug_cup_maker.html', {
+        'profile_name': profile_name,
+        'profile_birthdate': profile_birthdate,
+    })
+
+
+@require_POST
+def mug_cup_submission_submit(request):
+    """AI 활용 머그컵 만들기 - 결과물 제출 (로그인 불필요)"""
+    try:
+        payload = json.loads(request.body)
+    except (ValueError, TypeError):
+        return JsonResponse({'success': False, 'error': '잘못된 요청입니다.'}, status=400)
+
+    audience = (payload.get('audience') or '').strip()
+    subject = (payload.get('subject') or '').strip()
+    image_b64 = payload.get('image') or ''
+
+    if request.user.is_authenticated:
+        try:
+            profile = request.user.profile
+            name = profile.real_name or request.user.username
+            birthdate = profile.birth_date.strftime('%Y-%m-%d') if profile.birth_date else ''
+        except UserProfile.DoesNotExist:
+            name = request.user.username
+            birthdate = ''
+    else:
+        name = (payload.get('name') or '').strip()
+        birthdate = (payload.get('birthdate') or '').strip()
+
+    if not name:
+        return JsonResponse({'success': False, 'error': '이름을 입력해 주세요.'}, status=400)
+    if len(name) > 50:
+        return JsonResponse({'success': False, 'error': '이름은 50자 이내로 입력해 주세요.'}, status=400)
+    if not image_b64:
+        return JsonResponse({'success': False, 'error': '결과물 이미지를 붙여넣거나 선택해 주세요.'}, status=400)
+
+    submission = MugCupSubmission(name=name, birthdate=birthdate, audience=audience, subject=subject)
+
+    try:
+        header, b64data = image_b64.split(',', 1) if ',' in image_b64 else ('', image_b64)
+        img_bytes = base64.b64decode(b64data)
+        ext = 'png'
+        if 'jpeg' in header or 'jpg' in header:
+            ext = 'jpg'
+        elif 'webp' in header:
+            ext = 'webp'
+        filename = f'mug_{uuid.uuid4().hex[:8]}.{ext}'
+        submission.image = InMemoryUploadedFile(
+            io.BytesIO(img_bytes), 'image', filename, f'image/{ext}', len(img_bytes), None
+        )
+    except Exception:
+        return JsonResponse({'success': False, 'error': '이미지를 처리하지 못했습니다. 다시 시도해 주세요.'}, status=400)
+
+    submission.save()
+    return JsonResponse({'success': True})
+
+
+@login_required
+@user_passes_test(lambda u: u.is_staff)
+def mug_cup_submission_list(request):
+    """관리자용 - 머그컵 만들기 결과물 제출 목록"""
+    rows = MugCupSubmission.objects.order_by('-created_at')
+    items = [
+        {
+            'id': r.id,
+            'name': r.name,
+            'birthdate': r.birthdate,
+            'audience': r.audience,
+            'subject': r.subject,
+            'image_url': r.image.url if r.image else '',
+            'created_at': timezone.localtime(r.created_at).strftime('%Y-%m-%d %H:%M'),
+        }
+        for r in rows
+    ]
+    return JsonResponse({'success': True, 'items': items})
+
+
+@login_required
+@user_passes_test(lambda u: u.is_staff)
+@require_POST
+def mug_cup_submission_delete(request, submission_id):
+    """관리자용 - 머그컵 만들기 결과물 제출 삭제"""
+    MugCupSubmission.objects.filter(pk=submission_id).delete()
+    return JsonResponse({'success': True})
 
 
 def content_idea_finder(request):
@@ -1337,6 +1560,39 @@ def api_avatar_draft_save(request):
         return JsonResponse({'ok': False, 'error': 'invalid json'}, status=400)
     AvatarDraft.objects.update_or_create(user=request.user, defaults={'data': data})
     return JsonResponse({'ok': True})
+
+
+def self_exploration(request):
+    """'자기탐색' - my_avatar를 복제한 독립 페이지 (수정해도 AI 아바타 만들기에 영향 없음)"""
+    from .models import SelfExplorationDraft
+    draft_data = {}
+    if request.user.is_authenticated:
+        try:
+            draft_data = request.user.self_exploration_draft.data
+        except SelfExplorationDraft.DoesNotExist:
+            pass
+    return render(request, 'arcade/self_exploration.html', {
+        'draft_data': json.dumps(draft_data),
+        'user_authenticated': request.user.is_authenticated,
+    })
+
+
+@require_POST
+def api_self_exploration_draft_save(request):
+    from .models import SelfExplorationDraft
+    if not request.user.is_authenticated:
+        return JsonResponse({'ok': False, 'error': 'login required'}, status=401)
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'invalid json'}, status=400)
+    SelfExplorationDraft.objects.update_or_create(user=request.user, defaults={'data': data})
+    return JsonResponse({'ok': True})
+
+
+def gwangju_view(request):
+    """'광주를 본다' - 광주 AI 산업/지역자원 소개 페이지 (준비 중, 빈 페이지)"""
+    return render(request, 'arcade/gwangju_view.html')
 
 
 def schedule_view(request):
@@ -2617,6 +2873,16 @@ JSON 외에 다른 텍스트는 절대 포함하지 마세요.
     return JsonResponse({'error': f'분석 실패: {last_error}'}, status=500)
 
 
+def _notify_new_member(user):
+    """새 회원이 가입을 마치면 관리자 종 버튼에 알린다"""
+    from .admin_notify import notify_admins
+    profile = getattr(user, 'profile', None)
+    name = (profile.real_name if profile and profile.real_name else user.username)
+    kind = profile.get_user_type_display() if profile else ''
+    pending = ' · 승인 필요' if profile and not profile.is_approved else ''
+    notify_admins('signup', f'🆕 새 회원가입 — {name}', f'{kind}{pending}', reverse('member_list'))
+
+
 def signup(request):
     """회원가입"""
     if request.method == 'POST':
@@ -2749,8 +3015,64 @@ def confirm_signup_email(request, token):
 # 회원 관리 (관리자 전용 CRUD)
 # ────────────────────────────────────────────────
 
+def portone_email(user):
+    """결제창(PG)에 넘길 이메일. PG는 영문 이메일 형식만 받으므로, 비었거나 한글 등이 섞인 주소는
+    아이디(한글 가능)를 쓰지 않고 회원번호 기반의 대체 주소로 바꾼다"""
+    email = (user.email or '').strip()
+    if re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", email):
+        return email
+    return f'user{user.id}@medulab.kr'
+
+
 def staff_check(user):
     return user.is_staff
+
+
+@login_required
+@user_passes_test(staff_check)
+@require_POST
+def member_complete_onboarding(request, user_id):
+    """구글/카카오로 가입만 하고 추가정보를 입력하지 않은 계정을 관리자가 대신 입력하고 가입 완료(승인)시킨다"""
+    target = get_object_or_404(User, pk=user_id)
+    profile, _ = UserProfile.objects.get_or_create(user=target)
+    next_url = request.POST.get('next') or reverse('member_list')
+    if profile.onboarding_complete:
+        messages.info(request, '이미 가입이 완료된 회원입니다.')
+        return redirect(next_url)
+
+    form = AdminOnboardingForm(request.POST, user=target)
+    if not form.is_valid():
+        errors = ' / '.join(f'{form.fields[f].label}: {e[0]}' for f, e in form.errors.items() if f in form.fields)
+        messages.error(request, f'입력 내용을 확인해 주세요. ({errors or "알 수 없는 오류"})')
+        return redirect(next_url)
+
+    data = form.cleaned_data
+    user_type = data['user_type']
+    target.email = data['email']
+    target.save(update_fields=['email'])
+    profile.user_type = user_type
+    profile.real_name = data['real_name']
+    profile.birth_date = data['birth_date']
+    profile.phone_number = data['phone_number']
+    profile.address = data.get('address', '')
+    profile.signup_source = data.get('signup_source', '')
+    profile.signup_reason = (data.get('signup_reason') or '').strip()
+    profile.onboarding_complete = True
+    from .special_lecture import grant_welcome_coupon
+    grant_welcome_coupon(target)
+    profile.is_approved = bool(data['approve']) or user_type in UserProfile.AUTO_APPROVE_TYPES
+    if profile.is_approved:
+        profile.approved_at = timezone.now()
+    profile.save()
+    messages.success(request, f'"{data["real_name"]}" 님의 가입을 완료했습니다.' + (' (승인됨)' if profile.is_approved else ' (승인 대기)'))
+    return redirect(next_url)
+
+# 회원 관리 필터의 묶음: (주소 값, 버튼 이름, 묶음에 속한 유형 — 화면에 보이는 순서)
+MEMBER_GROUPS = (
+    ('medulab', '메듀랩', ('medulab_member', 'medulab_parent', 'medulab_teacher', 'medulab_inactive', 'medulab_staff')),
+    ('site', '사이트회원', ('student', 'parent', 'general', 'teacher')),
+)
+
 
 @login_required
 @user_passes_test(staff_check)
@@ -2760,7 +3082,8 @@ def member_list(request):
     user_type = request.GET.get('type', '')
     status = request.GET.get('status', '')
 
-    users = User.objects.all().select_related('profile').prefetch_related(
+    # 특강 코드로 입장한 임시 계정은 회원이 아니므로 뺀다 (특강 입장 코드 화면에서 본다)
+    users = User.objects.filter(lecture_guest__isnull=True).select_related('profile').prefetch_related(
         'child_links__child__profile', 'parent_links__parent__profile', 'socialaccount_set',
     ).order_by('-date_joined')
 
@@ -2772,26 +3095,46 @@ def member_list(request):
             Q(username__icontains=search) |
             Q(email__icontains=search)
         )
+    # 유형 버튼 옆 숫자: 그 버튼을 눌렀을 때 목록에 나오는 사람 수 (검색 중이면 검색 결과 안에서 센다)
+    countable = users if search else users.filter(profile__onboarding_complete=True)
+    type_counts = dict(countable.order_by().values_list('profile__user_type').annotate(n=Count('id', distinct=True)))
+    all_count = sum(type_counts.values())
+    # 회원 묶음(메듀랩 / 사이트회원). 유형 하나를 고르면 그 유형이 속한 묶음이 펼쳐진 채로 남는다
+    group = next((key for key, _, codes in MEMBER_GROUPS if user_type in codes), request.GET.get('group', ''))
+    group_codes = next((codes for key, _, codes in MEMBER_GROUPS if key == group), None)
+    if group_codes is None:
+        group = ''
     if user_type:
         users = users.filter(profile__user_type=user_type)
+    elif group_codes:
+        users = users.filter(profile__user_type__in=group_codes)
     if status == 'pending':
         users = users.filter(pending_q)
+    # 소셜 가입 후 추가정보 입력을 끝내지 않은 계정은 가입이 끝난 회원이 아니므로 목록에서 빼고,
+    # 전용 버튼('가입 미완료')이나 검색으로만 보여 준다
+    incomplete_count = User.objects.filter(profile__onboarding_complete=False).count()
+    if status == 'incomplete':
+        users = users.filter(profile__onboarding_complete=False)
+    elif not search:
+        users = users.filter(profile__onboarding_complete=True)
 
     users = list(users)
     for u in users:
-        children = u.profile.children_info if u.profile else None
-        u.children_list = children if isinstance(children, list) else []
-        u.signup_providers = ', '.join(sorted({a.get_provider().name for a in u.socialaccount_set.all()})) or '이메일/아이디 가입'
+        u.children_list = normalize_children_info(u.profile.children_info) if u.profile else []
+        provider_ids = sorted({a.provider for a in u.socialaccount_set.all()})
+        u.signup_providers = ', '.join(sorted({a.get_provider().name for a in u.socialaccount_set.all()})) or '이메일 가입'
+        u.signup_via = provider_ids[0] if len(provider_ids) == 1 else ('social' if provider_ids else 'email')
 
-    type_filters = [
-        {
-            'code': code,
-            'label': label,
-            'active': user_type == code,
-        }
-        for code, label in UserProfile.USER_TYPE_CHOICES
-    ]
-        
+    type_labels = dict(UserProfile.USER_TYPE_CHOICES)
+    member_groups = [{
+        'key': key,
+        'label': label,
+        'count': sum(type_counts.get(code, 0) for code in codes),
+        'active': group == key,
+        'filters': [{'code': code, 'label': type_labels[code], 'active': user_type == code, 'count': type_counts.get(code, 0)}
+                    for code in codes],
+    } for key, label, codes in MEMBER_GROUPS]
+
     context = {
         'users': users,
         'search_query': search,
@@ -2799,7 +3142,13 @@ def member_list(request):
         'current_status': status,
         'pending_count': pending_count,
         'user_types': UserProfile.USER_TYPE_CHOICES,
-        'type_filters': type_filters,
+        'member_groups': member_groups,
+        'current_group': group,
+        'incomplete_count': incomplete_count,
+        'all_count': all_count,
+        'onboard_type_choices': UserProfile.PUBLIC_TYPE_CHOICES,
+        # 가입 신청을 거절할 때 바꿔 줄 수 있는 유형 (승인 없이 바로 쓸 수 있는 일반 유형)
+        'reject_type_choices': [c for c in UserProfile.USER_TYPE_CHOICES if c[0] in UserProfile.AUTO_APPROVE_TYPES],
     }
     return render(request, 'arcade/admin/member_list.html', context)
 
@@ -2817,6 +3166,10 @@ def member_create(request):
             # 프로필 정보 업데이트
             profile.user_type = profile_form.cleaned_data['user_type']
             profile.is_approved = profile_form.cleaned_data['is_approved']
+            for name in ('real_name', 'birth_date', 'phone_number', 'nickname', 'address',
+                         'notify_attendance', 'notify_news'):
+                if name in profile_form.cleaned_data:
+                    setattr(profile, name, profile_form.cleaned_data[name])
             profile.save()
             
             messages.success(request, f'회원 "{user.username}" 계정이 생성되었습니다.')
@@ -2861,7 +3214,7 @@ def member_edit(request, user_id):
 
     # 가입 시 입력한 자녀정보(children_info)와 실제 연결된 계정(ParentChildLink)을
     # 이름 기준으로 최대한 매칭해서 하나의 표로 보여주기 위한 가공
-    children_info = profile.children_info or [] if is_parent_type else []
+    children_info = normalize_children_info(profile.children_info) if is_parent_type else []
     matched_link_ids = set()
     children_rows = []
     for child in children_info:
@@ -2879,7 +3232,17 @@ def member_edit(request, user_id):
         children_rows.append({'info': child, 'link': match})
     extra_links = [l for l in child_links if l.id not in matched_link_ids]
 
+    # 자녀 추가 직후 '저장하고 바로 매칭'으로 넘어온 경우 해당 자녀의 매칭 창을 바로 연다
+    auto_match = None
+    try:
+        match_idx = int(request.GET.get('match_idx', ''))
+        if 0 <= match_idx < len(children_info):
+            auto_match = children_info[match_idx]
+    except (TypeError, ValueError):
+        pass
+
     context = {
+        'auto_match': auto_match,
         'user_form': user_form,
         'profile_form': profile_form,
         'target_user': target_user,
@@ -2915,6 +3278,20 @@ def member_link_child(request, user_id):
         parent=parent_user, child=child_user, defaults={'linked_by': request.user}
     )
     if created:
+        # 검색으로 연결한 학생도 자녀 정보 표에 같은 이름의 행으로 올려, '그 외 연결된 자녀 계정'이 아니라 매칭된 자녀로 보이게 한다
+        parent_profile, _ = UserProfile.objects.get_or_create(user=parent_user)
+        child_name = (child_user.profile.real_name or child_user.username or '').strip()
+        children = normalize_children_info(parent_profile.children_info)
+        if child_name and not any((c.get('name') or '').strip() == child_name for c in children):
+            birth = child_user.profile.birth_date
+            children.append({
+                'name': child_name[:50],
+                'birth_date': birth.strftime('%Y%m%d') if birth else '',
+                'school': '',
+                'grade': '',
+            })
+            parent_profile.children_info = children
+            parent_profile.save(update_fields=['children_info'])
         messages.success(request, f'"{child_user.profile.real_name or child_user.username}" 계정을 자녀로 연결했습니다.')
     else:
         messages.info(request, '이미 연결된 계정입니다.')
@@ -2969,6 +3346,57 @@ def member_create_child(request, user_id):
 @login_required
 @user_passes_test(staff_check)
 @require_POST
+def member_add_child_info(request, user_id):
+    """학부모 계정에 자녀 정보(이름·생년월일·학교·학년)를 관리자가 직접 추가"""
+    parent_user = get_object_or_404(User, pk=user_id)
+    profile, _ = UserProfile.objects.get_or_create(user=parent_user)
+    if profile.user_type not in ('parent', 'medulab_parent'):
+        messages.error(request, '학부모 계정에서만 자녀를 추가할 수 있습니다.')
+        return redirect('member_edit', user_id=parent_user.id)
+
+    name = (request.POST.get('name') or '').strip()[:50]
+    if not name:
+        messages.error(request, '자녀 이름을 입력해 주세요.')
+        return redirect('member_edit', user_id=parent_user.id)
+
+    children = normalize_children_info(profile.children_info)
+    children.append({
+        'name': name,
+        'birth_date': (request.POST.get('birth_date') or '').strip()[:20],
+        'school': (request.POST.get('school') or '').strip()[:50],
+        'grade': (request.POST.get('grade') or '').strip()[:10],
+    })
+    profile.children_info = children
+    profile.save(update_fields=['children_info'])
+    messages.success(request, f'자녀 "{name}" 정보를 추가했습니다.')
+
+    url = reverse('member_edit', args=[parent_user.id])
+    if request.POST.get('then') == 'match':
+        url += f'?match_idx={len(children) - 1}'
+    return redirect(url)
+
+
+@login_required
+@user_passes_test(staff_check)
+@require_POST
+def member_remove_child_info(request, user_id, index):
+    """학부모 계정의 자녀 정보 한 줄 삭제 (이미 연결된 학생 계정은 그대로 유지)"""
+    parent_user = get_object_or_404(User, pk=user_id)
+    profile, _ = UserProfile.objects.get_or_create(user=parent_user)
+    children = normalize_children_info(profile.children_info)
+    if 0 <= index < len(children):
+        removed = children.pop(index)
+        profile.children_info = children or None
+        profile.save(update_fields=['children_info'])
+        messages.success(request, f'자녀 정보 "{removed.get("name", "")}"를 삭제했습니다. (연결된 학생 계정은 그대로예요)')
+    else:
+        messages.error(request, '삭제할 자녀 정보를 찾을 수 없습니다.')
+    return redirect('member_edit', user_id=parent_user.id)
+
+
+@login_required
+@user_passes_test(staff_check)
+@require_POST
 def member_unlink_child(request, user_id, link_id):
     """학부모-자녀 연결 해제"""
     parent_user = get_object_or_404(User, pk=user_id)
@@ -2989,6 +3417,31 @@ def member_approve(request, user_id):
     profile.save(update_fields=['is_approved', 'approved_at'])
     messages.success(request, f'회원 "{target_user.username}" 을 승인했습니다.')
     redirect_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or reverse('member_list')
+    return redirect(redirect_url)
+
+
+@login_required
+@user_passes_test(staff_check)
+@require_POST
+def member_reject(request, user_id):
+    """승인 대기 중인 메듀랩 회원 신청을 거절한다. 계정은 지우지 않고, 관리자가 고른 일반 회원 유형
+    (승인 없이 쓸 수 있는 학생/학부모/일반/강사회원)으로 바꿔 가입이 완료되도록 한다.
+    유형을 고르지 않으면 신청 유형에 맞는 기본값(메듀랩 학생→학생회원 등)을 쓴다."""
+    target_user = get_object_or_404(User, pk=user_id)
+    profile, _ = UserProfile.objects.get_or_create(user=target_user)
+    redirect_url = request.POST.get('next') or reverse('member_list')
+    if target_user == request.user or target_user.is_staff or not profile.needs_approval:
+        messages.error(request, '승인 대기 중인 메듀랩 회원 신청만 거절할 수 있습니다.')
+        return redirect(redirect_url)
+    new_type = request.POST.get('target_type') or profile.reject_fallback_type
+    if new_type not in UserProfile.AUTO_APPROVE_TYPES:
+        messages.error(request, '전환할 회원 유형이 올바르지 않습니다.')
+        return redirect(redirect_url)
+    profile.user_type = new_type
+    profile.is_approved = True
+    profile.approved_at = timezone.now()
+    profile.save(update_fields=['user_type', 'is_approved', 'approved_at'])
+    messages.success(request, f'가입 신청 "{target_user.username}" 을 거절하고 {profile.get_user_type_display()}으로 전환해 가입을 완료했습니다.')
     return redirect(redirect_url)
 
 
@@ -3183,17 +3636,34 @@ def class_admin_list(request):
     classes = SchoolClass.objects.select_related('teacher__profile').prefetch_related('enrollments').annotate(
         invoice_total=Count('invoices', distinct=True),
         invoice_unpaid=Count('invoices', filter=Q(invoices__status=TuitionInvoice.STATUS_UNPAID), distinct=True),
+        active_students=Count('enrollments', filter=Q(enrollments__is_active=True), distinct=True),
     )
     search = request.GET.get('q', '').strip()
     if search:
         classes = classes.filter(name__icontains=search)
+    # 기본은 배정 인원이 있는 수업만 (assigned=0 이면 전체)
+    assigned_only = request.GET.get('assigned', '1') != '0'
+    if assigned_only:
+        classes = classes.filter(active_students__gt=0)
     classes_list = list(classes)
 
     preset_queries = {full_query for _, full_query, _, _ in CLASS_PRESET_GROUPS}
-    is_grouped_view = (not search) or (search in preset_queries)
+    is_grouped_view = ((not search) or (search in preset_queries)) and not assigned_only
 
     groups = []
-    if is_grouped_view:
+    if assigned_only:
+        # 배정 인원이 있는 수업만, 요일(월~일) → 시간 오름차순 (요일/시간이 없는 수업은 맨 뒤)
+        day_rank = {'1': 0, '2': 1, '3': 2, '4': 3, '5': 4, '6': 5, '0': 6}
+
+        def schedule_key(c):
+            codes = [day_rank[d] for d in (c.days_of_week or '').split(',') if d in day_rank]
+            if not codes or not c.start_time:
+                return (1, 0, 0, c.name)
+            return (0, min(codes), c.start_time.hour * 60 + c.start_time.minute, c.name)
+
+        classes_list.sort(key=schedule_key)
+        groups = [{'label': None, 'css_class': '', 'rank': None, 'classes': classes_list}] if classes_list else []
+    elif is_grouped_view:
         used_ids = set()
         for short_label, full_query, css_class, rank in CLASS_PRESET_GROUPS:
             if search and search != full_query:
@@ -3218,6 +3688,8 @@ def class_admin_list(request):
     context = {
         'groups': groups,
         'search_query': search,
+        'assigned_only': assigned_only,
+        'assigned_class_count': len(classes_list) if assigned_only else 0,
         'reorder_enabled': is_grouped_view,
         'title': '수업 관리',
     }
@@ -3366,6 +3838,65 @@ def class_enroll_student(request, class_id):
 @login_required
 @user_passes_test(staff_check)
 @require_POST
+def class_move_student(request):
+    """학생 현황에서 수업 배정: mode=move 면 현재 수업(from)에서 다른 수업(to)으로 변경, mode=add 면 수업을 추가 배정.
+    변경할 때 기존 수업 배정은 삭제하지 않고 '수강 중단'으로 바꿔 출석 기록을 보존하고, 할인 정보는 새 수업으로 가져간다."""
+    next_url = request.POST.get('next') or reverse('my_report')
+    student = User.objects.filter(pk=request.POST.get('student_id') or 0).first()
+    to_class = SchoolClass.objects.filter(pk=request.POST.get('to_class_id') or 0).first()
+    if not student or (not to_class and request.POST.get('mode') != 'unassign'):
+        messages.error(request, '학생 또는 수업을 찾을 수 없습니다.')
+        return redirect(next_url)
+
+    mode = request.POST.get('mode') or 'add'
+    old = None
+    if mode == 'unassign':
+        # 미배정으로 변경: 배정을 삭제하지 않고 '수강 중단'으로 바꿔 출석 기록을 보존한다
+        target = ClassEnrollment.objects.filter(
+            student=student, school_class_id=request.POST.get('from_class_id') or 0, is_active=True
+        ).select_related('school_class').first()
+        if not target:
+            messages.error(request, '해제할 수업 배정을 찾을 수 없습니다.')
+        else:
+            target.is_active = False
+            target.save(update_fields=['is_active'])
+            name = student.profile.real_name or student.username
+            messages.success(request, f'{name} 학생의 "{target.school_class.name}" 배정을 해제했습니다.')
+        return redirect(next_url)
+    if mode == 'move':
+        old = ClassEnrollment.objects.filter(
+            student=student, school_class_id=request.POST.get('from_class_id') or 0, is_active=True
+        ).select_related('school_class').first()
+        if old and old.school_class_id == to_class.id:
+            messages.info(request, '이미 이 수업에 배정되어 있어요.')
+            return redirect(next_url)
+
+    new_enrollment, created = ClassEnrollment.objects.get_or_create(
+        school_class=to_class, student=student, defaults={'is_active': True})
+    if not created and not new_enrollment.is_active:
+        new_enrollment.is_active = True
+        new_enrollment.save(update_fields=['is_active'])
+    elif not created and mode != 'move':
+        messages.info(request, '이미 이 수업에 배정되어 있어요.')
+        return redirect(next_url)
+
+    name = student.profile.real_name or student.username
+    if old:
+        if (old.discount_amount or old.discount_reason) and not new_enrollment.discount_amount:
+            new_enrollment.discount_reason = old.discount_reason
+            new_enrollment.discount_amount = old.discount_amount
+            new_enrollment.save(update_fields=['discount_reason', 'discount_amount'])
+        old.is_active = False
+        old.save(update_fields=['is_active'])
+        messages.success(request, f'{name} 학생을 "{old.school_class.name}"에서 "{to_class.name}"(으)로 변경했습니다.')
+    else:
+        messages.success(request, f'{name} 학생을 "{to_class.name}" 수업에 배정했습니다.')
+    return redirect(next_url)
+
+
+@login_required
+@user_passes_test(staff_check)
+@require_POST
 def class_unenroll_student(request, class_id, enrollment_id):
     """수업 배정 해제"""
     school_class = get_object_or_404(SchoolClass, pk=class_id)
@@ -3383,6 +3914,8 @@ def _class_modal_payload(school_class):
             'username': e.student.username,
             'enrolled_at': e.enrolled_at.strftime('%Y.%m.%d'),
             'is_active': e.is_active,
+            'discount_reason': e.discount_reason,
+            'discount_amount': e.discount_amount,
         }
         for e in school_class.enrollments.select_related('student__profile').order_by('-enrolled_at')
     ]
@@ -3393,12 +3926,21 @@ def _class_modal_payload(school_class):
             'amount': inv.amount, 'due_date': inv.due_date.strftime('%Y-%m-%d'),
             'status': inv.status, 'status_label': inv.get_status_display(),
             'period': inv.billing_period_label,
+            'discount_reason': inv.discount_reason, 'discount_amount': inv.discount_amount,
+            'absence_count': inv.absence_count, 'absence_deduction': inv.absence_deduction,
+            'absence_prededucted': inv.absence_prededucted, 'absence_label': inv.absence_label,
+            'absence_limit': inv.absence_limit,
+            'base_amount': inv.base_amount or school_class.tuition_fee,
+            'extra_discount_reason': inv.extra_discount_reason, 'extra_discount_amount': inv.extra_discount_amount,
+            'extra_absence_count': inv.extra_absence_count,
         }
         for inv in school_class.invoices.select_related('student__profile').order_by('-due_date', '-created_at')
     ]
     return {
         'ok': True,
-        'class': {'id': school_class.id, 'name': school_class.name, 'tuition_fee': school_class.tuition_fee},
+        'discount_types': _discount_types_payload(),
+        'class': {'id': school_class.id, 'name': school_class.name, 'tuition_fee': school_class.tuition_fee,
+                  'monthly_sessions': school_class.monthly_sessions, 'absence_limit': school_class.absence_limit},
         'enrollments': enrollments,
         'invoices': invoices,
         'default_due_date': _month_due_date().strftime('%Y-%m-%d'),
@@ -3420,27 +3962,167 @@ def _json_body(request):
         return {}
 
 
+CLASS_DISCOUNT_MAX = 10_000_000
+
+
+def _clean_enroll_discount(reason, amount):
+    """할인 사유/금액 검증. (사유, 금액, 오류메시지) — 사유가 비면 할인 없음(0원).
+    관리자가 등록한 할인 사유 중 금액이 정해진 것은 그 금액으로 고정한다."""
+    reason = (reason or '').strip()[:50]
+    if not reason:
+        return '', 0, None
+    if ClassDiscountType.objects.filter(name=reason, is_absence=True).exists():
+        return '', 0, '"결석차감"은 청구서의 추가할인(이번 달만)에서만 쓸 수 있어요.'
+    fixed_amount = ClassDiscountType.objects.filter(name=reason, amount__gt=0).values_list('amount', flat=True).first()
+    if fixed_amount:
+        return reason, fixed_amount, None
+    try:
+        amount = int(str(amount).replace(',', '').strip() or 0)
+    except (TypeError, ValueError):
+        return '', 0, '할인 금액을 숫자로 입력해 주세요.'
+    if amount < 0 or amount > CLASS_DISCOUNT_MAX:
+        return '', 0, '할인 금액이 올바르지 않습니다.'
+    if amount == 0:
+        return '', 0, '할인 금액을 입력해 주세요. (할인이 없으면 사유를 "할인 없음"으로 두세요)'
+    return reason, amount, None
+
+
+def _discount_types_payload():
+    return [{'id': t.id, 'name': t.name, 'amount': t.amount, 'is_absence': t.is_absence} for t in ClassDiscountType.objects.all()]
+
+
 @login_required
 @user_passes_test(staff_check)
 @require_POST
 def class_modal_enroll(request, class_id):
-    """모달에서 학생 배정 추가"""
+    """모달에서 학생 배정 추가 (할인 사유/금액을 함께 받아 배정 정보에 저장)"""
     school_class = get_object_or_404(SchoolClass, pk=class_id)
+    body = _json_body(request)
+    reason, amount, err = _clean_enroll_discount(body.get('discount_reason'), body.get('discount_amount'))
+    if err:
+        return JsonResponse({'ok': False, 'error': err}, status=400)
     added = 0
-    for sid in _json_body(request).get('student_ids', []):
+    for sid in body.get('student_ids', []):
         student = User.objects.filter(pk=sid).first()
         if not student:
             continue
         enrollment, created = ClassEnrollment.objects.get_or_create(
-            school_class=school_class, student=student, defaults={'is_active': True})
+            school_class=school_class, student=student,
+            defaults={'is_active': True, 'discount_reason': reason, 'discount_amount': amount})
         if created:
             added += 1
         elif not enrollment.is_active:
             enrollment.is_active = True
-            enrollment.save(update_fields=['is_active'])
+            enrollment.discount_reason = reason
+            enrollment.discount_amount = amount
+            enrollment.save(update_fields=['is_active', 'discount_reason', 'discount_amount'])
             added += 1
     payload = _class_modal_payload(school_class)
-    payload['message'] = f'{added}명을 배정했습니다.' if added else '새로 배정된 학생이 없습니다.'
+    msg = f'{added}명을 배정했습니다.' if added else '새로 배정된 학생이 없습니다.'
+    if added and amount:
+        msg += f' (할인 {reason} -{amount:,}원)'
+    payload['message'] = msg
+    return JsonResponse(payload)
+
+
+@login_required
+@user_passes_test(staff_check)
+@require_POST
+def class_modal_enrollment_discount(request, class_id, enrollment_id):
+    """모달에서 이미 배정된 학생의 할인 사유/금액 수정"""
+    school_class = get_object_or_404(SchoolClass, pk=class_id)
+    enrollment = get_object_or_404(ClassEnrollment, pk=enrollment_id, school_class=school_class)
+    body = _json_body(request)
+    reason, amount, err = _clean_enroll_discount(body.get('discount_reason'), body.get('discount_amount'))
+    if err:
+        return JsonResponse({'ok': False, 'error': err}, status=400)
+    enrollment.discount_reason = reason
+    enrollment.discount_amount = amount
+    enrollment.save(update_fields=['discount_reason', 'discount_amount'])
+    payload = _class_modal_payload(school_class)
+    payload['message'] = (f'할인을 저장했습니다. ({reason} -{amount:,}원) 다음 청구서 생성부터 반영돼요.'
+                          if amount else '할인을 없앴습니다.')
+    return JsonResponse(payload)
+
+
+def _discount_manage_payload():
+    usage = dict(
+        ClassEnrollment.objects.filter(is_active=True).exclude(discount_reason='')
+        .values_list('discount_reason').annotate(n=Count('id')).values_list('discount_reason', 'n')
+    )
+    return {
+        'ok': True,
+        'types': [
+            {'id': t.id, 'name': t.name, 'amount': t.amount, 'is_absence': t.is_absence, 'usage': usage.get(t.name, 0)}
+            for t in ClassDiscountType.objects.all()
+        ],
+    }
+
+
+@login_required
+@user_passes_test(staff_check)
+def class_discount_list(request):
+    """할인 관리 창에 보여줄 할인 사유 목록(JSON)"""
+    return JsonResponse(_discount_manage_payload())
+
+
+@login_required
+@user_passes_test(staff_check)
+@require_POST
+def class_discount_save(request):
+    """할인 사유 추가(id 없음) / 수정(id 있음). 금액 0 = 배정할 때 직접 입력."""
+    body = _json_body(request)
+    name = (body.get('name') or '').strip()[:30]
+    if not name:
+        return JsonResponse({'ok': False, 'error': '할인 사유 이름을 입력해 주세요.'}, status=400)
+    if name in ('직접입력', '__custom'):
+        return JsonResponse({'ok': False, 'error': '"직접입력"은 기본으로 들어 있어서 따로 만들 수 없어요.'}, status=400)
+    try:
+        amount = int(str(body.get('amount') or 0).replace(',', '').strip() or 0)
+    except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': '할인 금액을 숫자로 입력해 주세요.'}, status=400)
+    if amount < 0 or amount > CLASS_DISCOUNT_MAX:
+        return JsonResponse({'ok': False, 'error': '할인 금액이 올바르지 않습니다.'}, status=400)
+
+    type_id = body.get('id')
+    if type_id:
+        dtype = get_object_or_404(ClassDiscountType, pk=type_id)
+        if ClassDiscountType.objects.filter(name=name).exclude(pk=dtype.pk).exists():
+            return JsonResponse({'ok': False, 'error': '같은 이름의 할인 사유가 이미 있어요.'}, status=400)
+        old_name, old_amount = dtype.name, dtype.amount
+        if dtype.is_absence:
+            amount = 0          # 결석차감 유형은 '결석 횟수 × 1회 수업비'로 계산하므로 고정 금액이 없다
+        dtype.name, dtype.amount = name, amount
+        dtype.save()
+        msg = f'"{name}"을 수정했습니다.'
+        # 이름이 바뀌면 이미 배정된 학생의 사유 표시도 함께 바꾼다
+        if old_name != name:
+            ClassEnrollment.objects.filter(discount_reason=old_name).update(discount_reason=name)
+        # 금액이 정해진 유형은 원하면 기존 배정 학생에게도 새 금액을 적용
+        if body.get('apply_existing') and amount:
+            n = ClassEnrollment.objects.filter(discount_reason=name, is_active=True).update(discount_amount=amount)
+            msg += f' (기존 배정 {n}명에게도 {amount:,}원을 적용했어요. 이미 만든 청구서는 그대로예요.)'
+    else:
+        if ClassDiscountType.objects.filter(name=name).exists():
+            return JsonResponse({'ok': False, 'error': '같은 이름의 할인 사유가 이미 있어요.'}, status=400)
+        last = ClassDiscountType.objects.order_by('-display_order').values_list('display_order', flat=True).first() or 0
+        ClassDiscountType.objects.create(name=name, amount=amount, display_order=last + 1)
+        msg = f'할인 사유 "{name}"을 추가했습니다.'
+    payload = _discount_manage_payload()
+    payload['message'] = msg
+    return JsonResponse(payload)
+
+
+@login_required
+@user_passes_test(staff_check)
+@require_POST
+def class_discount_delete(request, type_id):
+    """할인 사유 삭제 (이미 배정된 학생의 할인 기록은 그대로 남는다)"""
+    dtype = get_object_or_404(ClassDiscountType, pk=type_id)
+    name = dtype.name
+    dtype.delete()
+    payload = _discount_manage_payload()
+    payload['message'] = f'"{name}"을 삭제했습니다. (이미 배정된 학생의 할인은 그대로 유지돼요)'
     return JsonResponse(payload)
 
 
@@ -3480,13 +4162,77 @@ def class_modal_invoice_save(request, class_id):
     invoice_id = data.get('id')
     if invoice_id:
         invoice = get_object_or_404(TuitionInvoice, pk=invoice_id, school_class=school_class)
+        # 할인 사유/금액을 함께 보낸 경우(학생 현황의 수정 창) 청구서에 기록된 할인도 수정한다
+        #  · 기본할인(discount_*): 이 청구서 + 학생의 수업 배정 정보(앞으로의 청구서)에 반영
+        #  · 추가할인(extra_*): 이 청구서에만 반영
+        if 'absence_deduction' in data or 'absence_prededucted' in data:
+            # 전월 결석 차감/전월 미리 차감까지 함께 보낸 경우(학생 현황·납부 관리의 수정 창)
+            try:
+                _apply_invoice_breakdown(invoice, data)
+            except ValueError as exc:
+                return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+        elif 'discount_amount' in data or 'extra_reason' in data or 'extra_amount' in data:
+            try:
+                override = _parse_discount_override(data.get('discount_reason'), data.get('discount_amount')) if 'discount_amount' in data else None
+                extra_req = _parse_extra_discount(data.get('extra_reason'), data.get('extra_amount'), data.get('extra_sessions'))
+            except ValueError as exc:
+                return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+            fee_base = invoice.base_amount or school_class.tuition_fee
+            if override is not None:
+                reason, value = override
+                value = max(0, min(value, fee_base - invoice.absence_deduction))
+                invoice.discount_amount = value
+                invoice.discount_reason = ((reason or '').strip()[:50] or '직접입력') if value else ''
+                _persist_base_discount(
+                    ClassEnrollment.objects.filter(school_class=school_class, student=invoice.student).select_related('school_class').first(),
+                    override)
+            if 'extra_reason' in data or 'extra_amount' in data:
+                room = fee_base - invoice.absence_deduction - invoice.discount_amount
+                if extra_req is None:
+                    invoice.extra_discount_reason, invoice.extra_discount_amount, invoice.extra_absence_count = '', 0, 0
+                else:
+                    e_reason, e_amount, e_sessions = extra_req
+                    sessions = 0
+                    if e_reason in _absence_type_names():
+                        sessions = school_class.deductible_absences(e_sessions, invoice.due_date)
+                        e_amount = sessions * (max(fee_base - invoice.discount_amount, 0) // 4)
+                    e_amount = max(0, min(e_amount, room))
+                    invoice.extra_discount_amount = e_amount
+                    invoice.extra_discount_reason = (e_reason[:50] or '직접입력') if e_amount else ''
+                    invoice.extra_absence_count = sessions if e_amount else 0
     else:
         enrollment = ClassEnrollment.objects.filter(
             school_class=school_class, student_id=data.get('student_id')).select_related('student').first()
         if not enrollment:
             return JsonResponse({'ok': False, 'error': '이 수업에 배정된 학생을 선택해 주세요.'}, status=400)
+        if data.get('once_per_month') and TuitionInvoice.objects.filter(
+                student=enrollment.student, school_class=school_class,
+                due_date__year=due_date.year, due_date__month=due_date.month,
+        ).exclude(status=TuitionInvoice.STATUS_CANCELED).exists():
+            return JsonResponse({'ok': False, 'error': f'이미 {due_date.year}년 {due_date.month}월 청구서가 있어요. (수정은 청구서 목록에서 해주세요)'}, status=400)
         invoice = TuitionInvoice(student=enrollment.student, school_class=school_class,
                                  base_amount=school_class.tuition_fee)
+        # 자동 계산(전월 결석 차감 + 학생 할인) 금액 그대로 생성하면 그 내역(결석/할인)도 함께 기록한다.
+        # 금액을 직접 고쳐서 만든 경우에는 금액만 기록한다.
+        try:
+            override = _parse_discount_override(data.get('discount_reason'), data.get('discount_amount'))
+            extra_req = _parse_extra_discount(data.get('extra_reason'), data.get('extra_amount'), data.get('extra_sessions'))
+        except ValueError as exc:
+            return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+        calc = compute_invoice_amounts(school_class, enrollment, due_date, discount_override=override, extra=extra_req)
+        if amount == calc['amount']:
+            for key in ('absence_count', 'absence_deduction', 'discount_reason', 'discount_amount',
+                        'extra_discount_reason', 'extra_discount_amount', 'extra_absence_count'):
+                setattr(invoice, key, calc[key])
+        # 기본할인은 학생의 배정 정보에도 저장해서 앞으로의 청구서에 계속 적용한다
+        _persist_base_discount(enrollment, override)
+        if 'absence_deduction' in data or 'absence_prededucted' in data:
+            # 창에서 전월 차감을 직접 고쳤거나 '전월 미리 차감'을 체크한 경우 그 내용을 따른다 (결석 횟수 기록은 출석부 기준 그대로)
+            invoice.absence_count = calc['absence_count']
+            try:
+                _apply_invoice_breakdown(invoice, data)
+            except ValueError as exc:
+                return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
 
     invoice.amount = amount
     invoice.due_date = due_date
@@ -3499,6 +4245,32 @@ def class_modal_invoice_save(request, class_id):
     payload = _class_modal_payload(school_class)
     payload['message'] = '청구서를 저장했습니다.'
     return JsonResponse(payload)
+
+
+@login_required
+@user_passes_test(staff_check)
+def class_modal_invoice_preview(request, class_id):
+    """청구서 직접 생성 폼용: 학생·납부기한을 고르면 전월 결석 차감/할인이 반영된 금액을 계산해서 돌려준다"""
+    school_class = get_object_or_404(SchoolClass, pk=class_id)
+    enrollment = ClassEnrollment.objects.filter(
+        school_class=school_class, student_id=request.GET.get('student_id') or 0).first()
+    if not enrollment:
+        return JsonResponse({'ok': False, 'error': '이 수업에 배정된 학생을 선택해 주세요.'}, status=400)
+    try:
+        due_date = timezone.datetime.strptime(str(request.GET.get('due_date', '')), '%Y-%m-%d').date()
+    except ValueError:
+        return JsonResponse({'ok': False, 'error': '납부 기한 형식이 올바르지 않습니다.'}, status=400)
+    try:
+        override = _parse_discount_override(request.GET.get('discount_reason'), request.GET.get('discount_amount'))
+        extra_req = _parse_extra_discount(request.GET.get('extra_reason'), request.GET.get('extra_amount'), request.GET.get('extra_sessions'))
+    except ValueError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+    calc = compute_invoice_amounts(school_class, enrollment, due_date, discount_override=override, extra=extra_req)
+    calc['ok'] = True
+    calc['monthly_sessions'] = school_class.monthly_sessions
+    calc['absence_limit'] = school_class.absence_limit_on(due_date)
+    calc['prev_attendance'] = prev_month_attendance(school_class, enrollment, due_date)
+    return JsonResponse(calc)
 
 
 @login_required
@@ -3534,14 +4306,206 @@ def _month_due_date(today=None):
     return today.replace(day=last_day)
 
 
+def _absence_type_names():
+    return set(ClassDiscountType.objects.filter(is_absence=True).values_list('name', flat=True))
+
+
+def _holiday_dates_in_month(year, month):
+    """학원 달력의 공휴일/휴원일(ScheduleEvent 휴일) 중 해당 월에 속한 날짜 집합"""
+    ensure_holidays()  # 올해/내년 법정 공휴일이 아직 없으면 등록
+    holidays = set()
+    for event in ScheduleEvent.objects.filter(event_type=ScheduleEvent.EVENT_TYPE_HOLIDAY, is_active=True):
+        if not event.start_date:
+            continue
+        start_d = timezone.localtime(event.start_date).date()
+        end_d = timezone.localtime(event.end_date).date() if event.end_date else start_d
+        cur = start_d
+        while cur <= end_d:
+            if cur.year == year and cur.month == month:
+                holidays.add(cur)
+            cur += timedelta(days=1)
+    return holidays
+
+
+def _billable_session_dates(school_class, year, month):
+    """결석 차감 계산에 쓰는 수업일: 수업 요일 중 공휴일/휴원일은 수업이 없으니 뺀다"""
+    holidays = _holiday_dates_in_month(year, month)
+    return [d for d in _class_session_dates(school_class, year, month) if d not in holidays]
+
+
+def _presence_for_dates(enrollment, dates):
+    """수업일별 출석 여부 {날짜: True/False}. 출석부(class_attendance)와 같은 규칙:
+    ⓪ 그 결석분의 보강에 출석했으면 출석으로 본다 (수업비를 차감하지 않음)
+    ① 출석부에 저장된 기록이 있으면 그 값  ② 없으면 학생이 직접 한 출석 체크(출석/보강)가 있으면 출석
+    ③ 그것도 없으면 결석"""
+    from .models import Attendance
+    if not dates:
+        return {}
+    saved = {r.date: r.is_present for r in ClassAttendance.objects.filter(enrollment=enrollment, date__in=dates)}
+    self_checkins = set(Attendance.objects.filter(
+        user_id=enrollment.student_id, date__in=dates,
+        attendance_type__in=[Attendance.TYPE_PRESENT, Attendance.TYPE_MAKEUP],
+    ).values_list('date', flat=True))
+    made_up = made_up_dates(enrollment.student_id, dates)
+    return {d: d in made_up or (saved[d] if d in saved else d in self_checkins) for d in dates}
+
+
+def prev_month_attendance(school_class, enrollment, due_date):
+    """청구서의 결석 차감 근거: 전월 정규 수업일(공휴일·휴원일 제외) 중 출석/결석한 날."""
+    last_day = due_date.replace(day=1) - timedelta(days=1)
+    scheduled = _billable_session_dates(school_class, last_day.year, last_day.month)
+    presence = _presence_for_dates(enrollment, scheduled)
+    absent = [d for d in scheduled if not presence[d]]
+    attended = [d for d in scheduled if presence[d]]
+    label = lambda d: f'{d.month}/{d.day}'
+    return {
+        'month': last_day.month, 'total': len(scheduled), 'attended': len(attended), 'absent': len(absent),
+        'attended_dates': [label(d) for d in attended], 'absent_dates': [label(d) for d in absent],
+    }
+
+
+@login_required
+@user_passes_test(staff_check)
+def tuition_invoice_attendance_summary(request, invoice_id):
+    """결제금액 수정 창에 보여 줄 전월 출석 요약(JSON). 수업 배정이 지워졌으면 attendance 는 null."""
+    invoice = get_object_or_404(TuitionInvoice.objects.select_related('school_class'), pk=invoice_id)
+    enrollment = ClassEnrollment.objects.filter(school_class=invoice.school_class, student_id=invoice.student_id).first()
+    attendance = prev_month_attendance(invoice.school_class, enrollment, invoice.due_date) if enrollment else None
+    return JsonResponse({'ok': True, 'attendance': attendance})
+
+
+def compute_invoice_amounts(school_class, enrollment, due_date, discount_override=None, extra=None):
+    """한 학생의 청구 금액 계산 — 일괄 생성(납부관리/수업관리)과 직접 생성이 모두 이 함수를 쓴다.
+    ① 전월 결석(출석 기록) 횟수 × 회당 단가를 차감 — 차감 횟수는 반 종류별 상한까지 (SchoolClass.absence_limit)
+    ② 기본할인(배정 시 정한 할인, 매달 적용)을 차감   — discount_override=(사유, 금액) 으로 바꿔서 계산 가능
+    ③ 추가할인(이번 달만)을 차감                         — extra=(사유, 금액, 결석횟수)
+       사유가 '결석차감' 유형이면 금액 = 결석 횟수 × (기본할인 적용된 수업비 ÷ 4)
+    모두 0원 미만으로는 내려가지 않는다."""
+    fee = school_class.tuition_fee
+    absence_count = prev_month_attendance(school_class, enrollment, due_date)['absent']
+    # 기본할인을 먼저 정하고, 결석 1회 차감액은 '할인된 수업비 ÷ 월 출석 횟수'로 계산한다
+    # (수업비 140,000 - 기본할인 5,000 = 135,000 ÷ 4회 = 결석 1회 33,750원)
+    if discount_override is not None:
+        reason, amount = discount_override
+        discount = max(0, min(int(amount or 0), fee))
+        reason = (reason or '').strip()[:50] or '직접입력'
+    else:
+        discount = min(enrollment.discount_amount or 0, fee)
+        reason = enrollment.discount_reason
+    deducted = school_class.deductible_absences(absence_count, due_date)  # 반 종류별 상한
+    deduction = min(school_class.per_session_fee_after(discount) * deducted, fee - discount)
+
+    extra_reason, extra_amount, extra_sessions = '', 0, 0
+    if extra is not None:
+        e_reason, e_amount, e_sessions = extra
+        e_reason = (e_reason or '').strip()[:50]
+        if e_reason in _absence_type_names():
+            extra_sessions = school_class.deductible_absences(max(int(e_sessions or 1), 1), due_date)
+            per_session = max(fee - discount, 0) // 4          # 할인된 수업비 ÷ 4 = 1회 수업비
+            e_amount = extra_sessions * per_session
+        room = fee - deduction - discount
+        extra_amount = max(0, min(int(e_amount or 0), room))
+        extra_reason = (e_reason or '직접입력') if extra_amount else ''
+        if not extra_amount:
+            extra_sessions = 0
+
+    return {
+        'base_amount': fee,
+        'absence_count': absence_count,
+        'absence_deduction': deduction,
+        'discount_reason': reason if discount else '',
+        'discount_amount': discount,
+        'extra_discount_reason': extra_reason,
+        'extra_discount_amount': extra_amount,
+        'extra_absence_count': extra_sessions,
+        'amount': fee - deduction - discount - extra_amount,
+    }
+
+
+def recalc_invoice_attendance(invoice):
+    """미납 청구서의 전월 출석(결석 차감)과 금액을 출석부 기준으로 다시 계산한다.
+    기본할인/추가할인은 청구서에 저장된 값을 그대로 유지한다. 결과: 'changed' / 'same' / 'skipped_status' /
+    'skipped_manual'(관리자가 금액을 직접 고친 청구서) / 'skipped_no_enrollment'"""
+    if invoice.status != TuitionInvoice.STATUS_UNPAID:
+        return 'skipped_status'
+    if invoice.absence_prededucted:
+        return 'skipped_manual'  # 전월 차감을 미리 반영한 청구서는 다시 차감하지 않는다
+    enrollment = ClassEnrollment.objects.filter(school_class=invoice.school_class, student=invoice.student).first()
+    if not enrollment:
+        return 'skipped_no_enrollment'
+    stored_auto = (invoice.base_amount - invoice.absence_deduction - invoice.discount_amount - invoice.extra_discount_amount)
+    if invoice.amount != max(stored_auto, 0):
+        return 'skipped_manual'
+    extra = None
+    if invoice.extra_discount_amount:
+        extra = (invoice.extra_discount_reason, invoice.extra_discount_amount, invoice.extra_absence_count)
+    calc = compute_invoice_amounts(
+        invoice.school_class, enrollment, invoice.due_date,
+        discount_override=(invoice.discount_reason, invoice.discount_amount) if invoice.discount_amount else ('', 0),
+        extra=extra,
+    )
+    if calc['base_amount'] != invoice.base_amount:  # 수업비가 바뀐 뒤라면 금액 기준이 달라서 건드리지 않는다
+        return 'skipped_manual'
+    if (calc['absence_count'], calc['amount']) == (invoice.absence_count, invoice.amount):
+        return 'same'
+    invoice.absence_count = calc['absence_count']
+    invoice.absence_deduction = calc['absence_deduction']
+    invoice.amount = calc['amount']
+    invoice.save(update_fields=['absence_count', 'absence_deduction', 'amount'])
+    return 'changed'
+
+
+def _parse_extra_discount(reason, amount, sessions):
+    """추가할인 요청값 → (사유, 금액, 결석횟수) 또는 None(없음). 잘못된 값이면 ValueError"""
+    reason = (reason or '').strip()
+    if not reason and (amount is None or str(amount).strip() in ('', '0')):
+        return None
+    is_absence = reason in _absence_type_names()
+    try:
+        sessions_v = int(str(sessions or 1).strip() or 1)
+        amount_v = 0 if is_absence else int(str(amount or 0).replace(',', '').strip() or 0)
+    except (TypeError, ValueError):
+        raise ValueError('추가할인 금액/횟수를 숫자로 입력해 주세요.')
+    if sessions_v < 1 or sessions_v > 31 or amount_v < 0 or amount_v > CLASS_DISCOUNT_MAX:
+        raise ValueError('추가할인 금액/횟수가 올바르지 않습니다.')
+    if not is_absence and amount_v == 0:
+        if reason:
+            raise ValueError('추가할인 금액을 입력해 주세요.')
+        return None
+    return (reason, amount_v, sessions_v)
+
+
+def _persist_base_discount(enrollment, override):
+    """기본할인(매달 적용)을 학생의 수업 배정 정보에 저장한다. 금액이 0이면 기본할인을 없앤다."""
+    if enrollment is None or override is None:
+        return
+    reason, value = override
+    value = max(0, min(int(value or 0), enrollment.school_class.tuition_fee))
+    enrollment.discount_amount = value
+    enrollment.discount_reason = ((reason or '').strip()[:50] or '직접입력') if value else ''
+    enrollment.save(update_fields=['discount_reason', 'discount_amount'])
+
+
+def _parse_discount_override(reason, amount):
+    """요청에서 받은 할인 사유/금액 → (사유, 금액) 또는 None(보내지 않음). 잘못된 값이면 ValueError"""
+    if amount is None or str(amount).strip() == '':
+        if (reason or '').strip():
+            raise ValueError('할인 금액을 입력해 주세요.')
+        return None if amount is None else ('', 0)
+    try:
+        value = int(str(amount).replace(',', '').strip())
+    except (TypeError, ValueError):
+        raise ValueError('할인 금액을 숫자로 입력해 주세요.')
+    if value < 0 or value > CLASS_DISCOUNT_MAX:
+        raise ValueError('할인 금액이 올바르지 않습니다.')
+    return ((reason or '').strip(), value)
+
+
 def generate_invoices_for_class(school_class, due_date=None):
     """해당 수업의 활성 배정 학생 전원에게 당월 청구서 생성 (이미 있으면 건너뜀)
-    전월 결석 횟수만큼 회당 단가를 차감해 청구 금액을 계산한다."""
+    전월 결석 차감 + 학생별 할인을 반영한 금액으로 만든다 (compute_invoice_amounts)."""
     due_date = due_date or _month_due_date()
     period_start = due_date.replace(day=1)
-    prev_month_last_day = period_start - timedelta(days=1)
-    prev_month_start = prev_month_last_day.replace(day=1)
-    per_session = school_class.per_session_fee
 
     created = 0
     for enrollment in school_class.enrollments.filter(is_active=True).select_related('student'):
@@ -3551,23 +4515,11 @@ def generate_invoices_for_class(school_class, due_date=None):
         ).exists()
         if exists:
             continue
-
-        prev_month_scheduled_dates = _class_session_dates(school_class, prev_month_start.year, prev_month_start.month)
-        absence_count = ClassAttendance.objects.filter(
-            enrollment=enrollment, is_present=False,
-            date__in=prev_month_scheduled_dates,
-        ).count()
-        deduction = min(per_session * absence_count, school_class.tuition_fee)
-        amount = school_class.tuition_fee - deduction
-
-        TuitionInvoice.objects.create(
-            student=enrollment.student, school_class=school_class,
-            amount=amount, base_amount=school_class.tuition_fee,
-            absence_count=absence_count, absence_deduction=deduction,
-            due_date=due_date,
-        )
+        calc = compute_invoice_amounts(school_class, enrollment, due_date)
+        TuitionInvoice.objects.create(student=enrollment.student, school_class=school_class, due_date=due_date, **calc)
         created += 1
     return created
+
 
 
 @login_required
@@ -3672,21 +4624,32 @@ def class_admin_attendance(request, class_id):
     )
 
     if request.method == 'POST':
+        today = timezone.localdate()
+        linked_absences = set(Attendance.objects.filter(
+            user_id__in=[e.student_id for e in enrollments], makeup_for__in=all_dates,
+        ).values_list('user_id', 'makeup_for'))
         for enrollment in enrollments:
             for d in all_dates:
                 field_name = f'att_{enrollment.id}_{d.isoformat()}'
                 is_present = field_name in request.POST
-                ClassAttendance.objects.update_or_create(
-                    enrollment=enrollment, date=d,
-                    defaults={'is_present': is_present},
-                )
+                # 오늘과 앞으로의 날짜는 선생님이 체크를 바꾼 칸만 저장한다. 빈 칸까지 '결석'으로 저장하면
+                # 나중에 학생이 직접 출석해도 결석으로 남는다. (was_ 는 화면을 열었을 때 체크되어 있던 칸)
+                was_present = f'was_{enrollment.id}_{d.isoformat()}' in request.POST
+                if d >= today and is_present == was_present:
+                    continue
+                defaults = {'is_present': is_present}
+                if is_present:
+                    defaults['note'] = defaults['makeup_request'] = ''   # 출석으로 바꾸면 결석 사유·보강 희망은 지운다
+                ClassAttendance.objects.update_or_create(enrollment=enrollment, date=d, defaults=defaults)
+                if is_present and (enrollment.student_id, d) in linked_absences:
+                    cancel_planned(enrollment.student, d)
         messages.success(request, '출석 정보를 저장했습니다.')
         return redirect(f"{reverse('class_admin_attendance', args=[school_class.id])}?year={year}&month={month}")
 
-    existing = {
-        (r.enrollment_id, r.date): r.is_present
-        for r in ClassAttendance.objects.filter(enrollment__school_class=school_class, date__year=year, date__month=month)
-    }
+    records = list(ClassAttendance.objects.filter(enrollment__school_class=school_class, date__year=year, date__month=month))
+    existing = {(r.enrollment_id, r.date): r.is_present for r in records}
+    notes = {(r.enrollment_id, r.date): r.note for r in records if r.note}
+    makeups = {(r.enrollment_id, r.date): r.makeup_request for r in records if r.makeup_request}
     student_ids = [e.student_id for e in enrollments]
     self_checkin_dates = set(
         Attendance.objects.filter(
@@ -3707,7 +4670,11 @@ def class_admin_attendance(request, class_id):
                 is_present = (enrollment.student_id, d) in self_checkin_dates
             if is_present:
                 present_count += 1
-            cells.append({'date': d, 'is_present': is_present, 'is_scheduled': d in scheduled_dates})
+            note = notes.get(key, '')
+            # 결석으로 기록된 칸은 빈 칸과 구분해 보여 준다 (학생 출석 달력과 같은 기준: 수업일이거나 사유 메모가 있는 날)
+            is_absent = existing.get(key) is False and bool(note or d in scheduled_dates)
+            cells.append({'date': d, 'is_present': is_present, 'is_scheduled': d in scheduled_dates, 'note': note,
+                          'is_absent': is_absent, 'makeup': makeups.get(key, '')})
         rows.append({'enrollment': enrollment, 'cells': cells, 'present_count': present_count})
 
     prev_year, prev_month, next_year, next_month = _prev_next_month(year, month)
@@ -3724,6 +4691,49 @@ def class_admin_attendance(request, class_id):
     return render(request, 'arcade/admin/class_attendance.html', context)
 
 
+def _single_invoice_modal_context(year, month):
+    """납부 관리의 '청구서 개별 생성' 모달에 필요한 데이터:
+    수업에 배정된 학생(+배정 수업) 목록, 그 달에 이미 청구서가 있는 학생/수업 조합, 기본 납부 기한, 할인 사유"""
+    import datetime
+
+    students = {}
+    enrollments = (
+        ClassEnrollment.objects.filter(is_active=True, school_class__is_active=True)
+        .select_related('student__profile', 'school_class')
+        .order_by('student__profile__real_name', 'student__username', 'school_class__name')
+    )
+    for e in enrollments:
+        entry = students.setdefault(e.student_id, {
+            'id': e.student_id,
+            'name': e.student.profile.real_name or e.student.username,
+            'username': e.student.username,
+            'classes': [],
+        })
+        entry['classes'].append({'id': e.school_class_id, 'name': e.school_class.name})
+
+    existing = [
+        f'{sid}:{cid}'
+        for sid, cid in TuitionInvoice.objects.filter(due_date__year=year, due_date__month=month)
+        .exclude(status=TuitionInvoice.STATUS_CANCELED).values_list('student_id', 'school_class_id')
+    ]
+    return {
+        'si_enabled': True,
+        'si_students': list(students.values()),
+        'si_existing': existing,
+        'si_due_default': _month_due_date(datetime.date(year, month, 1)).strftime('%Y-%m-%d'),
+        'si_discount_types': _discount_types_payload(),
+    }
+
+
+def _with_last_notice(qs):
+    """청구서마다 학부모에게 청구/미납 안내 알림톡이 마지막으로 발송된 시각(last_notice)을 붙인다"""
+    from django.db.models import Max
+    return qs.annotate(last_notice=Max(
+        'notification_logs__created_at',
+        filter=Q(notification_logs__status='sent', notification_logs__kind__in=['invoice', 'reminder']),
+    ))
+
+
 @login_required
 @user_passes_test(staff_check)
 def tuition_admin_dashboard(request):
@@ -3733,13 +4743,14 @@ def tuition_admin_dashboard(request):
 
     if student_id:
         student = get_object_or_404(User, pk=student_id)
-        invoices = TuitionInvoice.objects.filter(student=student).select_related('school_class').order_by('-due_date')
+        invoices = _with_last_notice(TuitionInvoice.objects.filter(student=student)).select_related('school_class').order_by('-due_date')
         context = {
             'mode': 'student',
             'student': student,
             'invoices': invoices,
             'today': today,
             'title': '납부 관리',
+            'am_discount_types': _discount_types_payload(),
         }
         return render(request, 'arcade/admin/tuition_dashboard.html', context)
 
@@ -3752,7 +4763,7 @@ def tuition_admin_dashboard(request):
         all_qs = TuitionInvoice.objects.filter(
             status=TuitionInvoice.STATUS_UNPAID if is_unpaid else TuitionInvoice.STATUS_PAID
         )
-        invoices = all_qs.select_related('student__profile', 'school_class')
+        invoices = _with_last_notice(all_qs).select_related('student__profile', 'school_class')
         if is_unpaid:
             invoices = invoices.order_by('due_date', 'school_class__name', 'student__profile__real_name')
         else:
@@ -3774,6 +4785,7 @@ def tuition_admin_dashboard(request):
             'all_students': all_qs.values('student_id').distinct().count(),
             'all_overdue_count': all_qs.filter(due_date__lt=today).count() if is_unpaid else 0,
             'title': '납부 관리 - 전체 미납' if is_unpaid else '납부 관리 - 전체 완납',
+            'am_discount_types': _discount_types_payload(),
         }
         return render(request, 'arcade/admin/tuition_dashboard.html', context)
 
@@ -3785,9 +4797,9 @@ def tuition_admin_dashboard(request):
 
     status_filter = request.GET.get('status', '')
 
-    invoices = TuitionInvoice.objects.filter(
+    invoices = _with_last_notice(TuitionInvoice.objects.filter(
         due_date__year=year, due_date__month=month,
-    ).select_related('student__profile', 'school_class').order_by('school_class__name', 'student__profile__real_name')
+    )).select_related('student__profile', 'school_class').order_by('school_class__name', 'student__profile__real_name')
     if status_filter:
         invoices = invoices.filter(status=status_filter)
     if search:
@@ -3818,6 +4830,8 @@ def tuition_admin_dashboard(request):
         'paid_count': paid_count,
         'unpaid_count': unpaid_count,
         'title': '납부 관리',
+        'am_discount_types': _discount_types_payload(),
+        **_single_invoice_modal_context(year, month),
     }
     return render(request, 'arcade/admin/tuition_dashboard.html', context)
 
@@ -4026,6 +5040,7 @@ def tuition_invoice_cancel(request, invoice_id):
             'error': '환불은 처리됐지만 청구서 상태 저장에 실패했어요. 상태를 "취소"로 직접 수정해 주세요.' if refunded else '저장 중 오류가 발생했어요.',
         }, status=500)
 
+    notify_canceled(invoice, refunded, reason, request.user.profile.real_name or request.user.username)
     msg = f'{invoice.amount:,}원을 환불하고 청구서를 취소했어요.' if refunded else '청구서를 "취소" 상태로 바꿨어요. (환불은 하지 않았어요)'
     return JsonResponse({'ok': True, 'message': msg})
 
@@ -4076,10 +5091,164 @@ def tuition_invoice_bulk_action(request):
             count += 1
         status_label = dict(TuitionInvoice.STATUS_CHOICES).get(status, status)
         messages.success(request, f'청구서 {count}건을 "{status_label}"(으)로 변경했습니다.')
+    elif bulk_action == 'notify':
+        _bulk_notify_invoices(request, invoices)
+    elif bulk_action == 'recalc':
+        counts = {}
+        for invoice in invoices.select_related('school_class', 'student'):
+            result = recalc_invoice_attendance(invoice)
+            counts[result] = counts.get(result, 0) + 1
+        parts = [f"금액 변경 {counts.get('changed', 0)}건", f"변동 없음 {counts.get('same', 0)}건"]
+        skipped = counts.get('skipped_status', 0)
+        if skipped:
+            parts.append(f'미납이 아니라 건너뜀 {skipped}건')
+        manual = counts.get('skipped_manual', 0)
+        if manual:
+            parts.append(f'금액을 직접 수정했거나 수업비가 바뀌어 건너뜀 {manual}건')
+        if counts.get('skipped_no_enrollment'):
+            parts.append(f"수업 배정 없음 {counts['skipped_no_enrollment']}건")
+        messages.success(request, '전월 출석을 출석부 기준으로 다시 계산했습니다. (' + ', '.join(parts) + ')')
     else:
         messages.error(request, '알 수 없는 작업입니다.')
 
     return redirect(next_url)
+
+
+@login_required
+@user_passes_test(staff_check)
+@require_POST
+def tuition_notify_overdue(request):
+    """납부 기한이 지난 미납 청구서 전체의 학부모에게 미납 안내 알림톡(결제 링크 포함)을 한번에 다시 보낸다"""
+    invoices = TuitionInvoice.objects.filter(status=TuitionInvoice.STATUS_UNPAID, due_date__lt=timezone.localdate())
+    if not invoices.exists():
+        messages.info(request, '기한이 지난 미납 청구서가 없습니다.')
+    else:
+        _bulk_notify_invoices(request, invoices)
+    return redirect(request.POST.get('next') or reverse('tuition_admin_dashboard') + '?view=unpaid')
+
+
+def _bulk_notify_invoices(request, invoices):
+    """선택한 청구서의 학부모에게 학원비 청구 안내 알림톡을 보낸다 (이미 보낸 건도 다시 보냄).
+    완납/취소 건과 학부모 번호가 없는 건은 건너뛰고, 결과를 사유별로 요약해 알려 준다."""
+    from .parent_notify import send_invoice_notice_result
+    from .models import NotificationLog
+
+    today = timezone.localdate()
+    counts = {'sent': 0, 'not_unpaid': 0, 'no_parent': 0, 'recent': 0, 'failed': 0}
+    for invoice in invoices.select_related('student__profile', 'school_class').order_by('id'):
+        kind = NotificationLog.KIND_REMINDER if invoice.due_date < today else NotificationLog.KIND_INVOICE
+        try:
+            _count, reason = send_invoice_notice_result(invoice, kind, force=True)
+        except Exception:
+            logging.getLogger(__name__).exception('청구 안내 수동 발송 오류 invoice=%s', invoice.pk)
+            reason = 'failed'
+        counts[reason if reason in counts else 'failed'] += 1
+
+    skipped = []
+    if counts['not_unpaid']:
+        skipped.append(f"미납이 아닌 건 {counts['not_unpaid']}건")
+    if counts['no_parent']:
+        skipped.append(f"학부모 번호 없음 {counts['no_parent']}건")
+    if counts['recent']:
+        skipped.append(f"방금 이미 발송 {counts['recent']}건")
+    detail = f" (건너뜀: {', '.join(skipped)})" if skipped else ''
+    if counts['failed']:
+        messages.error(request, f"학부모 청구 안내 {counts['sent']}건 발송, 실패 {counts['failed']}건{detail}. 실패 사유는 관리자 사이트의 '알림톡 발송 기록'에서 확인하세요.")
+    elif counts['sent']:
+        messages.success(request, f"학부모 청구 안내 알림톡 {counts['sent']}건을 발송했습니다.{detail}")
+    else:
+        messages.warning(request, f"발송한 안내가 없습니다.{detail}")
+
+
+TUITION_AMOUNT_MAX = 10_000_000
+
+BREAKDOWN_KEYS = ('absence_deduction', 'absence_prededucted', 'discount_amount', 'extra_reason', 'extra_amount')
+
+
+def _apply_invoice_breakdown(invoice, data):
+    """청구서의 전월 결석 차감 / 기본할인 / 추가할인 / '전월 미리 차감'을 요청 데이터대로 바꾼다 (저장은 호출한 쪽에서).
+    ① 전월 차감: absence_prededucted 가 참이면 이번 청구서에서는 0원, 아니면 absence_deduction(원)
+    ② 기본할인: 이 청구서 + 학생의 수업 배정 정보(앞으로의 청구서)   ③ 추가할인: 이 청구서만
+    반환값은 이 내역으로 계산한 청구 금액. 입력이 잘못되면 ValueError."""
+    def _int(value, label):
+        try:
+            return int(str(value).replace(',', '').strip())
+        except (TypeError, ValueError):
+            raise ValueError(f'{label}을(를) 숫자로 입력해 주세요.')
+
+    fee_base = invoice.base_amount or invoice.school_class.tuition_fee
+    if data.get('absence_prededucted'):
+        deduction, prededucted = 0, True
+    else:
+        deduction = max(0, min(_int(data.get('absence_deduction', invoice.absence_deduction), '전월 차감액'), fee_base))
+        prededucted = False
+    override = (_parse_discount_override(data.get('discount_reason'), data.get('discount_amount'))
+                if 'discount_amount' in data else (invoice.discount_reason, invoice.discount_amount))
+    extra_req = (_parse_extra_discount(data.get('extra_reason'), data.get('extra_amount'), data.get('extra_sessions'))
+                 if ('extra_reason' in data or 'extra_amount' in data) else
+                 ((invoice.extra_discount_reason, invoice.extra_discount_amount, invoice.extra_absence_count)
+                  if invoice.extra_discount_amount else None))
+
+    reason, value = override if override is not None else ('', 0)
+    discount = max(0, min(int(value or 0), fee_base - deduction))
+    if 'discount_amount' in data:
+        _persist_base_discount(
+            ClassEnrollment.objects.filter(school_class=invoice.school_class, student=invoice.student)
+            .select_related('school_class').first(), override)
+    extra_amount, extra_reason, extra_sessions = 0, '', 0
+    if extra_req is not None:
+        e_reason, e_amount, e_sessions = extra_req
+        e_reason = (e_reason or '').strip()[:50]
+        if e_reason in _absence_type_names():
+            extra_sessions = invoice.school_class.deductible_absences(e_sessions, invoice.due_date)
+            e_amount = extra_sessions * (max(fee_base - discount, 0) // 4)
+        extra_amount = max(0, min(int(e_amount or 0), fee_base - deduction - discount))
+        if extra_amount:
+            extra_reason = e_reason or '직접입력'
+        else:
+            extra_sessions = 0
+    invoice.absence_deduction = deduction
+    invoice.absence_prededucted = prededucted
+    invoice.discount_amount = discount
+    invoice.discount_reason = ((reason or '').strip()[:50] or '직접입력') if discount else ''
+    invoice.extra_discount_amount = extra_amount
+    invoice.extra_discount_reason = extra_reason
+    invoice.extra_absence_count = extra_sessions
+    return fee_base - deduction - discount - extra_amount
+
+
+@login_required
+@user_passes_test(staff_check)
+@require_POST
+def tuition_invoice_set_amount(request, invoice_id):
+    """납부 관리 목록의 '결제금액'을 눌러 여는 모달에서 미납 청구서를 고친다.
+    amount 만 보내면 청구 금액만 바꾸고, 전월 차감/기본할인/추가할인 중 하나라도 함께 보내면 그 내역도 저장한다.
+    완납/취소된 청구서는 이미 처리된 돈이라 여기서 바꿀 수 없다."""
+    invoice = get_object_or_404(TuitionInvoice.objects.select_related('school_class', 'student'), pk=invoice_id)
+    if invoice.status != TuitionInvoice.STATUS_UNPAID:
+        return JsonResponse({'ok': False, 'error': '미납 청구서만 금액을 수정할 수 있어요.'}, status=400)
+    data = _json_body(request)
+    old_amount = invoice.amount
+    auto_amount = None
+    try:
+        if any(k in data for k in BREAKDOWN_KEYS):
+            auto_amount = _apply_invoice_breakdown(invoice, data)
+        if data.get('amount') in (None, ''):
+            if auto_amount is None:
+                raise ValueError('금액을 숫자로 입력해 주세요.')
+            amount = auto_amount
+        else:
+            try:
+                amount = int(str(data.get('amount')).replace(',', '').strip())
+            except (TypeError, ValueError):
+                raise ValueError('금액을 숫자로 입력해 주세요.')
+    except ValueError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+    if amount < 0 or amount > TUITION_AMOUNT_MAX:
+        return JsonResponse({'ok': False, 'error': f'금액은 0원 이상 {TUITION_AMOUNT_MAX:,}원 이하로 입력해 주세요.'}, status=400)
+    invoice.amount = amount
+    invoice.save()
+    return JsonResponse({'ok': True, 'old_amount': old_amount, 'amount': amount})
 
 
 @login_required
@@ -4093,15 +5262,11 @@ def tuition_invoice_attendance_detail(request, invoice_id):
     prev_month_last_day = period_start - timedelta(days=1)
     prev_year, prev_month = prev_month_last_day.year, prev_month_last_day.month
 
-    scheduled_dates = _class_session_dates(invoice.school_class, prev_year, prev_month)
+    scheduled_dates = _billable_session_dates(invoice.school_class, prev_year, prev_month)
     enrollment = ClassEnrollment.objects.filter(school_class=invoice.school_class, student=invoice.student).first()
-    present_map = {}
-    if enrollment:
-        present_map = {
-            r.date: r.is_present
-            for r in ClassAttendance.objects.filter(enrollment=enrollment, date__in=scheduled_dates)
-        }
-    cells = [{'date': d, 'is_present': present_map.get(d, True)} for d in scheduled_dates]
+    present_map = _presence_for_dates(enrollment, scheduled_dates) if enrollment else {}
+    made_up = made_up_dates(invoice.student_id, scheduled_dates)
+    cells = [{'date': d, 'is_present': present_map.get(d, True), 'makeup_date': made_up.get(d)} for d in scheduled_dates]
 
     context = {
         'invoice': invoice,
@@ -4166,7 +5331,7 @@ def tuition_checkout(request, invoice_id):
         'portone_store_id': settings.PORTONE_STORE_ID,
         'portone_channel_key_card': settings.PORTONE_CHANNEL_KEY_CARD,
         'portone_channel_key_kakaopay': settings.PORTONE_CHANNEL_KEY_KAKAOPAY,
-        'portone_customer_email': invoice.student.email or f'{invoice.student.username}@medulab.kr',
+        'portone_customer_email': portone_email(invoice.student),
         'portone_customer_phone': re.sub(r'\D', '', invoice.student.profile.phone_number or '') or '01000000000',
         'portone_customer_name': invoice.student.profile.real_name or invoice.student.username,
     }
@@ -4179,6 +5344,20 @@ def tuition_verify_payment(request, invoice_id):
     """결제창 완료 콜백 후 서버가 포트원 API로 실제 결제 상태를 재검증"""
     import requests
     invoice = _tuition_invoice_access_or_404(request, invoice_id)
+    return _verify_invoice_payment(invoice)
+
+
+# 포트원이 아직 결제를 확정하지 않은 상태 (결제 직후 잠깐 이럴 수 있어 화면에서 몇 번 다시 확인한다)
+PORTONE_PENDING_STATUSES = ('READY', 'PAY_PENDING')
+
+
+def _portone_not_paid_response(status):
+    return JsonResponse({'ok': False, 'error': '결제가 완료되지 않았습니다.', 'retry': status in PORTONE_PENDING_STATUSES}, status=400)
+
+
+def _verify_invoice_payment(invoice):
+    """포트원 API로 청구서 결제 상태를 재검증하고 완납 처리 (로그인 결제/링크 결제 공통)"""
+    import requests
 
     if invoice.status == TuitionInvoice.STATUS_PAID:
         return JsonResponse({'ok': True, 'already_paid': True})
@@ -4193,24 +5372,117 @@ def tuition_verify_payment(request, invoice_id):
             timeout=10,
         )
     except requests.RequestException:
-        return JsonResponse({'ok': False, 'error': '결제 확인 중 오류가 발생했습니다.'}, status=502)
+        return JsonResponse({'ok': False, 'error': '결제 확인 중 오류가 발생했습니다.', 'retry': True}, status=502)
 
     if resp.status_code != 200:
-        return JsonResponse({'ok': False, 'error': '결제 정보를 확인할 수 없습니다.'}, status=502)
+        return JsonResponse({'ok': False, 'error': '결제 정보를 확인할 수 없습니다.', 'retry': True}, status=502)
 
     data = resp.json()
     if data.get('status') != 'PAID':
-        return JsonResponse({'ok': False, 'error': '결제가 완료되지 않았습니다.'}, status=400)
+        return _portone_not_paid_response(data.get('status'))
 
     paid_amount = (data.get('amount') or {}).get('total')
     if paid_amount != invoice.amount:
         return JsonResponse({'ok': False, 'error': '결제 금액이 청구 금액과 일치하지 않습니다.'}, status=400)
 
-    invoice.status = TuitionInvoice.STATUS_PAID
-    invoice.paid_at = timezone.now()
-    invoice.portone_pay_method = _portone_method_label(data.get('method'))
-    invoice.save(update_fields=['status', 'paid_at', 'portone_pay_method'])
+    _mark_invoice_paid(invoice, _portone_method_label(data.get('method')))
     return JsonResponse({'ok': True})
+
+
+def _mark_invoice_paid(invoice, method):
+    """청구서를 완납 처리. 화면 확인과 웹훅이 동시에 들어와도 먼저 처리한 쪽만 관리자 알림을 남긴다."""
+    now = timezone.now()
+    changed = TuitionInvoice.objects.filter(pk=invoice.pk).exclude(status=TuitionInvoice.STATUS_PAID).update(
+        status=TuitionInvoice.STATUS_PAID, paid_at=now, portone_pay_method=method)
+    invoice.status, invoice.paid_at, invoice.portone_pay_method = TuitionInvoice.STATUS_PAID, now, method
+    if changed:
+        notify_paid([invoice], method)
+
+
+def _mark_batch_paid(batch, method):
+    """일괄결제와 포함된 청구서를 모두 완납 처리하고, 처음 처리할 때만 관리자 알림 한 줄을 남긴다."""
+    now = timezone.now()
+    changed = TuitionBatchPayment.objects.filter(pk=batch.pk).exclude(status=TuitionInvoice.STATUS_PAID).update(
+        status=TuitionInvoice.STATUS_PAID, paid_at=now, portone_pay_method=method)
+    batch.status, batch.paid_at, batch.portone_pay_method = TuitionInvoice.STATUS_PAID, now, method
+    if changed:
+        batch.invoices.update(status=TuitionInvoice.STATUS_PAID, paid_at=now, portone_pay_method=method)
+        notify_paid(batch.invoices.select_related('student__profile', 'school_class').order_by('due_date', 'id'), method)
+
+
+def _public_pay_invoice_or_404(token):
+    invoice = TuitionInvoice.objects.select_related('school_class', 'student__profile').filter(pay_token=token).first()
+    if not invoice or invoice.status == TuitionInvoice.STATUS_CANCELED:
+        raise Http404('결제 링크를 찾을 수 없습니다.')
+    return invoice
+
+
+def tuition_pay_public(request, token):
+    """학부모에게 알림톡으로 보낸 로그인 없는 결제 링크. 이 청구서(와 이전 미납) 결제 외에는 아무 것도 할 수 없다.
+    이전 미납 청구서가 있으면 별도 안내 없이 처음부터 이전 미납이 합쳐진 한 번에 결제 화면을 보여 준다."""
+    from .parent_notify import parent_phones
+    invoice = _public_pay_invoice_or_404(token)
+    phones = parent_phones(invoice.student)
+    customer = {
+        'portone_store_id': settings.PORTONE_STORE_ID,
+        'portone_channel_key_card': settings.PORTONE_CHANNEL_KEY_CARD,
+        'portone_channel_key_kakaopay': settings.PORTONE_CHANNEL_KEY_KAKAOPAY,
+        'portone_customer_email': portone_email(invoice.student),
+        'portone_customer_phone': phones[0] if phones else '01000000000',
+        'portone_customer_name': invoice.student.profile.real_name or invoice.student.username,
+    }
+
+    invoices = _public_pay_batch_invoices(invoice) if invoice.status == TuitionInvoice.STATUS_UNPAID else [invoice]
+    if len(invoices) < 2:
+        return render(request, 'arcade/tuition_checkout.html', {'invoice': invoice, 'public_token': token, **customer})
+
+    total_amount = sum(inv.amount for inv in invoices)
+    current_ids = {inv.id for inv in invoices}
+    batch = None
+    for candidate in TuitionBatchPayment.objects.filter(payer__isnull=True, status=TuitionInvoice.STATUS_UNPAID, invoices=invoice):
+        if set(candidate.invoices.values_list('id', flat=True)) == current_ids and candidate.amount == total_amount:
+            batch = candidate
+            break
+    if not batch:
+        batch = TuitionBatchPayment.objects.create(payer=None, amount=total_amount)
+        batch.invoices.set(invoices)
+    context = {'batch': batch, 'invoices': invoices, 'total_amount': total_amount, 'public_token': token, **customer}
+    return render(request, 'arcade/tuition_batch_checkout.html', context)
+
+
+def _public_pay_batch_invoices(invoice):
+    """링크로 들어온 청구서 + 같은 학생의 그 이전 미납 청구서 (오래된 순)"""
+    previous = list(
+        TuitionInvoice.objects.filter(student=invoice.student, status=TuitionInvoice.STATUS_UNPAID, due_date__lt=invoice.due_date)
+        .exclude(pk=invoice.pk).select_related('school_class', 'student__profile').order_by('due_date', 'id')
+    )
+    return previous + [invoice]
+
+
+def tuition_pay_public_all(request, token):
+    """예전에 안내했던 '이전 미납 포함 결제' 주소. 지금은 결제 링크 주소 하나가 같은 화면을 보여 준다."""
+    return redirect('tuition_pay_public', token=token)
+
+
+@require_POST
+def tuition_pay_public_all_verify(request, token, batch_id):
+    invoice = _public_pay_invoice_or_404(token)
+    batch = get_object_or_404(TuitionBatchPayment, pk=batch_id, payer__isnull=True, invoices=invoice)
+    return _verify_batch_payment(batch)
+
+
+@require_POST
+def tuition_pay_public_consent(request, token):
+    """로그인 없는 결제 링크에서의 결석·보강 안내 동의. 그 링크 화면에 보이는 청구서에 대해서만 기록한다."""
+    invoice = _public_pay_invoice_or_404(token)
+    absence_policy.record_consent(_public_pay_batch_invoices(invoice),
+                                  request.user if request.user.is_authenticated else None)
+    return JsonResponse({'ok': True})
+
+
+@require_POST
+def tuition_pay_public_verify(request, token):
+    return _verify_invoice_payment(_public_pay_invoice_or_404(token))
 
 
 @login_required
@@ -4244,7 +5516,7 @@ def tuition_batch_checkout(request):
         'portone_store_id': settings.PORTONE_STORE_ID,
         'portone_channel_key_card': settings.PORTONE_CHANNEL_KEY_CARD,
         'portone_channel_key_kakaopay': settings.PORTONE_CHANNEL_KEY_KAKAOPAY,
-        'portone_customer_email': request.user.email or f'{request.user.username}@medulab.kr',
+        'portone_customer_email': portone_email(request.user),
         'portone_customer_phone': re.sub(r'\D', '', request.user.profile.phone_number or '') or '01000000000',
         'portone_customer_name': request.user.profile.real_name or request.user.username,
     }
@@ -4255,8 +5527,13 @@ def tuition_batch_checkout(request):
 @require_POST
 def tuition_batch_verify(request, batch_id):
     """일괄결제 완료 콜백 후 서버가 포트원 API로 실제 결제 상태를 재검증"""
-    import requests
     batch = get_object_or_404(TuitionBatchPayment, pk=batch_id, payer=request.user)
+    return _verify_batch_payment(batch)
+
+
+def _verify_batch_payment(batch):
+    """포트원 API로 일괄결제 상태를 재검증하고 포함된 청구서를 모두 완납 처리 (로그인 결제/링크 결제 공통)"""
+    import requests
 
     if batch.status == TuitionInvoice.STATUS_PAID:
         return JsonResponse({'ok': True, 'already_paid': True})
@@ -4271,26 +5548,20 @@ def tuition_batch_verify(request, batch_id):
             timeout=10,
         )
     except requests.RequestException:
-        return JsonResponse({'ok': False, 'error': '결제 확인 중 오류가 발생했습니다.'}, status=502)
+        return JsonResponse({'ok': False, 'error': '결제 확인 중 오류가 발생했습니다.', 'retry': True}, status=502)
 
     if resp.status_code != 200:
-        return JsonResponse({'ok': False, 'error': '결제 정보를 확인할 수 없습니다.'}, status=502)
+        return JsonResponse({'ok': False, 'error': '결제 정보를 확인할 수 없습니다.', 'retry': True}, status=502)
 
     data = resp.json()
     if data.get('status') != 'PAID':
-        return JsonResponse({'ok': False, 'error': '결제가 완료되지 않았습니다.'}, status=400)
+        return _portone_not_paid_response(data.get('status'))
 
     paid_amount = (data.get('amount') or {}).get('total')
     if paid_amount != batch.amount:
         return JsonResponse({'ok': False, 'error': '결제 금액이 청구 금액과 일치하지 않습니다.'}, status=400)
 
-    method = _portone_method_label(data.get('method'))
-    now = timezone.now()
-    batch.status = TuitionInvoice.STATUS_PAID
-    batch.paid_at = now
-    batch.portone_pay_method = method
-    batch.save(update_fields=['status', 'paid_at', 'portone_pay_method'])
-    batch.invoices.update(status=TuitionInvoice.STATUS_PAID, paid_at=now, portone_pay_method=method)
+    _mark_batch_paid(batch, _portone_method_label(data.get('method')))
     return JsonResponse({'ok': True})
 
 
@@ -4390,13 +5661,10 @@ def tuition_webhook(request):
 
     if data.get('status') == 'PAID' and (data.get('amount') or {}).get('total') == target.amount:
         method = _portone_method_label(data.get('method'))
-        now = timezone.now()
-        target.status = TuitionInvoice.STATUS_PAID
-        target.paid_at = now
-        target.portone_pay_method = method
-        target.save(update_fields=['status', 'paid_at', 'portone_pay_method'])
         if is_batch:
-            target.invoices.update(status=TuitionInvoice.STATUS_PAID, paid_at=now, portone_pay_method=method)
+            _mark_batch_paid(target, method)
+        else:
+            _mark_invoice_paid(target, method)
 
     return JsonResponse({'ok': True})
 
@@ -4731,10 +5999,16 @@ def _save_consult_inquiry(request):
         inquiry.children_info = []
 
     inquiry.finder_track = (request.POST.get('finder_track') or '').strip()[:50]
+    from .models import CONSULT_DAYS, CONSULT_INTERESTS
+    inquiry.interest_areas = ', '.join(v for v in CONSULT_INTERESTS if v in request.POST.getlist('interest_areas'))
+    inquiry.preferred_days = ', '.join(v for v in CONSULT_DAYS if v in request.POST.getlist('preferred_days'))
     if request.user.is_authenticated:
         inquiry.user = request.user
     inquiry.save()
 
+    from .admin_notify import notify_admins
+    detail = ' · '.join(x for x in (inquiry.interest_areas, inquiry.message[:40]) if x)
+    notify_admins('consult', f'📥 새 상담 문의 — {inquiry.name}', detail, reverse('consult_inquiry_admin_list'))
     try:
         from .kakao_notify import notify_new_consult_inquiry
         notify_new_consult_inquiry(inquiry)
@@ -4747,6 +6021,7 @@ def _save_consult_inquiry(request):
 def consult_inquiry(request):
     """상담 문의 접수 페이지"""
     from .forms import ConsultInquiryForm
+    from .models import CONSULT_DAYS, CONSULT_INTERESTS
 
     if request.method == 'POST':
         inquiry, form = _save_consult_inquiry(request)
@@ -4765,6 +6040,8 @@ def consult_inquiry(request):
         'academy_phone': getattr(settings, 'ACADEMY_PHONE', ''),
         'academy_phone_mobile': getattr(settings, 'ACADEMY_PHONE_MOBILE', ''),
         'academy_kakao_channel_url': getattr(settings, 'ACADEMY_KAKAO_CHANNEL_URL', ''),
+        'interest_options': CONSULT_INTERESTS,
+        'day_options': CONSULT_DAYS,
     }
     return render(request, 'arcade/consult_inquiry.html', context)
 
@@ -4835,6 +6112,32 @@ def kakao_notify_callback(request):
     return redirect('consult_inquiry_admin_list')
 
 
+def _consult_detail(i):
+    """상담 문의 상세 모달에 보여 줄 값들 (빈 항목은 화면에서 뺀다)"""
+    children = ', '.join(f"{c.get('name', '')}({c.get('age', '')})" for c in i.children_info or [] if c.get('name'))
+    return {
+        'id': i.pk,
+        'who': i.get_applicant_type_display(),
+        'is_parent': i.applicant_type == 'parent',
+        'name': i.name,
+        'age': i.age_or_grade,
+        'children': children,
+        'phone': i.phone_number,
+        'address': i.address,
+        'interest': i.interest_areas,
+        'experience': i.experience,
+        'days': i.preferred_days,
+        'time': i.preferred_time,
+        'method': i.consult_method,
+        'referral': i.referral_source,
+        'track': i.finder_track,
+        'member': (i.user.profile.real_name or i.user.username) if i.user else '',
+        'message': i.message,
+        'created': timezone.localtime(i.created_at).strftime('%Y.%m.%d %H:%M'),
+        'handled': i.is_handled,
+    }
+
+
 @login_required
 @user_passes_test(staff_check)
 def consult_inquiry_admin_list(request):
@@ -4845,6 +6148,7 @@ def consult_inquiry_admin_list(request):
     return render(request, 'arcade/admin/consult_inquiry_list.html', {
         'inquiries': inquiries,
         'kakao_connected': kakao_connected,
+        'inquiries_json': [_consult_detail(i) for i in inquiries],
     })
 
 
@@ -4861,15 +6165,20 @@ def consult_inquiry_toggle_handled(request, pk):
 
 def signup(request):
     """회원가입"""
+    # /signup/?type=medulab_parent 처럼 회원 유형을 정해 둔 가입 링크 (폼 제출 때도 주소의 type 값이 유지된다)
+    preselect = request.GET.get('type', '')
+    if preselect not in dict(SignUpForm.USER_TYPE_CHOICES):
+        preselect = ''
     if request.method == 'POST':
         form = SignUpForm(request.POST)
         if form.is_valid():
-            form.save()
+            new_user = form.save()
+            _notify_new_member(new_user)
             messages.success(request, '회원가입이 완료되었습니다. 이제 로그인할 수 있습니다.')
             return redirect('home')
     else:
-        form = SignUpForm()
-    return render(request, 'arcade/signup.html', {'form': form})
+        form = SignUpForm(initial={'user_type': preselect} if preselect else None)
+    return render(request, 'arcade/signup.html', {'form': form, 'preselect': preselect})
 
 
 @login_required
@@ -4906,9 +6215,27 @@ def social_signup_redirect(request, provider):
     user_type = request.GET.get('user_type', '')
     if user_type in dict(UserProfile.PUBLIC_TYPE_CHOICES):
         request.session['pending_signup_user_type'] = user_type
+        # lock=1: 유형이 정해진 가입 링크에서 왔으므로 추가정보 화면에서도 그 유형만 보여 준다
+        if request.GET.get('lock') == '1':
+            request.session['pending_signup_locked_type'] = user_type
+        else:
+            request.session.pop('pending_signup_locked_type', None)
     if provider not in ('google', 'kakao'):
         return redirect('signup')
     return redirect(f'{provider}_login')
+
+
+@login_required
+@require_POST
+def social_onboarding_cancel(request):
+    """추가정보 입력 중 '가입 취소': 아직 가입이 끝나지 않은 소셜 계정만 지우고 로그아웃한다"""
+    user = request.user
+    if user.profile.onboarding_complete or user.is_staff or user.is_superuser:
+        return redirect('home')
+    logout(request)
+    user.delete()
+    messages.info(request, '가입을 취소했어요. 언제든 다시 가입할 수 있어요.')
+    return redirect('home')
 
 
 @login_required
@@ -4918,33 +6245,44 @@ def social_onboarding(request):
     if profile.onboarding_complete:
         return redirect('home')
 
+    locked_type = request.session.get('pending_signup_locked_type')
     if request.method == 'POST':
-        form = SocialOnboardingForm(request.POST)
+        form = SocialOnboardingForm(request.POST, user=request.user, locked_type=locked_type)
         if form.is_valid():
             user_type = form.cleaned_data['user_type']
             profile.real_name = form.cleaned_data['real_name']
             profile.birth_date = form.cleaned_data['birth_date']
             profile.phone_number = form.cleaned_data['phone_number']
+            if request.user.email != form.cleaned_data['email']:
+                request.user.email = form.cleaned_data['email']
+                request.user.save(update_fields=['email'])
             profile.user_type = user_type
             profile.address = form.cleaned_data.get('address', '')
             profile.children_info = form.cleaned_data.get('children_info') or None
+            apply_signup_extras(profile, form.cleaned_data)
             profile.is_approved = user_type in UserProfile.AUTO_APPROVE_TYPES
             profile.onboarding_complete = True
             profile.save()
+            request.session.pop('pending_signup_user_type', None)
+            request.session.pop('pending_signup_locked_type', None)
+            from .special_lecture import grant_welcome_coupon
+            grant_welcome_coupon(request.user)   # 회원가입 선물: 특강 1회 무료 참여 쿠폰
+            _notify_new_member(request.user)
             messages.success(request, '추가정보 입력이 완료되었습니다.')
             return redirect('home')
     else:
-        pending_user_type = request.session.pop('pending_signup_user_type', None)
+        pending_user_type = request.session.get('pending_signup_user_type')
         initial = {
             'real_name': profile.real_name,
             'phone_number': profile.phone_number,
             'address': profile.address,
+            'email': request.user.email,
         }
         if profile.birth_date:
             initial['birth_date'] = profile.birth_date.strftime('%Y.%m.%d')
         if pending_user_type:
             initial['user_type'] = pending_user_type
-        form = SocialOnboardingForm(initial=initial)
+        form = SocialOnboardingForm(initial=initial, user=request.user, locked_type=locked_type)
     return render(request, 'arcade/social_onboarding.html', {'form': form})
 
 
@@ -4963,15 +6301,6 @@ def profile_view(request):
     else:
         form = UserProfileUpdateForm(instance=profile, user=user)
 
-    my_projects = Project.objects.filter(author=user).prefetch_related('categories')
-    liked_projects = Project.objects.filter(likes__user=user).prefetch_related('author', 'categories')
-    bookmarked_projects = Project.objects.filter(bookmarks__user=user).prefetch_related('author', 'categories')
-
-    total_likes_received = Like.objects.filter(project__author=user).count()
-    total_bookmarks_received = Bookmark.objects.filter(project__author=user).count()
-    recent_badges = get_recent_user_badges(user, limit=8)
-    badge_catalog = get_active_badges_with_user_state(user)
-
     from allauth.socialaccount.models import SocialAccount
     kakao_linked = SocialAccount.objects.filter(user=user, provider='kakao').exists()
 
@@ -4980,14 +6309,6 @@ def profile_view(request):
     context = {
         'profile': profile,
         'form': form,
-        'my_projects': my_projects,
-        'liked_projects': liked_projects,
-        'bookmarked_projects': bookmarked_projects,
-        'total_likes': total_likes_received,
-        'total_bookmarks': total_bookmarks_received,
-        'badge_count': get_user_badge_count(user),
-        'recent_badges': recent_badges,
-        'badge_catalog': badge_catalog,
         'kakao_linked': kakao_linked,
         'child_links': child_links,
     }
@@ -5033,7 +6354,7 @@ def _instagram_gallery_page(page_number, tag=None):
 
 
 def instagram_gallery(request):
-    """학원 인스타그램 갤러리 - 그래프 API로 동기화한 게시물을 보여줌"""
+    """메듀랩 갤러리 - 그래프 API로 동기화한 게시물을 보여줌"""
     from .instagram_sync import sync_posts
 
     config = InstagramConfig.objects.first()
@@ -5100,7 +6421,7 @@ def instagram_post_set_category(request, media_id):
 @user_passes_test(staff_check)
 @require_POST
 def instagram_post_toggle_exclude(request, media_id):
-    """관리자가 게시물을 학원 갤러리 노출에서 제외/포함 토글 (고정 게시물 등)"""
+    """관리자가 게시물을 메듀랩 갤러리 노출에서 제외/포함 토글 (고정 게시물 등)"""
     post = get_object_or_404(InstagramPost, media_id=media_id)
     post.is_excluded = not post.is_excluded
     post.save(update_fields=['is_excluded'])
@@ -5111,7 +6432,7 @@ def instagram_post_toggle_exclude(request, media_id):
 @user_passes_test(staff_check)
 @require_POST
 def instagram_gallery_sync(request):
-    """학원 갤러리 화면에서 관리자가 바로 누르는 수동 동기화"""
+    """메듀랩 갤러리 화면에서 관리자가 바로 누르는 수동 동기화"""
     from .instagram_sync import sync_posts
 
     result = sync_posts()
@@ -5656,6 +6977,86 @@ def api_national_ai_schedule(request):
 
     return JsonResponse({'success': True, 'items': data.get('items', [])})
 
+ROBOT_CONTEST_KEYWORDS = ('로봇', '로보', 'robo', 'wro', 'fll')
+
+
+def _fetch_robot_contests():
+    """씽굿(thinkcontest.com)에서 '로봇' 키워드로 검색한 대회·공모전을 가져와 화면용 항목으로 정리한다.
+    제목에 로봇이 들어간 것만 남기고, 접수중인 것을 먼저, 종료된 것은 최근 1년 이내만 보여 준다."""
+    import datetime
+    import requests
+
+    url = 'https://www.thinkcontest.com/thinkgood/user/contest/subList.do'
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/102.0.0.0 Safari/537.36',
+        'Content-Type': 'application/json;charset=UTF-8',
+        'Referer': 'https://www.thinkcontest.com/thinkgood/user/contest/index.do',
+        'Accept': 'application/json, text/javascript, */*; q=0.01',
+    }
+    raw = {}
+    for keyword in ('로봇', '로보', 'WRO'):
+        for page in (1, 2, 3, 4):
+            payload = {
+                'searchStatus': 'Y', 'recordsPerPage': 10, 'currentPageNo': page,
+                'sidx': 'putup_sdt', 'sord': 'DESC', 'pagesite': 'contest', 'searchKeyword': keyword,
+            }
+            resp = requests.post(url, headers=headers, json=payload, timeout=10)
+            resp.raise_for_status()
+            rows = resp.json().get('listJsonData', [])
+            for row in rows:
+                raw[str(row.get('id'))] = row
+            if len(rows) < 10:
+                break
+
+    today = datetime.date.today()
+    status_map = {'접수중': '접수중', '마감임박': '접수중', '접수예정': '접수예정', '마감': '마감'}
+    items = []
+    for cid, row in raw.items():
+        title = (row.get('program_nm') or '').strip()
+        if not any(k in title.lower() for k in ROBOT_CONTEST_KEYWORDS):
+            continue
+        status = status_map.get(row.get('process_nm') or '', row.get('process_nm') or '')
+        end = None
+        try:
+            end = datetime.datetime.strptime((row.get('finish_dt') or '')[:10], '%Y-%m-%d').date()
+        except ValueError:
+            pass
+        if status == '마감' and end and (today - end).days > 365:
+            continue
+        prize = (row.get('prize_money') or '').strip()
+        items.append({
+            'name': title,
+            'organizer': (row.get('host_company') or '').strip(),
+            'displayStatus': status,
+            'displayType': (row.get('contest_field_nm') or '').strip(),
+            'target': (row.get('enter_qualified_nm') or '').strip(),
+            'displaySchedule': (row.get('receive_period') or '').replace(' ~ ', ' ~\n'),
+            'displayPrize': prize,
+            'detailUrl': f'https://www.thinkcontest.com/thinkgood/user/contest/view.do?contest_pk={cid}',
+            '_order': (0 if status == '접수중' else 1 if status == '접수예정' else 2, -(end.toordinal() if end else 0)
+                       if status == '마감' else (end.toordinal() if end else 0)),
+        })
+    items.sort(key=lambda i: i['_order'])
+    for item in items:
+        del item['_order']
+    return items
+
+
+def api_robot_contests(request):
+    """로봇대회 목록: 씽굿에서 가져와 15분간 캐시한다 (브라우저에서 직접 호출하면 CORS로 막혀 서버에서 대신 조회)"""
+    import requests
+    from django.core.cache import cache
+
+    items = cache.get('robot_contests')
+    if items is None:
+        try:
+            items = _fetch_robot_contests()
+        except (requests.RequestException, ValueError):
+            return JsonResponse({'success': False, 'error': '로봇대회 정보를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.'}, status=502)
+        cache.set('robot_contests', items, 60 * 15)
+    return JsonResponse({'success': True, 'items': items})
+
+
 def board_contest_detail(request, pk):
     contest = get_object_or_404(Contest, pk=pk)
     return render(request, 'arcade/board_contest_detail.html', {'contest': contest})
@@ -5762,6 +7163,34 @@ def _parse_report_month_params(request):
     return None, None
 
 
+def _today_typing_rows(scores):
+    """오늘 한 타자연습을 '언어·연습 종류'별로 묶는다 (최근에 한 것부터). 마이 리포트의 '오늘의 학습 내용'에 쓴다."""
+    from django.db.models import Avg, Count, Max
+    from typing_practice.models import LANGUAGE_CHOICES, PRACTICE_TYPE_CHOICES
+
+    types, languages = dict(PRACTICE_TYPE_CHOICES), dict(LANGUAGE_CHOICES)
+    rows = (scores.values('practice_type', 'language')
+            .annotate(count=Count('id'), best=Max('speed'), accuracy=Avg('accuracy'), last=Max('created_at'))
+            .order_by('-last'))
+    return [{
+        'name': types.get(r['practice_type'], r['practice_type']),
+        'language': languages.get(r['language'], r['language']),
+        'count': r['count'],
+        'best': r['best'] or 0,
+        'accuracy': round(r['accuracy'] or 0, 1),
+    } for r in rows]
+
+
+def _class_gallery_url(profile):
+    """학원 수업 갤러리(외부 저장소)에서 이 학생의 사진·작품을 보는 주소. 이름이 등록되지 않았으면 빈 문자열."""
+    from urllib.parse import quote, urlencode
+
+    name = (profile.real_name or '').strip()
+    if not name:
+        return ''
+    return f"{settings.CLASS_GALLERY_URL}?{urlencode({'school': '메듀랩', 'student': name}, quote_via=quote)}"
+
+
 def _build_report_context(user, view_year=None, view_month=None):
     """마이 리포트 통계 집계. 본인 조회(my_report)와 학부모의 자녀 조회(child_report)가 공유.
 
@@ -5784,6 +7213,7 @@ def _build_report_context(user, view_year=None, view_month=None):
     max_speed = today_scores.aggregate(Max('speed'))['speed__max'] or 0
     avg_accuracy = today_scores.aggregate(Avg('accuracy'))['accuracy__avg'] or 0.0
     avg_accuracy = round(avg_accuracy, 1)
+    typing_today = _today_typing_rows(today_scores)
 
     # 2. 오늘의 코딩 학습 성과 집계
     today_progress_qs = UserProgress.objects.filter(
@@ -5796,11 +7226,17 @@ def _build_report_context(user, view_year=None, view_month=None):
     current_month = view_month or today.month
     attendances = Attendance.objects.filter(user=user, date__year=current_year, date__month=current_month)
     # "출석 횟수" 집계에는 실제 등원 확인(출석/보강)만 포함하고, 위치 미확인 접속 체크는 제외한다.
-    attendance_dates = [att.date.day for att in attendances if att.attendance_type != Attendance.TYPE_ACCESS]
+    attendance_dates = [att.date.day for att in attendances
+                        if att.attendance_type in (Attendance.TYPE_PRESENT, Attendance.TYPE_MAKEUP)]
     present_days = [att.date.day for att in attendances if att.attendance_type == Attendance.TYPE_PRESENT]
     makeup_days = [att.date.day for att in attendances if att.attendance_type == Attendance.TYPE_MAKEUP]
     access_days = [att.date.day for att in attendances if att.attendance_type == Attendance.TYPE_ACCESS]
-    today_attendance = Attendance.objects.filter(user=user, date=today).first()
+    planned = [att for att in attendances if att.attendance_type == Attendance.TYPE_PLANNED]
+    planned_days = [att.date.day for att in planned if att.date >= today]
+    noshow_days = [att.date.day for att in planned if att.date < today]   # 잡아 둔 보강에 오지 않은 날
+    # 보강 예정만 있는 날은 아직 오늘 출석을 하지 않은 것
+    today_attendance = Attendance.objects.filter(user=user, date=today).exclude(
+        attendance_type=Attendance.TYPE_PLANNED).first()
     has_attended_today = today_attendance is not None
     today_attendance_type_display = today_attendance.get_attendance_type_display() if today_attendance else ''
 
@@ -5813,6 +7249,59 @@ def _build_report_context(user, view_year=None, view_month=None):
     for enrollment in enrolled_classes:
         for d in _class_session_dates(enrollment.school_class, current_year, current_month):
             class_scheduled_days.add(d.day)
+
+    # 출석부에 결석으로 기록된 날 (수업일이거나 사유 메모가 있는 날). 등원 기록(출석/보강)이 있는 날은 제외
+    checked_in_days = set(present_days) | set(makeup_days)
+    made_up_here = set(Attendance.objects.filter(
+        user=user, makeup_for__year=current_year, makeup_for__month=current_month,
+        attendance_type__in=[Attendance.TYPE_PRESENT, Attendance.TYPE_MAKEUP]).values_list('makeup_for', flat=True))
+    absent_records = [
+        r for r in ClassAttendance.objects.filter(
+            enrollment__in=enrolled_classes, date__year=current_year, date__month=current_month, is_present=False)
+        if (r.date.day in class_scheduled_days or r.note)
+        and (r.date.day not in checked_in_days or r.date in made_up_here)
+    ]
+    absent_days = sorted({r.date.day for r in absent_records})
+    state_labels = {Attendance.TYPE_MAKEUP: '출석', Attendance.TYPE_PRESENT: '출석'}
+    makeup_to = {}      # 결석일(일) -> 보강일 '12/5'
+    makeup_links = {}   # 결석일 -> 보강 안내 글
+    for att in Attendance.objects.filter(user=user, makeup_for__year=current_year, makeup_for__month=current_month,
+                                         makeup_start__isnull=False).order_by('date'):
+        state = state_labels.get(att.attendance_type) or ('예정' if att.date >= today else '불참')
+        makeup_to[att.makeup_for.day] = f'{att.date.month}/{att.date.day}'
+        if state == '출석':
+            state = '출석 · 수업비 차감 안 함'
+        makeup_links[att.makeup_for] = (
+            f'→ 보강 {day_label(att.date)} {att.makeup_start:%H:%M}~{att.makeup_end:%H:%M} ({state})')
+    makeup_from = {att.date.day: f'{att.makeup_for.month}/{att.makeup_for.day}'
+                   for att in attendances if att.makeup_for}   # 보강일(일) -> 결석일
+
+    # 달력 아래 '결석·보강 내역' (결석 사유, 학부모 보강 희망, 정한 보강 시간)
+    absent_texts = {}
+    for r in absent_records:
+        texts = absent_texts.setdefault(r.date, [])
+        # 연결된 보강이 있으면 그 안내를 아래에서 붙이므로 저장해 둔 글은 빼 둔다
+        for text in (r.note, '' if r.date in makeup_links else r.makeup_request):
+            if text and text not in texts:
+                texts.append(text)
+    day_history = [{'date': d, 'kind': 'absent', 'label': '결석', 'text': ' · '.join(t) or '사유 없음',
+                    'link': makeup_links.get(d, '')}
+                   for d, t in absent_texts.items()]
+    makeup_times = {}
+    for att in attendances:
+        if att.attendance_type not in (Attendance.TYPE_MAKEUP, Attendance.TYPE_PLANNED) or not att.makeup_start:
+            continue
+        makeup_times[att.date.day] = f'{att.makeup_start:%H:%M}'
+        if att.attendance_type == Attendance.TYPE_MAKEUP:
+            kind, label = 'makeup', '보강 출석'
+        elif att.date >= today:
+            kind, label = 'planned', '보강 예정'
+        else:
+            kind, label = 'noshow', '보강 불참'
+        day_history.append({'date': att.date, 'kind': kind, 'label': label,
+                            'text': f'{att.makeup_start:%H:%M}~{att.makeup_end:%H:%M}',
+                            'link': f'← {day_label(att.makeup_for)} 결석분' if att.makeup_for else ''})
+    day_history.sort(key=lambda item: item['date'])
 
     holiday_days_labels = {}
     holiday_events = ScheduleEvent.objects.filter(
@@ -5834,6 +7323,18 @@ def _build_report_context(user, view_year=None, view_month=None):
     sunday_days = {day for day in range(1, num_days_in_month + 1) if _cal.weekday(current_year, current_month, day) == 6}
     holiday_days = sunday_days | set(holiday_days_labels.keys())
 
+    # 수업이 있는 날 칸에 보여 줄 시작 시간 (출석·결석 표시가 있는 날과 휴원일은 제외)
+    stamped = set(present_days) | set(makeup_days) | set(access_days) | set(planned_days) | set(noshow_days) | set(absent_days)
+    class_tags = {}
+    for enrollment in enrolled_classes:
+        start = enrollment.school_class.start_time
+        for d in _class_session_dates(enrollment.school_class, current_year, current_month):
+            if d.day in stamped or d.day in holiday_days_labels:
+                continue
+            label = f'{start:%H:%M}' if start else ''
+            if d.day not in class_tags or (label and (not class_tags[d.day] or label < class_tags[d.day])):
+                class_tags[d.day] = label
+
     # 달력 생성을 위한 이번 달 날짜 정보
     import calendar
     cal = calendar.Calendar(firstweekday=6) # 일요일 시작
@@ -5842,6 +7343,9 @@ def _build_report_context(user, view_year=None, view_month=None):
     is_current_month = (current_year == today.year and current_month == today.month)
     prev_year, prev_month = (current_year - 1, 12) if current_month == 1 else (current_year, current_month - 1)
     next_year, next_month = (current_year + 1, 1) if current_month == 12 else (current_year, current_month + 1)
+
+    # 다음 달 수업일을 미리 볼 수 있게 이번 달의 다음 달까지만 넘어간다
+    can_go_next = (current_year, current_month) < _prev_next_month(today.year, today.month)[2:]
 
     # 4. 날짜별 타속 기록 - 유형×언어별 분리
     CHART_TYPES = [('word', '단어연습'), ('short', '짧은글'), ('long', '긴글')]
@@ -6026,12 +7530,23 @@ def _build_report_context(user, view_year=None, view_month=None):
         'avg_accuracy': avg_accuracy,
         'coding_count': coding_count,
         'today_progress_list': today_progress_qs,
+        'typing_today': typing_today,
+        'gallery_url': _class_gallery_url(profile),
         'has_attended_today': has_attended_today,
         'today_attendance_type_display': today_attendance_type_display,
         'attendance_dates': attendance_dates,
         'present_days': present_days,
         'makeup_days': makeup_days,
         'access_days': access_days,
+        'absent_days': absent_days,
+        'day_history': day_history,
+        'makeup_times': makeup_times,
+        'planned_days': planned_days,
+        'noshow_days': noshow_days,
+        'makeup_to': makeup_to,
+        'class_tags': class_tags,
+        'can_go_next': can_go_next,
+        'makeup_from': makeup_from,
         'enrolled_classes': enrolled_classes,
         'class_scheduled_days': class_scheduled_days,
         'holiday_days': holiday_days,
@@ -6075,6 +7590,14 @@ def _build_report_context(user, view_year=None, view_month=None):
     return context
 
 
+def _class_time_range(start, end):
+    """수업 시간 표시용: '16:00~18:00' (종료 시간이 없으면 시작 시간만)"""
+    if not start:
+        return ''
+    text = start.strftime('%H:%M')
+    return f'{text}~{end.strftime("%H:%M")}' if end else text
+
+
 def _render_staff_student_dashboard(request):
     """관리자(직원)용 메듀랩 학생회원 현황 대시보드 (요약 통계 + 학생 목록)"""
     from django.utils import timezone
@@ -6100,20 +7623,60 @@ def _render_staff_student_dashboard(request):
     today_attended_ids = {
         uid for uid, t in today_attendance_types.items() if t in (Attendance.TYPE_PRESENT, Attendance.TYPE_MAKEUP)
     }
+    # 이번 달 출석 횟수 = 출석 + 보강, 접속 횟수 = '접속'으로만 기록된 날 (서로 겹치지 않는다)
     month_attendance_counts = {}
+    month_access_counts = {}
     for row in (
         Attendance.objects.filter(user_id__in=student_ids, date__year=current_year, date__month=current_month)
         .values('user_id')
-        .annotate(cnt=Count('id'))
+        .annotate(
+            attended=Count('id', filter=Q(attendance_type__in=(Attendance.TYPE_PRESENT, Attendance.TYPE_MAKEUP))),
+            access=Count('id', filter=Q(attendance_type=Attendance.TYPE_ACCESS)),
+        )
     ):
-        month_attendance_counts[row['user_id']] = row['cnt']
+        month_attendance_counts[row['user_id']] = row['attended']
+        month_access_counts[row['user_id']] = row['access']
+
+    # 이번 달 청구서 상세 (완납/미납 칸을 눌러 수정하는 창에 사용)
+    month_invoice_rows = {}
+    for inv in (
+        TuitionInvoice.objects.filter(
+            student_id__in=student_ids, due_date__year=current_year, due_date__month=current_month,
+            status__in=(TuitionInvoice.STATUS_PAID, TuitionInvoice.STATUS_UNPAID),
+        ).select_related('school_class').order_by('school_class__name', 'id')
+    ):
+        month_invoice_rows.setdefault(inv.student_id, []).append({
+            'id': inv.id, 'class_id': inv.school_class_id, 'class_name': inv.school_class.name,
+            'amount': inv.amount, 'base_amount': inv.base_amount or inv.amount,
+            'absence_count': inv.absence_count, 'absence_deduction': inv.absence_deduction,
+            'absence_prededucted': inv.absence_prededucted, 'monthly_sessions': inv.school_class.monthly_sessions,
+            'absence_limit': inv.absence_limit,
+            'discount_reason': inv.discount_reason, 'discount_amount': inv.discount_amount,
+            'extra_discount_reason': inv.extra_discount_reason, 'extra_discount_amount': inv.extra_discount_amount,
+            'extra_absence_count': inv.extra_absence_count,
+            'due_date': inv.due_date.strftime('%Y-%m-%d'), 'status': inv.status,
+        })
+
+    # 이번 달(납부 기한 기준) 수납 현황: 취소된 청구서는 제외
+    month_pay = {}
+    for row in (
+        TuitionInvoice.objects.filter(
+            student_id__in=student_ids, due_date__year=current_year, due_date__month=current_month,
+            status__in=(TuitionInvoice.STATUS_PAID, TuitionInvoice.STATUS_UNPAID),
+        ).values('student_id', 'status').annotate(total=Sum('amount'), cnt=Count('id'))
+    ):
+        info = month_pay.setdefault(row['student_id'], {'paid': 0, 'unpaid': 0, 'paid_cnt': 0, 'unpaid_cnt': 0})
+        key = 'paid' if row['status'] == TuitionInvoice.STATUS_PAID else 'unpaid'
+        info[key] += row['total'] or 0
+        info[key + '_cnt'] += row['cnt']
 
     # 오늘 요일에 배정된 활성 수업이 있는 학생 = 오늘 출석해야 할 학생
     code_for_py_weekday = {0: '1', 1: '2', 2: '3', 3: '4', 4: '5', 5: '6', 6: '0'}
     today_code = code_for_py_weekday[today.weekday()]
     today_scheduled_ids = set()
-    today_class_info = {}  # student_id -> (start_time, class_name) — 여러 수업이면 가장 이른 시간
+    today_class_info = {}  # student_id -> (start_time, class_name, end_time) — 여러 수업이면 가장 이른 시간
     enrolled_class_names = {}  # student_id -> [class_name, ...] — 오늘 여부와 무관하게 배정된 모든 수업
+    enrolled_class_ids = {}  # student_id -> [class_id, ...]
     per_day_entries = {}  # day_code -> [(start_time, class_name, student_id), ...] — 수업요일별 보기용
     assigned_student_ids = set()
     for enrollment in (
@@ -6122,29 +7685,63 @@ def _render_staff_student_dashboard(request):
     ):
         sc = enrollment.school_class
         enrolled_class_names.setdefault(enrollment.student_id, []).append(sc.name)
+        enrolled_class_ids.setdefault(enrollment.student_id, []).append(sc.id)
         assigned_student_ids.add(enrollment.student_id)
         codes = sc.days_of_week.split(',') if sc.days_of_week else []
         if today_code in codes:
             today_scheduled_ids.add(enrollment.student_id)
             existing = today_class_info.get(enrollment.student_id)
             if existing is None or (sc.start_time and sc.start_time < existing[0]):
-                today_class_info[enrollment.student_id] = (sc.start_time, sc.name)
+                today_class_info[enrollment.student_id] = (sc.start_time, sc.name, sc.end_time)
         for code in codes:
-            per_day_entries.setdefault(code, []).append((sc.start_time, sc.name, enrollment.student_id))
+            per_day_entries.setdefault(code, []).append((sc.start_time, sc.name, enrollment.student_id, sc.id, sc.end_time))
 
     all_classes = list(
         SchoolClass.objects.filter(is_active=True)
         .order_by('start_time', 'name')
     )
 
+    # 오늘 출석부에 결석으로 기록된 학생 (등원 기록이 없는 경우에만 '결석'으로 보여 준다)
+    today_absent_notes = {}
+    for uid, note, makeup in ClassAttendance.objects.filter(
+            enrollment__student_id__in=student_ids, enrollment__is_active=True, date=today, is_present=False,
+    ).values_list('enrollment__student_id', 'note', 'makeup_request'):
+        note = ' · '.join(x for x in (note, makeup) if x)
+        if note or uid not in today_absent_notes:
+            today_absent_notes[uid] = note
+
     for s in students:
         s.attended_today = s.id in today_attended_ids
         s.today_attendance_type = today_attendance_types.get(s.id)
+        if s.id in today_absent_notes and s.id not in today_attended_ids:
+            s.today_attendance_type = 'absent'
+            s.today_absent_note = today_absent_notes[s.id]
         s.month_attendance_count = month_attendance_counts.get(s.id, 0)
+        s.month_access_count = month_access_counts.get(s.id, 0)
+        pay = month_pay.get(s.id)
+        if not pay:
+            s.pay_state, s.pay_label, s.pay_amount = 'none', '청구서 없음', 0
+        else:
+            total = pay['paid'] + pay['unpaid']
+            if pay['unpaid_cnt'] == 0:
+                s.pay_state, s.pay_label, s.pay_amount = 'paid', '완납', pay['paid']
+            elif pay['paid_cnt'] == 0:
+                s.pay_state, s.pay_label, s.pay_amount = 'unpaid', '미납', pay['unpaid']
+            else:
+                s.pay_state, s.pay_label, s.pay_amount = 'partial', '일부 납부', pay['paid']
+            s.pay_total = total
+        s.enrolled_class_ids = enrolled_class_ids.get(s.id, [])
+        s.month_invoices_json = json.dumps(month_invoice_rows.get(s.id, []), ensure_ascii=False)
+        # '청구서 없음' 버튼에서 여는 청구서 생성 창에 쓸 수업 목록 (배정 중인 수업)
+        s.invoice_classes_json = json.dumps(
+            [{'id': cid, 'name': cname} for cid, cname in zip(s.enrolled_class_ids, enrolled_class_names.get(s.id, []))],
+            ensure_ascii=False,
+        )
         s.scheduled_today = s.id in today_scheduled_ids
         info = today_class_info.get(s.id)
         s.today_class_name = info[1] if info else ''
         s.today_class_time = info[0] if info else None
+        s.today_class_end = info[2] if info else None
         s.enrolled_class_names = enrolled_class_names.get(s.id, [])
         s.parent_link = s.parent_links.all()[0] if s.parent_links.all() else None
 
@@ -6165,12 +7762,18 @@ def _render_staff_student_dashboard(request):
     if sort_mode == 'name':
         for s in sorted(students, key=lambda s: (s.profile.real_name or s.username)):
             if s.today_class_time:
-                row = {'time_label': s.today_class_time.strftime('%H:%M'), 'class_name': s.today_class_name, 'class_note': ''}
+                row = {'time_label': s.today_class_time.strftime('%H:%M'), 'time_range': _class_time_range(s.today_class_time, s.today_class_end),
+                       'class_name': s.today_class_name, 'class_note': ''}
             elif s.enrolled_class_names:
                 row = {'time_label': '', 'class_name': ', '.join(s.enrolled_class_names), 'class_note': '(오늘 수업 없음)'}
             else:
                 row = {'time_label': '', 'class_name': '', 'class_note': ''}
-            row.update({'student': s, 'day_label': None, 'show_assign': not (s.today_class_time or s.enrolled_class_names) and bool(all_classes)})
+            row.update({
+                'student': s, 'day_label': None,
+                'show_assign': not (s.today_class_time or s.enrolled_class_names) and bool(all_classes),
+                'class_id': s.enrolled_class_ids[0] if len(s.enrolled_class_ids) == 1 else '',
+                'can_assign': bool(all_classes) and bool(s.enrolled_class_names),
+            })
             student_rows.append(row)
     else:
         day_order = ['1', '2', '3', '4', '5', '6', '0']
@@ -6182,12 +7785,14 @@ def _render_staff_student_dashboard(request):
                 t[0] is None, t[0],
                 students_by_id[t[2]].profile.real_name or students_by_id[t[2]].username,
             ))
-            for start_time, class_name, sid in entries:
+            for start_time, class_name, sid, class_id, end_time in entries:
                 student_rows.append({
                     'student': students_by_id[sid],
                     'day_label': f'{SchoolClass.DAY_LABELS[code]}요일',
                     'time_label': start_time.strftime('%H:%M') if start_time else '',
+                    'time_range': _class_time_range(start_time, end_time),
                     'class_name': class_name, 'class_note': '', 'show_assign': False,
+                    'class_id': class_id, 'can_assign': bool(all_classes),
                 })
         unassigned = sorted(
             (s for s in students if s.id not in assigned_student_ids),
@@ -6199,7 +7804,7 @@ def _render_staff_student_dashboard(request):
                 'show_assign': bool(all_classes),
             })
 
-    total_students = len(students)
+    total_students = len(assigned_student_ids)  # 수강중(활성 수업 배정이 있는) 학생 수
     today_attended_count = len(today_attended_ids)
     today_scheduled_count = len(today_scheduled_ids)
     pending_approval_count = UserProfile.objects.filter(
@@ -6233,6 +7838,8 @@ def _render_staff_student_dashboard(request):
         'sort_mode': sort_mode,
         'current_month': current_month,
         'all_classes': all_classes,
+        'default_due_date': _month_due_date(today).strftime('%Y-%m-%d'),
+        'discount_types_json': json.dumps(_discount_types_payload(), ensure_ascii=False),
     }
     return render(request, 'arcade/admin/staff_student_dashboard.html', context)
 
@@ -6260,9 +7867,14 @@ def my_report(request):
     if user.is_staff:
         return _render_staff_student_dashboard(request)
 
-    # 메듀랩 계열이 아닌 회원(학생/학부모/일반/강사회원)은 아직 정식 학습 데이터가 없으므로
+    # 강사회원(메듀랩 강사 포함)은 담당 반 학생의 출석·수업 현황(강사 리포트)을 보여줌
+    if profile.user_type in ('teacher', 'medulab_teacher'):
+        from .teacher_report import teacher_report
+        return teacher_report(request)
+
+    # 메듀랩 계열이 아닌 회원(학생/학부모/일반)은 아직 정식 학습 데이터가 없으므로
     # 프로그램 안내 + 상담문의 랜딩을 보여줌
-    if profile.user_type in ('student', 'parent', 'general', 'teacher'):
+    if profile.user_type in ('student', 'parent', 'general'):
         return render(request, 'arcade/parent_landing.html', {
             'academy_phone': getattr(settings, 'ACADEMY_PHONE', ''),
             'academy_kakao_channel_url': getattr(settings, 'ACADEMY_KAKAO_CHANNEL_URL', ''),
@@ -6373,9 +7985,11 @@ def api_submit_attendance(request):
         user=request.user, date=today,
         defaults={'attendance_type': attendance_type},
     )
-    if not created and attendance.attendance_type == Attendance.TYPE_ACCESS and attendance_type != Attendance.TYPE_ACCESS:
+    if (not created and attendance.attendance_type in (Attendance.TYPE_ACCESS, Attendance.TYPE_PLANNED)
+            and attendance_type != Attendance.TYPE_ACCESS):
         attendance.attendance_type = attendance_type
         attendance.save(update_fields=['attendance_type'])
+    notify_attendance(attendance)
 
     return JsonResponse({
         'status': 'success',
@@ -6400,14 +8014,19 @@ def api_daily_checkin(request):
         payload = {}
 
     attendance_type = payload.get('attendance_type')
-    if attendance_type not in dict(Attendance.TYPE_CHOICES):
+    if attendance_type not in Attendance.CHECKIN_TYPES:
         return JsonResponse({'status': 'error', 'message': '알 수 없는 출석 구분입니다.'}, status=400)
 
     today = timezone.localdate()
-    attendance, _created = Attendance.objects.update_or_create(
-        user=request.user, date=today,
-        defaults={'attendance_type': attendance_type},
-    )
+    planned = Attendance.objects.filter(user=request.user, date=today, attendance_type=Attendance.TYPE_PLANNED).first()
+    if planned and attendance_type == Attendance.TYPE_ACCESS:
+        attendance = planned   # 학원 밖에서 접속한 것만으로는 보강 예정을 지우지 않는다
+    else:
+        attendance, _created = Attendance.objects.update_or_create(
+            user=request.user, date=today,
+            defaults={'attendance_type': attendance_type},
+        )
+    notify_attendance(attendance)
     return JsonResponse({
         'status': 'success',
         'attendance_type': attendance.attendance_type,
@@ -6437,22 +8056,149 @@ def api_admin_set_attendance(request, student_id):
     except (TypeError, ValueError):
         return JsonResponse({'status': 'error', 'message': '날짜 형식이 올바르지 않습니다.'}, status=400)
 
+    enrollments = ClassEnrollment.objects.filter(student=student, is_active=True)
+
+    def parse_times():
+        try:
+            start = datetime.strptime(str(payload.get('start_time')), '%H:%M').time()
+            end = datetime.strptime(str(payload.get('end_time')), '%H:%M').time()
+        except ValueError:
+            return None, '보강 시작 시간과 끝 시간을 모두 입력해 주세요.'
+        if end <= start:
+            return None, '보강 끝 시간은 시작 시간보다 늦어야 합니다.'
+        return (start, end), ''
+
+    def parse_date(key):
+        try:
+            return datetime.strptime(str(payload.get(key)), '%Y-%m-%d').date()
+        except ValueError:
+            return None
+
+    def fail(message):
+        return JsonResponse({'status': 'error', 'message': message}, status=400)
+
+    existing = Attendance.objects.filter(user=student, date=target_date).first()
+    old_link = existing.makeup_for if existing else None
+
+    if attendance_type == 'absent':
+        # 결석: 수강 중인 수업의 출석부에 결석으로 기록한다 (다음 달 청구서 결석 차감에 반영됨). 등원 기록은 지운다.
+        if not enrollments.exists():
+            return fail('수강 중인 수업이 없어 결석으로 처리할 수 없습니다.')
+        makeup = payload.get('makeup') or ''
+        times = makeup_date = None
+        if makeup == 'yes':
+            times, error = parse_times()
+            makeup_date = parse_date('makeup_date')
+            if error or not makeup_date:
+                return fail(error or '보강 날짜를 입력해 주세요.')
+            if not same_month(makeup_date, target_date):
+                return fail(SAME_MONTH_MESSAGE)
+        reason = str(payload.get('reason') or '').strip()[:60]
+        note = f'관리자 결석 처리: {reason}' if reason else '관리자 결석 처리'
+        Attendance.objects.filter(user=student, date=target_date).delete()
+        for enrollment in enrollments:
+            defaults = {'is_present': False, 'note': note}
+            if makeup == 'no':
+                defaults['makeup_request'] = MAKEUP_NO
+            ClassAttendance.objects.update_or_create(enrollment=enrollment, date=target_date, defaults=defaults)
+        if old_link and old_link != target_date:
+            sync_request_text(student, old_link)   # 보강하기로 한 날에 결석하면 원래 결석의 안내도 정리
+        if makeup == 'yes':
+            set_makeup(student, makeup_date, *times, absent_date=target_date)
+        elif makeup == 'no':
+            cancel_planned(student, target_date)
+        else:
+            sync_request_text(student, target_date)
+        return JsonResponse({'status': 'success', 'attendance_type': 'absent', 'attendance_type_display': '결석'})
+
+    if attendance_type not in dict(Attendance.TYPE_CHOICES) and attendance_type != 'none':
+        return fail('알 수 없는 출석 구분입니다.')
+
+    times = None
+    if attendance_type == 'makeup' and (payload.get('start_time') or payload.get('end_time')):
+        times, error = parse_times()
+        if error:
+            return fail(error)
+
+    # 결석한 날에서 다른 날로 보강을 잡으면 그 결석분으로 연결한다
+    absent_date = parse_date('for_date')
+    if times and absent_date and not same_month(absent_date, target_date):
+        return fail(SAME_MONTH_MESSAGE)
+    if not (times and absent_date and absent_date != target_date and ClassAttendance.objects.filter(
+            enrollment__in=enrollments, date=absent_date, is_present=False).exists()):
+        absent_date = None
+
+    planned = bool(times) and (target_date, times[0]) > (timezone.localdate(), timezone.localtime().time())
+    if not planned:
+        # 결석이 아닌 구분으로 바꾸면 출석부의 결석 표시도 함께 정리해, 달력과 수업비 차감이 어긋나지 않게 한다
+        absent_rows = ClassAttendance.objects.filter(enrollment__in=enrollments, date=target_date, is_present=False)
+        had_absence = absent_rows.exists()
+        if attendance_type in ('present', 'makeup'):
+            absent_rows.update(is_present=True, note='', makeup_request='')
+        else:
+            absent_rows.delete()
+        if had_absence:
+            cancel_planned(student, target_date)
+
     if attendance_type == 'none':
         Attendance.objects.filter(user=student, date=target_date).delete()
+        if old_link:
+            sync_request_text(student, old_link)
         return JsonResponse({'status': 'success', 'attendance_type': None, 'attendance_type_display': '기록 없음'})
 
-    valid_types = dict(Attendance.TYPE_CHOICES)
-    if attendance_type not in valid_types:
-        return JsonResponse({'status': 'error', 'message': '알 수 없는 출석 구분입니다.'}, status=400)
-
-    attendance, _created = Attendance.objects.update_or_create(
-        user=student, date=target_date,
-        defaults={'attendance_type': attendance_type},
-    )
+    if times:
+        attendance = set_makeup(student, target_date, *times, absent_date=absent_date)
+    else:
+        defaults = {'attendance_type': attendance_type, 'makeup_start': None, 'makeup_end': None}
+        if attendance_type != 'makeup':
+            defaults['makeup_for'] = None
+        attendance, _created = Attendance.objects.update_or_create(user=student, date=target_date, defaults=defaults)
+        if old_link:
+            sync_request_text(student, old_link)
+    notify_attendance(attendance)   # 보강 예정은 알림톡 대상이 아니다
     return JsonResponse({
         'status': 'success',
         'attendance_type': attendance.attendance_type,
         'attendance_type_display': attendance.get_attendance_type_display(),
+    })
+
+
+@login_required
+@user_passes_test(staff_check)
+def api_admin_makeup_times(request, student_id):
+    """보강 시간 설정 창: 고른 날짜부터 일주일(그 달 안에서)의 수강생이 있는 수업 시간 목록과, 이미 정해 둔 보강 시간"""
+    from datetime import datetime
+    from .models import Attendance
+
+    student = get_object_or_404(User, pk=student_id)
+    try:
+        first = datetime.strptime(request.GET.get('date', ''), '%Y-%m-%d').date()
+    except ValueError:
+        return JsonResponse({'status': 'error', 'message': '날짜 형식이 올바르지 않습니다.'}, status=400)
+    classes = list(SchoolClass.objects.filter(
+        is_active=True, start_time__isnull=False, enrollments__is_active=True).distinct())
+    holidays, months, result = set(), set(), []
+    for offset in range(min(7, (month_end(first) - first).days + 1)):   # 보강은 해당 월 안에서만
+        day = first + timedelta(days=offset)
+        if (day.year, day.month) not in months:
+            months.add((day.year, day.month))
+            holidays |= _holiday_dates_in_month(day.year, day.month)
+        times = {}
+        for klass in classes:
+            if str(day.isoweekday() % 7) not in (klass.days_of_week or '').split(','):
+                continue
+            start = datetime.combine(day, klass.start_time)
+            end = datetime.combine(day, klass.end_time) if klass.end_time else \
+                start + timedelta(minutes=klass.duration_minutes)
+            times.setdefault((f'{start:%H:%M}', f'{end:%H:%M}'), []).append(klass.name)
+        result += [{'date': day.isoformat(), 'weekday': '월화수목금토일'[day.weekday()], 'day': f'{day.month}/{day.day}',
+                    'holiday': day in holidays, 'start': s, 'end': e, 'classes': ', '.join(sorted(names))}
+                   for (s, e), names in sorted(times.items())]
+    record = Attendance.objects.filter(user=student, date=first, makeup_start__isnull=False).first()
+    return JsonResponse({
+        'status': 'success',
+        'times': result,
+        'current': {'start': f'{record.makeup_start:%H:%M}', 'end': f'{record.makeup_end:%H:%M}'} if record else None,
     })
 
 

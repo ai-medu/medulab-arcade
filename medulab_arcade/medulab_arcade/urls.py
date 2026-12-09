@@ -13,6 +13,7 @@ sitemaps = {
 
 from django.contrib.auth import views as auth_views
 from arcade.forms import EmailOrUsernameAuthenticationForm
+from courses import lecture
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -20,6 +21,7 @@ urlpatterns = [
     path('accounts/login/', auth_views.LoginView.as_view(authentication_form=EmailOrUsernameAuthenticationForm), name='login'),
     path('accounts/', include('django.contrib.auth.urls')),
     path('social-auth/', include('allauth.urls')),
+    path('lecture/', lecture.enter, name='lecture_enter'),   # 특강 코드 입장 (회원가입 불필요)
     path('courses/', include('courses.urls')),
     path('typing/', include('typing_practice.urls')),
     path('', include('arcade.urls')),

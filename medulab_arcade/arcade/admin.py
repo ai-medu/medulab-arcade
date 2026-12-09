@@ -1,7 +1,8 @@
 from django import forms
 from django.contrib import admin
+from .models import YoutubeVideo
 from django.utils import timezone
-from .models import Badge, Bookmark, Category, Like, Project, ScheduleAttachment, ScheduleEvent, UserBadge, UserProfile, Notice, Award, Certification, CertInfo, CompetitionType, NavItem
+from .models import NotificationLog, Badge, Bookmark, Category, Like, Project, ScheduleAttachment, ScheduleEvent, UserBadge, UserProfile, Notice, Award, Certification, CertInfo, CompetitionType, NavItem, ProjectScore
 
 
 BADGE_CRITERIA_HELP = (
@@ -202,3 +203,36 @@ class NavItemAdmin(admin.ModelAdmin):
     list_filter = ('section', 'is_active')
     ordering = ('section', 'order')
 
+
+
+@admin.register(NotificationLog)
+class NotificationLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'kind', 'student', 'phone', 'status', 'detail')
+    list_filter = ('kind', 'status')
+    search_fields = ('student__username', 'phone')
+    date_hierarchy = 'created_at'
+
+
+from .models import AbsencePolicyConsent
+
+
+@admin.register(AbsencePolicyConsent)
+class AbsencePolicyConsentAdmin(admin.ModelAdmin):
+    list_display = ('student', 'class_kind', 'version', 'agreed_at', 'agreed_by')
+    list_filter = ('class_kind', 'version')
+    search_fields = ('student__username', 'student__profile__real_name')
+
+
+@admin.register(YoutubeVideo)
+class YoutubeVideoAdmin(admin.ModelAdmin):
+    list_display = ('title', 'is_short', 'published_at', 'is_excluded')
+    list_filter = ('is_short', 'is_excluded')
+    search_fields = ('title', 'video_id')
+
+
+@admin.register(ProjectScore)
+class ProjectScoreAdmin(admin.ModelAdmin):
+    list_display = ('project', 'user', 'score', 'updated_at')
+    list_filter = ('project',)
+    search_fields = ('user__username', 'project__title')
+    ordering = ('project', '-score')

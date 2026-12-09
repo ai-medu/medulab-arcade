@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.db import models
 from django.contrib.auth.models import User
 from django.urls import reverse
@@ -104,6 +105,29 @@ class Item(models.Model):
     example_input = models.TextField("테스트용 입력값", blank=True, null=True)
     expected_output = models.TextField("예상 출력값", blank=True, null=True)
     due_date = models.DateTimeField("제출 기한", blank=True, null=True)
+    robot_data = models.JSONField("로봇 수업 데이터", blank=True, null=True, help_text="채우면 이론·문제 → 로봇 제작 → 코딩 → 미션 화면으로 열립니다.")
+    mission_data = models.JSONField("코딩 미션 데이터", blank=True, null=True, help_text="채우면 메듀코드 블록코딩 미션 화면으로 열립니다.")
+    AUDIENCES = (("medulab_member", "메듀랩 학생"), ("medulab_parent", "메듀랩 학부모"),
+                 ("teacher", "강사회원"), ("medulab_staff", "메듀랩스텝"),
+                 ("lecture_guest", "특강 입장 학생"))
+    is_hidden = models.BooleanField("비공개", default=False, help_text="켜면 관리자에게만 보입니다.")
+    # ",medulab_member,teacher," 처럼 앞뒤에 쉼표를 붙여 저장한다. 비어 있으면 전체 공개
+    audience = models.CharField("공개 대상", max_length=200, blank=True, default="")
+
+    @property
+    def audience_codes(self):
+        return [code for code in self.audience.split(",") if code]
+
+    @property
+    def visibility_label(self):
+        """전체 공개면 빈 문자열"""
+        if self.is_hidden:
+            return "🔒 비공개"
+        names = [name for code, name in self.AUDIENCES if code in self.audience_codes]
+        return "👥 " + "·".join(names) + " 공개" if names else ""
+
+    exam_data = models.TextField("모의평가 시험 데이터(JSON)", blank=True, null=True, help_text="AICE 모의평가 시험 화면용 문항 데이터. 비워두면 일반 항목으로 표시됩니다.")
+    viz_data = models.JSONField("코드 실행 애니메이션 데이터", blank=True, null=True, help_text="단계별 코드 실행 시각화용 steps 배열. 비워두면 애니메이션 버튼이 표시되지 않습니다.")
 
     class Meta:
         ordering = ["chapter", "number"]
@@ -454,3 +478,111 @@ class FinderRecommendation(models.Model):
     def __str__(self):
         conditions = ", ".join(filter(None, [self.age, self.experience, self.goal])) or "기본"
         return f"{self.title} ({conditions})"
+
+
+class LectureCode(models.Model):
+    """특강 입장 코드 : 회원가입 없이 정해진 시간에 한 과정만 열어 준다 (courses/lecture.py)"""
+    code = models.CharField('입장 코드', max_length=60)
+    code_key = models.CharField(max_length=60, unique=True, editable=False)
+    program = models.ForeignKey(LearningProgram, on_delete=models.CASCADE, related_name='lecture_codes', verbose_name='과정')
+    start_at = models.DateTimeField('시작 일시')
+    end_at = models.DateTimeField('종료 일시')
+    max_guests = models.PositiveIntegerField('최대 인원', default=40)
+    is_active = models.BooleanField('사용', default=True)
+    teachers = models.ManyToManyField(User, blank=True, related_name='lecture_codes_taught',
+                                      verbose_name='담당 강사')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = '특강 입장 코드'
+        verbose_name_plural = '특강 입장 코드'
+
+    def __str__(self):
+        return self.code
+
+    def is_open(self, now=None):
+        now = now or timezone.now()
+        return self.is_active and self.start_at <= now < self.end_at
+
+    @property
+    def status_label(self):
+        if not self.is_active:
+            return '꺼짐'
+        now = timezone.now()
+        if now < self.start_at:
+            return '시작 전'
+        return '입장 가능' if now < self.end_at else '종료'
+
+
+class LectureGuest(models.Model):
+    """코드로 입장한 학생. 비밀번호 없는 임시 계정과 연결된다."""
+    lecture = models.ForeignKey(LectureCode, on_delete=models.PROTECT, related_name='guests')
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='lecture_guest')
+    name = models.CharField('학번·이름', max_length=30)
+    name_key = models.CharField(max_length=30)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_entered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = '특강 입장 학생'
+        verbose_name_plural = '특강 입장 학생'
+        constraints = [models.UniqueConstraint(fields=['lecture', 'name_key'], name='unique_lecture_guest_name')]
+
+    def __str__(self):
+        return f'{self.lecture} - {self.name}'
+
+    @property
+    def student_no(self):
+        """name 은 '2101 홍길동'처럼 학년반번호와 이름을 함께 담는다"""
+        head, sep, _ = self.name.partition(' ')
+        return head if sep and head.isdigit() else ''
+
+    @property
+    def student_name(self):
+        return self.name[len(self.student_no):].strip()
+
+
+class CourseAccessSetting(models.Model):
+    """수강신청·문제 풀이를 할 수 있는 회원 유형 (한 줄만 쓴다). 줄이 없으면 정회원·강사 유형이 기본이다."""
+    DEFAULT_TYPES = ('medulab_member', 'medulab_parent', 'medulab_teacher', 'medulab_staff', 'teacher')
+
+    apply_types = models.JSONField('수강신청 가능한 회원 유형', default=list)
+    # {"teacher": [17, 18]} 처럼 적힌 유형은 그 과정만 신청·학습할 수 있다. 적히지 않은 유형은 모든 과정이 가능하다.
+    program_rules = models.JSONField('유형별 신청 가능 과정', default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = '수강신청 권한 설정'
+        verbose_name_plural = '수강신청 권한 설정'
+
+    @classmethod
+    def allowed_types(cls):
+        row = cls.objects.filter(pk=1).first()
+        return set(row.apply_types) if row else set(cls.DEFAULT_TYPES)
+
+    @classmethod
+    def allowed_programs(cls, user_type):
+        """이 회원 유형이 신청·학습할 수 있는 과정 번호 집합. 제한이 없으면 None(모든 과정)."""
+        row = cls.objects.filter(pk=1).first()
+        ids = (row.program_rules or {}).get(user_type) if row else None
+        return None if ids is None else {int(i) for i in ids}
+
+
+class MockExamResult(models.Model):
+    """모의고사 제출 결과. 서버가 답을 다시 채점한 점수를 제출할 때마다 한 줄씩 남긴다."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='mock_results')
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name='mock_results')
+    score = models.PositiveSmallIntegerField('점수(100점 만점)')
+    correct = models.PositiveSmallIntegerField('맞힌 문항 수')
+    total = models.PositiveSmallIntegerField('전체 문항 수')
+    detail = models.JSONField('문항별 결과', default=list)
+    created_at = models.DateTimeField('제출 시각', auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['item', 'user'])]
+        verbose_name = '모의고사 결과'
+        verbose_name_plural = '모의고사 결과'
+
+    def __str__(self):
+        return f'{self.user} - {self.item} - {self.score}점'

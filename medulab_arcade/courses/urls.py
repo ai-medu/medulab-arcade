@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import course_access, lecture, mock_exam, views
 
 urlpatterns = [
     # 관리자용 - 과정 관리
@@ -59,6 +59,11 @@ urlpatterns = [
     path('program/<int:program_id>/curriculum/', views.course_curriculum_preview, name='course_curriculum_preview'),
     path('chapter/<int:chapter_id>/', views.chapter_detail, name='chapter_detail'),
     path('item/<int:item_id>/', views.item_page, name='item_page'),
+    path('item/<int:item_id>/visibility/', views.item_set_visibility, name='item_set_visibility'),
+    path('item/<int:item_id>/mission/save/', views.mission_save, name='mission_save'),
+    path('item/<int:item_id>/robot/quiz/', views.robot_quiz, name='robot_quiz'),
+    path('item/<int:item_id>/robot/mission/', views.robot_mission, name='robot_mission'),
+    path('item/<int:item_id>/robot/<str:name>', views.robot_asset, name='robot_asset'),
     path('item/<int:item_id>/olympiad/submit/', views.submit_olympiad_answer, name='submit_olympiad_answer'),
     path('item/<int:item_id>/sub/<int:sq_number>/', views.sub_question_page, name='sub_question_page'),
     path('olympiad/sub/<int:sub_question_id>/submit/', views.submit_sub_answer, name='submit_sub_answer'),
@@ -79,6 +84,15 @@ urlpatterns = [
 
     # API
     path('api/grade/', views.grade_code, name='grade_code'),
+    path('apply-permission/', course_access.apply_permission_save, name='apply_permission_save'),
+    path('lecture-codes/', lecture.code_list, name='lecture_code_list'),
+    path('lecture-codes/<int:pk>/', lecture.code_detail, name='lecture_code_detail'),
+    path('lecture-codes/<int:pk>/scores.csv', lecture.code_scores_csv, name='lecture_code_scores_csv'),
+    path('lecture-codes/<int:pk>/mock/<int:item_id>/', lecture.mock_analysis_view, name='lecture_mock_analysis'),
+    path('api/mock-submit/', mock_exam.mock_submit, name='mock_submit'),
+    path('chapter/<int:chapter_id>/reorder/', mock_exam.chapter_reorder, name='chapter_reorder'),
+    path('api/trace/', views.trace_code, name='trace_code'),
+    path('api/item/<int:item_id>/exam/submit/', views.submit_exam, name='submit_exam'),
     path('api/item/<int:item_id>/ppt-exam/start/', views.start_ppt_exam, name='start_ppt_exam'),
     path('api/item/<int:item_id>/ppt-exam/submit/', views.submit_ppt_exam, name='submit_ppt_exam'),
     path('api/program/<int:program_id>/structure/', views.api_program_structure, name='api_program_structure'),

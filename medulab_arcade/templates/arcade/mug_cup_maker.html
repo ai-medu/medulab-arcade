@@ -1,0 +1,1327 @@
+{% extends 'arcade/base.html' %}
+{% load static %}
+
+{% block title %}AI 활용 머그컵 만들기 - AI 프롬프트 생성기 - 메듀랩{% endblock %}
+
+{% block extra_css %}
+<style>
+  :root { --c:#FF9A5A; --c2:#8C6BFA; --ink:#2E2A4A; }
+  .tp-emoji-font { font-family:"Segoe UI Emoji","Noto Color Emoji","Apple Color Emoji","EmojiOne Color","Android Emoji",sans-serif; }
+  body { background:linear-gradient(150deg,#FFF6EE 0%,#F1F0FF 45%,#EAF7FF 100%) !important; color:var(--ink); }
+
+  .tp-wrap { max-width:880px; margin:0 auto; padding:40px 20px 80px; }
+  .tp-back { display:inline-flex; align-items:center; gap:6px; color:var(--c2); font-weight:700; font-size:14px; text-decoration:none; }
+  .tp-back:hover { text-decoration:underline; }
+  .tp-top-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:20px; }
+  .tp-history-open-btn { display:inline-flex; align-items:center; gap:6px; border:1.5px solid #FFE4CE; background:#FFF8F1; color:#8a5a2a; font-size:13px; font-weight:800; padding:8px 16px; border-radius:999px; cursor:pointer; transition:all .15s; }
+  .tp-history-open-btn:hover { background:#FFEBD9; }
+  .tp-history-open-btn.hidden { display:none; }
+
+  .tp-modal-overlay { position:fixed; inset:0; background:rgba(30,20,50,.45); display:flex; align-items:center; justify-content:center; z-index:1000; padding:20px; }
+  .tp-modal-overlay.hidden { display:none; }
+  .tp-modal { background:#fff; border-radius:20px; padding:22px 24px; max-width:480px; width:100%; max-height:80vh; overflow-y:auto; box-shadow:0 12px 40px rgba(0,0,0,.2); }
+  .tp-modal.wide { max-width:720px; }
+
+  .tp-admin-open-btn { display:inline-flex; align-items:center; gap:6px; border:1.5px solid #D8CDFF; background:#F5F2FF; color:#6a4fc0; font-size:13px; font-weight:800; padding:8px 16px; border-radius:999px; cursor:pointer; transition:all .15s; }
+  .tp-admin-open-btn:hover { background:#EDE7FF; }
+
+  .tp-field-label { font-size:12.5px; font-weight:800; color:#8a84ab; margin:14px 0 6px; }
+  .tp-field-label:first-child { margin-top:0; }
+  .tp-submit-input { width:100%; padding:10px 14px; font-size:14px; border:1.5px solid #E7E2FF; border-radius:10px; box-sizing:border-box; }
+  .tp-submit-input[readonly] { background:#F5F2FF; color:#6a6486; }
+  .tp-paste-zone { border:2.5px dashed #C9BEFA; border-radius:16px; padding:24px 18px; text-align:center; color:#8a84ab; font-size:13px; cursor:text; background:#FAFAFF; transition:all .2s; outline:none; margin-top:6px; }
+  .tp-paste-zone:focus, .tp-paste-zone.dragover { border-color:var(--c2); background:#F5F2FF; }
+  .tp-paste-zone img { max-width:100%; border-radius:12px; margin-top:10px; box-shadow:0 6px 20px rgba(0,0,0,0.12); }
+  .tp-submit-status { margin-top:10px; font-size:13px; font-weight:700; min-height:18px; }
+  .tp-submit-status.ok { color:#0f9d78; }
+  .tp-submit-status.err { color:#e0405a; }
+  .tp-submit-btn { width:100%; margin-top:16px; padding:13px; border:none; border-radius:14px; background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; font-size:15px; font-weight:800; cursor:pointer; }
+
+  .tp-gallery-toolbar { display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .tp-gallery-toolbar button { border:1.5px solid #E7E2FF; background:#fff; color:#6a4fc0; font-size:12.5px; font-weight:800; padding:7px 14px; border-radius:999px; cursor:pointer; }
+  .tp-gallery-toolbar button:hover { background:#F5F2FF; }
+  .tp-gallery-toolbar button.primary { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
+  .tp-list-row { display:flex; gap:12px; padding:12px 4px; border-bottom:1px solid #eee; align-items:flex-start; }
+  .tp-list-row:last-child { border-bottom:none; }
+  .tp-list-row input[type="checkbox"] { width:18px; height:18px; margin-top:4px; flex-shrink:0; }
+  .tp-list-thumb { width:96px; height:54px; border-radius:8px; object-fit:cover; flex-shrink:0; background:#f3f3f3; cursor:pointer; }
+  .tp-list-info { flex:1; min-width:0; }
+  .tp-list-info b { color:var(--ink); font-size:14px; }
+  .tp-list-info .meta { font-size:11.5px; color:#9a94b8; margin-top:4px; }
+  .tp-list-del { border:none; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:700; cursor:pointer; background:#fee2e2; color:#b91c1c; flex-shrink:0; }
+  .tp-list-del:hover { background:#fecaca; }
+  .tp-list-empty { color:#9a94b8; font-size:13px; padding:24px 4px; text-align:center; }
+
+  #tpPrintArea { display:none; }
+  @media print {
+    @page { size:A4 portrait; margin:0; }
+    body * { visibility:hidden; }
+    #tpPrintArea, #tpPrintArea * { visibility:visible; }
+    #tpPrintArea { display:block; position:absolute; left:0; top:0; width:210mm; margin:0; padding:0; }
+    .tp-print-page { page-break-after:always; display:grid; grid-template-rows:repeat(3, 1fr); height:297mm; width:210mm; box-sizing:border-box; margin:0; padding:0; }
+    .tp-print-page:last-child { page-break-after:auto; }
+    .tp-print-slot { display:flex; align-items:center; justify-content:center; overflow:hidden; }
+    .tp-print-slot img { max-width:96%; max-height:92%; object-fit:contain; display:block; margin:0 auto; }
+  }
+
+  .tp-hero { text-align:center; padding:8px 20px 20px; margin-bottom:4px; }
+  .tp-hero .badge { display:inline-block; background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; font-size:13px; font-weight:bold; letter-spacing:1px; padding:5px 16px; border-radius:999px; margin-bottom:16px; }
+  .tp-hero h1 { font-size:30px; font-weight:900; margin:0 0 10px; background:linear-gradient(120deg,var(--c),var(--c2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+  .tp-hero p { font-size:15px; color:#6a6486; margin:0; line-height:1.7; }
+  .tp-hero .tp-size-note { display:inline-block; margin-top:12px; background:#fff; border:1.5px solid rgba(255,154,90,.35); color:#c2672a; font-size:13px; font-weight:800; padding:6px 16px; border-radius:999px; }
+
+  /* progress bar */
+  .tp-progress { display:flex; align-items:center; justify-content:center; gap:6px; margin:20px 0 26px; }
+  .tp-progress .dot { width:30px; height:30px; border-radius:50%; background:#fff; border:2px solid #FFE4CE; color:#c0bbd8; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; transition:all .2s; }
+  .tp-progress .dot.active { background:linear-gradient(120deg,var(--c),var(--c2)); border-color:transparent; color:#fff; transform:scale(1.12); }
+  .tp-progress .dot.done { background:#fff; border-color:var(--c); color:var(--c); }
+  .tp-progress .bar { width:28px; height:3px; background:#FFE4CE; border-radius:2px; }
+  .tp-progress .bar.done { background:var(--c); }
+
+  .tp-step { display:none; }
+  .tp-step.show { display:block; animation:tpFadeIn .25s ease; }
+  @keyframes tpFadeIn { from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:translateY(0); } }
+
+  .tp-section { background:#fff; border-radius:20px; padding:26px 28px; margin-bottom:18px; box-shadow:0 4px 20px rgba(140,107,250,.08); }
+  .tp-step-label { font-size:17px; font-weight:800; color:var(--ink); margin-bottom:6px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .tp-step-sub { font-size:13px; color:#9d96bc; margin:0 0 16px; }
+
+  .tp-listen-btn { flex:0 0 auto; padding:7px 14px; border-radius:999px; border:1.5px solid #FFE4CE; background:#FFF8F1; color:#c2672a; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap; transition:all .15s; }
+  .tp-listen-btn:hover { border-color:var(--c); background:#FFEBD9; }
+  .tp-listen-btn.speaking { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
+
+  /* audience cards: big 1:1 tiles */
+  .tp-audience-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+  .tp-audience-card { aspect-ratio:1/1; border:2px solid #FFE4CE; border-radius:20px; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; cursor:pointer; transition:all .18s; }
+  .tp-audience-card:hover { border-color:var(--c); transform:translateY(-3px); }
+  .tp-audience-card.active { background:linear-gradient(120deg,var(--c),var(--c2)); border-color:transparent; box-shadow:0 8px 24px rgba(255,154,90,.3); }
+  .tp-audience-card .ic { font-size:44px; line-height:1; font-family:"Segoe UI Emoji","Noto Color Emoji","Apple Color Emoji","EmojiOne Color","Android Emoji",sans-serif; }
+  .tp-audience-card .lb { font-size:16px; font-weight:800; color:var(--ink); }
+  .tp-audience-card.active .lb { color:#fff; }
+  @media (max-width:560px) { .tp-audience-grid { grid-template-columns:repeat(2,1fr); } }
+
+  .tp-input-row { display:flex; gap:8px; align-items:center; }
+  .tp-input { width:100%; box-sizing:border-box; padding:12px 16px; border:2px solid #FFE4CE; border-radius:12px; font-size:14.5px; color:var(--ink); transition:border-color .2s; }
+  .tp-input:focus { outline:none; border-color:var(--c); }
+  .tp-input::placeholder { color:#c0bbd8; }
+
+  .tp-mic-btn { flex:0 0 auto; width:48px; height:48px; border-radius:50%; border:2px solid #FFE4CE; background:#fff; font-size:19px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all .2s; }
+  .tp-mic-btn:hover { border-color:var(--c); }
+  .tp-mic-btn.listening { background:linear-gradient(120deg,#ff5a5a,#ff9a5a); border-color:transparent; color:#fff; animation:tpPulse 1s infinite; }
+  @keyframes tpPulse { 0%{ box-shadow:0 0 0 0 rgba(255,90,90,.45); } 70%{ box-shadow:0 0 0 12px rgba(255,90,90,0); } 100%{ box-shadow:0 0 0 0 rgba(255,90,90,0); } }
+
+  .tp-btn-group { display:flex; gap:10px; flex-wrap:wrap; }
+  .tp-choice-btn { padding:10px 22px; border:2px solid #FFE4CE; border-radius:999px; background:#fff; color:var(--ink); font-size:14.5px; font-weight:700; cursor:pointer; transition:all .18s; }
+  .tp-choice-btn:hover { border-color:var(--c); color:var(--c); }
+  .tp-choice-btn.active { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
+
+  /* example gallery with picture-like tiles */
+  .tp-example-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-top:14px; }
+  @media (max-width:720px) { .tp-example-grid { grid-template-columns:repeat(3,1fr); } }
+  @media (max-width:420px) { .tp-example-grid { grid-template-columns:repeat(2,1fr); } }
+  .tp-example-tile { border:2px solid #FFE4CE; border-radius:14px; background:#FFF8F1; cursor:pointer; padding:12px 8px 10px; text-align:center; transition:all .15s; }
+  .tp-example-tile:hover { border-color:var(--c); background:#FFEBD9; transform:translateY(-2px); }
+  .tp-example-tile .emoji { font-size:34px; line-height:1; display:block; margin-bottom:6px; font-family:"Segoe UI Emoji","Noto Color Emoji","Apple Color Emoji","EmojiOne Color","Android Emoji",sans-serif; }
+  .tp-example-tile .label { font-size:12.5px; font-weight:700; color:#8a5a2a; }
+
+  .tp-subq { padding-top:22px; margin-top:22px; border-top:1.5px solid #F3EEFF; }
+  .tp-subq:first-child { padding-top:0; margin-top:4px; border-top:none; }
+  .tp-subq-head { display:flex; align-items:center; gap:8px; font-size:15px; font-weight:800; color:var(--ink); margin-bottom:12px; }
+  .tp-listen-btn.sm { padding:3px 9px; font-size:12px; }
+  .tp-subq-summary { margin-top:22px; padding:16px 18px; border-radius:16px; background:#FFF8F1; border:1.5px solid #FFE4CE; }
+  .tp-subq-summary-label { font-size:12.5px; font-weight:800; color:#c2672a; margin-bottom:6px; }
+  .tp-subq-summary-text { font-size:14px; font-weight:700; color:var(--ink); line-height:1.5; min-height:20px; }
+  .tp-subq-summary-text:empty::before { content:"선택하거나 입력하면 여기에 모여요."; color:#b5afce; font-weight:600; }
+  .tp-chip-grid { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  .tp-chip { border:1.5px solid #D8CDFF; background:#fff; color:#6a4fc0; font-size:12.5px; font-weight:700; padding:7px 13px; border-radius:999px; cursor:pointer; transition:all .15s; }
+  .tp-chip:hover { background:#EDE7FF; }
+  .tp-chip.active { background:linear-gradient(120deg,#8c6bfa,#b58cff); color:#fff; border-color:transparent; }
+  .tp-category-grid { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .tp-category-chip { display:flex; align-items:center; gap:6px; border:1.5px solid #FFE4CE; background:#FFF8F1; color:#8a5a2a; font-size:13px; font-weight:800; padding:9px 15px; border-radius:999px; cursor:pointer; transition:all .15s; }
+  .tp-category-chip .emoji { font-family:"Segoe UI Emoji","Noto Color Emoji","Apple Color Emoji","EmojiOne Color","Android Emoji",sans-serif; }
+  .tp-category-chip:hover { background:#FFEBD9; }
+  .tp-category-chip.active { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border-color:transparent; }
+  .tp-detail-custom { display:flex; gap:6px; margin-bottom:4px; }
+  .tp-input.sm { flex:1; padding:9px 12px; font-size:12.5px; border-radius:10px; }
+  .tp-mic-btn.sm { width:34px; height:34px; font-size:14px; flex:0 0 auto; }
+
+  .tp-custom-input { margin-top:12px; display:none; }
+  .tp-custom-input.show { display:block; }
+
+  /* style / mood visual cards */
+  .tp-visual-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+  .tp-visual-card { border:2px solid #FFE4CE; border-radius:16px; background:#fff; cursor:pointer; overflow:hidden; transition:all .18s; text-align:left; }
+  .tp-visual-card:hover { border-color:var(--c); transform:translateY(-2px); }
+  .tp-visual-card.active { border-color:var(--c2); box-shadow:0 0 0 3px rgba(140,107,250,.18); }
+  .tp-visual-card .swatch { height:90px; display:flex; align-items:center; justify-content:center; font-size:30px; font-family:"Segoe UI Emoji","Noto Color Emoji","Apple Color Emoji","EmojiOne Color","Android Emoji",sans-serif; }
+  .tp-visual-card .swatch svg { width:68px; height:68px; }
+  .tp-visual-card .cap { padding:10px 12px 12px; }
+  .tp-visual-card .cap .t { font-size:13.5px; font-weight:800; color:var(--ink); display:block; }
+  .tp-visual-card .cap .d { font-size:11.5px; color:#9d96bc; display:block; margin-top:2px; line-height:1.4; }
+
+  .tp-nav-row { display:flex; justify-content:space-between; align-items:center; margin-top:24px; gap:12px; }
+  .tp-nav-btn { padding:13px 30px; font-size:15px; font-weight:800; border-radius:999px; cursor:pointer; border:none; transition:all .18s; }
+  .tp-nav-btn.next { background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; box-shadow:0 6px 22px rgba(255,154,90,.3); }
+  .tp-nav-btn.next:hover { transform:translateY(-2px); }
+  .tp-nav-btn.prev { background:#fff; color:#9d96bc; border:2px solid #FFE4CE; }
+  .tp-nav-btn.prev:hover { color:var(--c2); border-color:var(--c2); }
+  .tp-nav-btn.spacer { visibility:hidden; }
+
+  .tp-generate-btn { padding:16px 60px; font-size:19px; font-weight:900; background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border:none; border-radius:999px; cursor:pointer; box-shadow:0 6px 28px rgba(255,154,90,.35); transition:transform .2s, box-shadow .2s; letter-spacing:.5px; }
+  .tp-generate-btn:hover { transform:translateY(-3px); box-shadow:0 12px 36px rgba(255,154,90,.45); }
+  .tp-generate-btn:active { transform:translateY(0); }
+
+  .tp-prompt-section.hidden { display:none; }
+  .tp-prompt-section { background:#fff; border-radius:20px; padding:26px 28px; box-shadow:0 4px 20px rgba(140,107,250,.08); border:2px dashed rgba(255,154,90,.3); margin-bottom:18px; }
+  .tp-prompt-header span { font-size:17px; font-weight:800; color:var(--ink); display:block; margin-bottom:4px; }
+  .tp-prompt-header small { color:#9d96bc; font-size:13px; }
+  .tp-prompt-box { background:#FFF6EE; border-radius:12px; padding:16px; font-size:13px; line-height:1.8; color:#5a5475; white-space:pre-wrap; margin:14px 0 16px; border:1px solid #FFE4CE; word-break:break-word; max-height:400px; overflow-y:auto; }
+  .tp-action-row { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:4px; }
+  .tp-action-row button { padding:12px 22px; border-radius:999px; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap; transition:transform .2s; }
+  .tp-action-row button:hover { transform:translateY(-2px); }
+  .tp-copy-btn { background:linear-gradient(120deg,var(--c2),var(--c)); color:#fff; border:none; box-shadow:0 4px 16px rgba(255,154,90,.3); }
+  .tp-restart-btn { background:#fff; color:#9d96bc; border:2px solid #FFE4CE; }
+  .tp-restart-btn:hover { color:var(--c2); border-color:var(--c2); }
+  .tp-submit-open-btn { background:linear-gradient(120deg,#8c6bfa,#b58cff); color:#fff; border:none; box-shadow:0 4px 16px rgba(140,107,250,.3); }
+  @media (max-width:600px) { .tp-action-row { flex-direction:column; align-items:stretch; } .tp-action-row button { width:100%; } }
+
+  .tp-mug-preview { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:14px; padding:14px; background:#FFF8F1; border-radius:12px; border:1px dashed #FFCBA4; }
+  .tp-mug-preview .shape { width:200px; max-width:70%; aspect-ratio:200/90; background:repeating-linear-gradient(135deg, rgba(255,154,90,.18) 0 10px, rgba(140,107,250,.12) 10px 20px); border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:12px; color:#9d7a4a; font-weight:700; border:2px solid #FFCBA4; }
+  .tp-preview-canvas { width:100%; max-width:440px; height:auto; border-radius:10px; display:block; }
+  .tp-preview-note { font-size:11.5px; color:#b5afce; text-align:center; margin:8px 0 0; }
+
+  .tp-history-head { display:flex; align-items:center; justify-content:space-between; font-size:15px; font-weight:800; color:var(--ink); margin-bottom:14px; }
+  .tp-history-close { border:none; background:none; color:#b5afce; font-size:20px; font-weight:700; cursor:pointer; line-height:1; padding:2px 6px; }
+  .tp-history-close:hover { color:#e06a6a; }
+  .tp-history-clear { border:none; background:none; color:#b5afce; font-size:12px; font-weight:700; cursor:pointer; }
+  .tp-history-clear:hover { color:#e06a6a; }
+  .tp-history-list { display:flex; flex-direction:column; gap:8px; }
+  .tp-history-empty { font-size:13.5px; color:#b5afce; text-align:center; padding:20px 0; }
+  .tp-history-item { border:2px solid #FFE4CE; border-radius:14px; background:#FFF8F1; padding:10px 14px; cursor:pointer; text-align:left; transition:all .15s; width:100%; }
+  .tp-history-item:hover { border-color:var(--c); background:#FFEBD9; }
+  .tp-history-item .h-aud { display:block; font-size:11px; font-weight:700; color:#c2672a; margin-bottom:2px; }
+  .tp-history-item .h-subj { display:block; font-size:13px; font-weight:800; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  .tp-toast { position:fixed; bottom:32px; left:50%; transform:translateX(-50%); background:#1f2430; color:#fff; padding:12px 24px; border-radius:999px; font-size:14px; font-weight:600; z-index:9999; pointer-events:none; opacity:0; transition:opacity .3s; white-space:nowrap; }
+  .tp-toast.show { opacity:1; }
+
+  @media (max-width:600px) {
+    .tp-hero h1 { font-size:24px; }
+    .tp-section, .tp-prompt-section { padding:20px; }
+    .tp-nav-btn { padding:12px 20px; font-size:14px; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="tp-wrap">
+  <div class="tp-top-row">
+    <a href="{% url 'ai_prompts' %}" class="tp-back">← AI 프롬프트 생성기</a>
+    <div style="display:flex; gap:8px;">
+      {% if user.is_staff %}
+      <button type="button" class="tp-admin-open-btn" onclick="tpOpenGalleryModal()">🖼️ 제출 결과물</button>
+      {% endif %}
+      <button type="button" id="tpHistoryOpenBtn" class="tp-history-open-btn hidden" onclick="tpOpenHistoryModal()">🕘 불러오기</button>
+    </div>
+  </div>
+
+  <div class="tp-hero">
+    <div class="badge">☕ 굿즈 제작</div>
+    <h1>AI 활용 머그컵 만들기</h1>
+    <p>나만의 머그컵에 들어갈 그림을 AI와 함께 만들어요! 한 단계씩 차근차근 골라 볼까요?</p>
+    <div class="tp-size-note">📏 머그컵 인쇄 규격: 가로 200mm × 세로 90mm</div>
+  </div>
+
+  <div class="tp-progress" id="tpProgress">
+    <div class="dot" data-step="1">1</div><div class="bar"></div>
+    <div class="dot" data-step="2">2</div><div class="bar"></div>
+    <div class="dot" data-step="3">3</div><div class="bar"></div>
+    <div class="dot" data-step="4">4</div>
+  </div>
+
+  <!-- STEP 1: 대상 -->
+  <div class="tp-step show" data-step="1">
+    <div class="tp-section">
+      <div class="tp-step-label"><span>① 누가 만드나요?</span><button type="button" class="tp-listen-btn" onclick="tpSpeak('누가 만드나요? 대상을 선택하면 그 대상에 딱 맞는 그림과 문구 스타일로 만들어 드려요.', this)">🔊 들어보기</button></div>
+      <p class="tp-step-sub">대상을 선택하면 그 대상에 딱 맞는 그림과 문구 스타일로 만들어 드려요.</p>
+      <div class="tp-audience-grid" id="audienceBtns">
+        <button type="button" class="tp-audience-card active" data-value="유아"><span class="ic">🧸</span><span class="lb">유아</span></button>
+        <button type="button" class="tp-audience-card" data-value="초등"><span class="ic">🎒</span><span class="lb">초등학생</span></button>
+        <button type="button" class="tp-audience-card" data-value="중고등"><span class="ic">📚</span><span class="lb">중고등학생</span></button>
+        <button type="button" class="tp-audience-card" data-value="대학일반"><span class="ic">🎓</span><span class="lb">대학·일반</span></button>
+      </div>
+    </div>
+    <div class="tp-nav-row">
+      <button type="button" class="tp-nav-btn prev spacer">← 이전</button>
+      <button type="button" class="tp-nav-btn next" onclick="tpGoto(2)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: 무엇을 그릴까요 -->
+  <div class="tp-step" data-step="2">
+    <div class="tp-section">
+      <div class="tp-step-label"><span>② 머그컵에 무엇을 그리고 싶나요?</span><button type="button" class="tp-listen-btn" onclick="tpSpeak('머그컵에 무엇을 그리고 싶나요? 아래 세 가지 질문에 하나씩 답하면서 그림을 자세하게 만들어 볼게요.', this)">🔊 들어보기</button></div>
+      <p class="tp-step-sub">아래 세 가지 질문에 하나씩 답하면서 그림을 자세하게 만들어 볼게요.</p>
+
+      <div class="tp-subq">
+        <div class="tp-subq-head"><span>① 어떤 장소나 배경으로 할까요?</span><button type="button" class="tp-listen-btn sm" onclick="tpSpeak('어떤 장소나 배경으로 할까요? 아래 그림을 눌러서 골라보세요.', this)">🔊</button></div>
+        <div class="tp-detail-custom">
+          <input type="text" id="placeCustom" class="tp-input sm" placeholder="예: 눈 내리는 마을">
+          <button type="button" class="tp-mic-btn sm" onclick="tpStartMic('placeCustom', this)" title="🎤 버튼을 누르고 말하면 글자로 바뀌어요.">🎤</button>
+        </div>
+        <div class="tp-example-grid" id="placeTiles"></div>
+      </div>
+
+      <div class="tp-subq">
+        <div class="tp-subq-head"><span>② 무엇을 그릴까요?</span><button type="button" class="tp-listen-btn sm" onclick="tpSpeak('무엇을 그릴까요? 먼저 종류를 고르고, 그 안에서 그림을 골라보세요.', this)">🔊</button></div>
+        <div class="tp-input-row">
+          <input type="text" id="subjectInput" class="tp-input" placeholder="예: 귀여운 강아지, 우리 학교 마스코트, 좋아하는 문구와 그림">
+          <button type="button" class="tp-mic-btn" id="micBtn" onclick="tpStartMic('subjectInput', this)" title="🎤 버튼을 누르고 말하면 글자로 바뀌어요.">🎤</button>
+        </div>
+        <div class="tp-category-grid" id="categoryChips"></div>
+        <div class="tp-example-grid" id="quickSubjects"></div>
+      </div>
+
+      <div class="tp-subq">
+        <div class="tp-subq-head"><span>③ 무엇을 하고 있을까요?</span><button type="button" class="tp-listen-btn sm" onclick="tpSpeak('무엇을 하고 있을까요? 아래 그림을 눌러서 골라보세요.', this)">🔊</button></div>
+        <div class="tp-detail-custom">
+          <input type="text" id="actionCustom" class="tp-input sm" placeholder="예: 눈싸움을 하는">
+          <button type="button" class="tp-mic-btn sm" onclick="tpStartMic('actionCustom', this)" title="🎤 버튼을 누르고 말하면 글자로 바뀌어요.">🎤</button>
+        </div>
+        <div class="tp-example-grid" id="actionTiles"></div>
+      </div>
+
+      <div class="tp-subq-summary">
+        <div class="tp-subq-summary-label">📝 지금까지 만든 내용</div>
+        <div class="tp-subq-summary-text" id="tpSubjectPreview"></div>
+      </div>
+    </div>
+    <div class="tp-nav-row">
+      <button type="button" class="tp-nav-btn prev" onclick="tpGoto(1)">← 이전</button>
+      <button type="button" class="tp-nav-btn next" onclick="tpValidateSubjectAndGoto(3)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: 스타일 -->
+  <div class="tp-step" data-step="3">
+    <div class="tp-section">
+      <div class="tp-step-label"><span>③ 어떤 그림 스타일이 좋을까요?</span><button type="button" class="tp-listen-btn" onclick="tpSpeak('어떤 그림 스타일이 좋을까요? 카드 안의 그림 느낌을 보고 마음에 드는 스타일을 골라보세요.', this)">🔊 들어보기</button></div>
+      <p class="tp-step-sub">카드 안의 그림 느낌을 보고 마음에 드는 스타일을 골라보세요.</p>
+      <div class="tp-visual-grid" id="styleBtns"></div>
+      <div class="tp-custom-input" id="styleCustomWrap">
+        <div class="tp-input-row">
+          <input type="text" id="styleCustom" class="tp-input" placeholder="원하는 스타일을 입력해 주세요">
+          <button type="button" class="tp-mic-btn" onclick="tpStartMic('styleCustom', this)" title="말로 입력하기">🎤</button>
+        </div>
+      </div>
+    </div>
+    <div class="tp-nav-row">
+      <button type="button" class="tp-nav-btn prev" onclick="tpGoto(2)">← 이전</button>
+      <button type="button" class="tp-nav-btn next" onclick="tpGoto(4)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: 색감/분위기 -->
+  <div class="tp-step" data-step="4">
+    <div class="tp-section">
+      <div class="tp-step-label"><span>④ 어떤 색감·분위기로 할까요?</span><button type="button" class="tp-listen-btn" onclick="tpSpeak('어떤 색감 분위기로 할까요? 색상 카드를 보고 마음에 드는 분위기를 골라보세요.', this)">🔊 들어보기</button></div>
+      <p class="tp-step-sub">색상 카드를 보고 마음에 드는 분위기를 골라보세요.</p>
+      <div class="tp-visual-grid" id="moodBtns"></div>
+      <div class="tp-custom-input" id="moodCustomWrap">
+        <div class="tp-input-row">
+          <input type="text" id="moodCustom" class="tp-input" placeholder="원하는 색감/분위기를 입력해 주세요">
+          <button type="button" class="tp-mic-btn" onclick="tpStartMic('moodCustom', this)" title="말로 입력하기">🎤</button>
+        </div>
+      </div>
+    </div>
+    <div class="tp-nav-row">
+      <button type="button" class="tp-nav-btn prev" onclick="tpGoto(3)">← 이전</button>
+      <button type="button" class="tp-generate-btn" onclick="tpGenerate()">☕ 머그컵 이미지 프롬프트 만들기</button>
+    </div>
+  </div>
+
+  <div id="tpPromptSection" class="tp-prompt-section hidden">
+    <div class="tp-prompt-header">
+      <span>🖼️ 이미지 생성 AI에 붙여넣을 프롬프트</span>
+      <small>Midjourney, DALL·E, Gemini(이미지), Stable Diffusion 등에 복사해서 붙여넣어 보세요!</small>
+    </div>
+    <div id="tpPromptBox" class="tp-prompt-box"></div>
+    <div class="tp-mug-preview">
+      <canvas id="tpPreviewCanvas" width="440" height="198" class="tp-preview-canvas"></canvas>
+    </div>
+    <p class="tp-preview-note">🎨 실제 이미지가 아니라 선택한 스타일·색감을 참고용으로 합성해 본 대략적인 미리보기예요.</p>
+    <div class="tp-action-row">
+      <button type="button" class="tp-copy-btn" onclick="tpCopyPrompt()">📋 프롬프트 복사하기</button>
+      <button type="button" class="tp-submit-open-btn" onclick="tpOpenSubmitModal()">📤 결과물 제출하기</button>
+      <button type="button" class="tp-restart-btn" onclick="tpRestart()">🔄 처음부터 다시 만들기</button>
+    </div>
+  </div>
+
+  <div id="tpHistoryModal" class="tp-modal-overlay hidden" onclick="if (event.target === this) tpCloseHistoryModal();">
+    <div class="tp-modal">
+      <div class="tp-history-head">
+        <span>🕘 최근 만든 프롬프트</span>
+        <div>
+          <button type="button" class="tp-history-clear" onclick="tpClearHistory()">전체 삭제</button>
+          <button type="button" class="tp-history-close" onclick="tpCloseHistoryModal()" aria-label="닫기">✕</button>
+        </div>
+      </div>
+      <div id="tpHistoryList" class="tp-history-list"></div>
+    </div>
+  </div>
+
+  <div id="tpSubmitModal" class="tp-modal-overlay hidden" onclick="if (event.target === this) tpCloseSubmitModal();">
+    <div class="tp-modal">
+      <div class="tp-history-head">
+        <span>📤 결과물 제출하기</span>
+        <button type="button" class="tp-history-close" onclick="tpCloseSubmitModal()" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="tp-field-label">이름</div>
+      <input type="text" id="tpSubmitName" class="tp-submit-input" placeholder="이름을 입력해 주세요"
+        value="{{ profile_name }}" {% if user.is_authenticated %}readonly{% endif %}>
+
+      <div class="tp-field-label">생년월일</div>
+      <input type="text" id="tpSubmitBirthdate" class="tp-submit-input" placeholder="예: 2015-03-21"
+        value="{{ profile_birthdate }}" {% if user.is_authenticated %}readonly{% endif %}>
+
+      <div class="tp-field-label">결과물 이미지</div>
+      <p style="font-size:12px; color:#9d96bc; margin:0 0 4px;">AI가 만들어 준 이미지를 붙여넣거나(Ctrl+V), 파일로 선택해 주세요.</p>
+      <div class="tp-paste-zone" id="tpSubmitPasteZone" tabindex="0">📎 여기를 클릭하고 Ctrl+V로 이미지를 붙여넣으세요
+        <div id="tpSubmitPastePreview"></div>
+      </div>
+      <input type="file" id="tpSubmitFileInput" accept="image/*" style="margin-top:8px;">
+
+      <button type="button" class="tp-submit-btn" onclick="tpSubmitResult()">🚀 제출하기</button>
+      <div class="tp-submit-status" id="tpSubmitStatus"></div>
+    </div>
+  </div>
+
+  {% if user.is_staff %}
+  <div id="tpGalleryModal" class="tp-modal-overlay hidden" onclick="if (event.target === this) tpCloseGalleryModal();">
+    <div class="tp-modal wide">
+      <div class="tp-history-head">
+        <span>🖼️ 제출 결과물 (관리자)</span>
+        <button type="button" class="tp-history-close" onclick="tpCloseGalleryModal()" aria-label="닫기">✕</button>
+      </div>
+      <div class="tp-gallery-toolbar">
+        <button type="button" onclick="tpToggleAllGallery(true)">전체 선택</button>
+        <button type="button" onclick="tpToggleAllGallery(false)">선택 해제</button>
+        <button type="button" class="primary" onclick="tpPrintSelected()">🖨️ 선택 항목 인쇄 (3개씩)</button>
+      </div>
+      <div id="tpGalleryBody" class="tp-history-list">불러오는 중...</div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div id="tpPrintArea"></div>
+</div>
+<div id="tpToast" class="tp-toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let tpAudience = '유아';
+let tpStyle = '귀엽고 단순한 카툰 스타일, 두꺼운 외곽선';
+let tpMood = '밝고 따뜻한 파스텔 컬러';
+let tpCurrentStep = 1;
+
+const CATEGORIES = [
+  {key:'animal', emoji:'🐾', label:'동물'},
+  {key:'character', emoji:'🦸', label:'캐릭터·판타지'},
+  {key:'object', emoji:'🎈', label:'사물·음식'},
+  {key:'nature', emoji:'🪐', label:'자연·우주'},
+  {key:'hobby', emoji:'⚽', label:'스포츠·취미'},
+  {key:'pattern', emoji:'✨', label:'패턴·문구'},
+];
+
+const SUBJECT_ITEMS = {
+  '유아': {
+    animal: [
+      {emoji:'🐶', label:'강아지'}, {emoji:'🐱', label:'고양이'}, {emoji:'🐻', label:'귀여운 곰돌이'}, {emoji:'🐢', label:'거북이'}, {emoji:'🐘', label:'코끼리'},
+      {emoji:'🦋', label:'나비'}, {emoji:'🐣', label:'병아리'}, {emoji:'🐰', label:'토끼'}, {emoji:'🦁', label:'사자'}, {emoji:'🐼', label:'판다'},
+      {emoji:'🦆', label:'오리'}, {emoji:'🐿️', label:'다람쥐'}, {emoji:'🐬', label:'돌고래'}, {emoji:'🐧', label:'펭귄'}, {emoji:'🐑', label:'양'},
+    ],
+    character: [
+      {emoji:'🦕', label:'공룡'}, {emoji:'🧜', label:'인어공주'}, {emoji:'🧙', label:'마법사'}, {emoji:'🦄', label:'유니콘'}, {emoji:'🤖', label:'로봇 친구'},
+      {emoji:'🧚', label:'요정'}, {emoji:'🤴', label:'기사'}, {emoji:'👸', label:'공주'}, {emoji:'🤠', label:'왕자'}, {emoji:'👻', label:'귀여운 유령 친구'},
+      {emoji:'👨‍🚀', label:'우주인'}, {emoji:'🏴‍☠️', label:'해적'}, {emoji:'🥷', label:'닌자'}, {emoji:'🧹', label:'마녀'}, {emoji:'👼', label:'천사'},
+    ],
+    object: [
+      {emoji:'🍓', label:'과일'}, {emoji:'🧁', label:'컵케이크'}, {emoji:'🚗', label:'자동차'}, {emoji:'🎈', label:'풍선'}, {emoji:'🍭', label:'사탕'},
+      {emoji:'🍦', label:'아이스크림'}, {emoji:'🧸', label:'장난감'}, {emoji:'🧱', label:'블록'}, {emoji:'🪆', label:'인형'}, {emoji:'🚂', label:'기차'},
+      {emoji:'✈️', label:'비행기'}, {emoji:'⛵', label:'배'}, {emoji:'☂️', label:'우산'}, {emoji:'👒', label:'모자'}, {emoji:'👟', label:'신발'},
+    ],
+    nature: [
+      {emoji:'🌈', label:'무지개'}, {emoji:'⭐', label:'반짝이는 별'}, {emoji:'🌻', label:'해바라기'}, {emoji:'🚀', label:'우주선'}, {emoji:'☁️', label:'뭉게구름'},
+      {emoji:'🌳', label:'나무'}, {emoji:'🌼', label:'꽃'}, {emoji:'❄️', label:'눈송이'}, {emoji:'🌊', label:'파도'}, {emoji:'⛰️', label:'산'},
+      {emoji:'🌙', label:'달'}, {emoji:'☀️', label:'태양'}, {emoji:'🌊', label:'폭포'}, {emoji:'🍃', label:'바람에 날리는 나뭇잎'}, {emoji:'🫧', label:'비눗방울'},
+    ],
+  },
+  '초등': {
+    animal: [
+      {emoji:'🐼', label:'좋아하는 동물'}, {emoji:'🐠', label:'바닷속 물고기'}, {emoji:'🦋', label:'곤충 친구'}, {emoji:'🐶', label:'반려동물'}, {emoji:'🐱', label:'고양이'},
+      {emoji:'🐰', label:'토끼'}, {emoji:'🦜', label:'앵무새'}, {emoji:'🐢', label:'거북이'}, {emoji:'🦕', label:'공룡'}, {emoji:'🐧', label:'펭귄'},
+      {emoji:'🐼', label:'판다'}, {emoji:'🦊', label:'여우'}, {emoji:'🦌', label:'사슴'}, {emoji:'🦉', label:'부엉이'}, {emoji:'🐴', label:'말'},
+    ],
+    character: [
+      {emoji:'🏫', label:'우리 학교 마스코트'}, {emoji:'🦸', label:'내가 좋아하는 캐릭터'}, {emoji:'🎮', label:'게임 캐릭터'}, {emoji:'🧙', label:'마법사/판타지'}, {emoji:'🦖', label:'공룡 탐험'},
+      {emoji:'🦹', label:'슈퍼히어로'}, {emoji:'🧚', label:'요정'}, {emoji:'🤖', label:'로봇 친구'}, {emoji:'👨‍🚀', label:'우주 영웅'}, {emoji:'🥷', label:'닌자'},
+      {emoji:'⚔️', label:'기사'}, {emoji:'🧭', label:'탐험가'}, {emoji:'🪄', label:'마법 소녀'}, {emoji:'🧳', label:'모험가'}, {emoji:'🏴‍☠️', label:'우주 해적'},
+    ],
+    object: [
+      {emoji:'🍦', label:'아이스크림'}, {emoji:'🎸', label:'악기와 음악'}, {emoji:'🎨', label:'미술 도구'}, {emoji:'🍩', label:'좋아하는 간식'}, {emoji:'🧸', label:'장난감'},
+      {emoji:'⚽', label:'축구공'}, {emoji:'🎒', label:'책가방'}, {emoji:'🧱', label:'블록 장난감'}, {emoji:'🎲', label:'보드게임'}, {emoji:'🧩', label:'퍼즐'},
+      {emoji:'💻', label:'컴퓨터'}, {emoji:'📷', label:'카메라'}, {emoji:'🚲', label:'자전거'}, {emoji:'🛹', label:'스케이트보드'}, {emoji:'🎸', label:'기타'},
+    ],
+    nature: [
+      {emoji:'🪐', label:'우주와 행성'}, {emoji:'🌊', label:'바다 풍경'}, {emoji:'🌲', label:'숲속 풍경'}, {emoji:'🌈', label:'무지개'}, {emoji:'✨', label:'별자리'},
+      {emoji:'💦', label:'폭포'}, {emoji:'⛰️', label:'산'}, {emoji:'🏞️', label:'호수'}, {emoji:'🌷', label:'꽃밭'}, {emoji:'❄️', label:'눈 내리는 풍경'},
+      {emoji:'🏜️', label:'사막'}, {emoji:'🕳️', label:'동굴'}, {emoji:'🌋', label:'화산'}, {emoji:'🧊', label:'빙하'}, {emoji:'🌌', label:'오로라'},
+    ],
+    hobby: [
+      {emoji:'⚽', label:'축구공과 스포츠'}, {emoji:'🚴', label:'자전거 타기'}, {emoji:'🎵', label:'춤·음악 활동'}, {emoji:'🏊', label:'수영'}, {emoji:'⚾', label:'야구'},
+      {emoji:'🏀', label:'농구'}, {emoji:'🏸', label:'배드민턴'}, {emoji:'🪢', label:'줄넘기'}, {emoji:'🖍️', label:'그림 그리기'}, {emoji:'🎤', label:'노래 부르기'},
+      {emoji:'🎹', label:'악기 연주'}, {emoji:'🎲', label:'보드게임'}, {emoji:'🧩', label:'퍼즐 맞추기'}, {emoji:'🏕️', label:'캠핑'}, {emoji:'🥾', label:'등산'},
+    ],
+  },
+  '중고등': {
+    animal: [
+      {emoji:'🐉', label:'멋진 상상 속 동물'}, {emoji:'🐺', label:'늑대'}, {emoji:'🐲', label:'용'}, {emoji:'🐯', label:'호랑이'}, {emoji:'🦁', label:'사자'},
+      {emoji:'🦅', label:'독수리'}, {emoji:'🔥', label:'불사조'}, {emoji:'🦄', label:'유니콘'}, {emoji:'🐆', label:'치타'}, {emoji:'🦈', label:'상어'},
+      {emoji:'🦅', label:'매'}, {emoji:'🦊', label:'여우'}, {emoji:'🐆', label:'흑표범'}, {emoji:'🐍', label:'코브라'}, {emoji:'🐙', label:'문어'},
+    ],
+    character: [
+      {emoji:'😎', label:'나만의 캐릭터 로고'}, {emoji:'👯', label:'우리 반 단체 캐릭터'}, {emoji:'🧝', label:'판타지 캐릭터'}, {emoji:'📺', label:'애니메이션 캐릭터'}, {emoji:'🎮', label:'게임 속 주인공'},
+      {emoji:'🤖', label:'사이버펑크 캐릭터'}, {emoji:'🦸', label:'히어로'}, {emoji:'🦹', label:'빌런'}, {emoji:'🧙', label:'마법사'}, {emoji:'⚔️', label:'전사'},
+      {emoji:'🎤', label:'아이돌 캐릭터'}, {emoji:'🤖', label:'로봇 전사'}, {emoji:'👻', label:'유령 친구'}, {emoji:'🕵️', label:'탐정 캐릭터'}, {emoji:'🛹', label:'스트릿 캐릭터'},
+    ],
+    object: [
+      {emoji:'📸', label:'필름 카메라 감성'}, {emoji:'🎧', label:'음악/힙합 느낌'}, {emoji:'🛹', label:'스트릿/스케이트 감성'}, {emoji:'🎧', label:'헤드폰'}, {emoji:'👟', label:'스니커즈'},
+      {emoji:'🧥', label:'후드티'}, {emoji:'🎸', label:'기타'}, {emoji:'💿', label:'턴테이블'}, {emoji:'🧴', label:'스프레이 캔'}, {emoji:'🛹', label:'스케이트보드'},
+      {emoji:'🕶️', label:'선글라스'}, {emoji:'🏍️', label:'오토바이'}, {emoji:'🚲', label:'자전거'}, {emoji:'🎲', label:'보드게임'}, {emoji:'📚', label:'책'},
+    ],
+    nature: [
+      {emoji:'✨', label:'별자리/타로 느낌'}, {emoji:'🌃', label:'도시 밤하늘'}, {emoji:'🌌', label:'은하수'}, {emoji:'🌇', label:'노을'}, {emoji:'⛈️', label:'폭풍우'},
+      {emoji:'⚡', label:'번개'}, {emoji:'🌌', label:'오로라'}, {emoji:'🌙', label:'달빛'}, {emoji:'🔥', label:'불꽃'}, {emoji:'🌫️', label:'안개'},
+      {emoji:'❄️', label:'눈보라'}, {emoji:'🌊', label:'파도'}, {emoji:'🏜️', label:'사막'}, {emoji:'🌋', label:'화산'}, {emoji:'🧊', label:'빙하'},
+    ],
+    hobby: [
+      {emoji:'🏀', label:'좋아하는 스포츠'}, {emoji:'🎵', label:'동아리 상징 그림'}, {emoji:'🎹', label:'좋아하는 아티스트 느낌'}, {emoji:'⚽', label:'축구'}, {emoji:'⚾', label:'야구'},
+      {emoji:'🏸', label:'배드민턴'}, {emoji:'💃', label:'댄스'}, {emoji:'🎸', label:'밴드 활동'}, {emoji:'📷', label:'사진 동아리'}, {emoji:'🎮', label:'게임 동아리'},
+      {emoji:'🛹', label:'스케이트보드'}, {emoji:'🧗', label:'클라이밍'}, {emoji:'🎳', label:'볼링'}, {emoji:'🎧', label:'e스포츠'}, {emoji:'🏋️', label:'헬스'},
+    ],
+    pattern: [
+      {emoji:'💬', label:'좋아하는 문구 + 그림'}, {emoji:'🧩', label:'추상적인 패턴'}, {emoji:'🔷', label:'기하학 무늬'}, {emoji:'🎨', label:'그래피티 패턴'}, {emoji:'🏁', label:'체크 패턴'},
+      {emoji:'🔤', label:'타이포그래피'}, {emoji:'🏷️', label:'로고 디자인'}, {emoji:'💥', label:'만화풍 패턴'}, {emoji:'🗒️', label:'스티커 콜라주'}, {emoji:'🟪', label:'픽셀 패턴'},
+      {emoji:'➰', label:'줄무늬 패턴'}, {emoji:'✨', label:'별무늬 패턴'}, {emoji:'💗', label:'하트 패턴'}, {emoji:'⚪', label:'도트 패턴'}, {emoji:'🌈', label:'그라데이션 패턴'},
+    ],
+  },
+  '대학일반': {
+    animal: [
+      {emoji:'🐾', label:'우리집 반려동물'}, {emoji:'🐶', label:'강아지'}, {emoji:'🐱', label:'고양이'}, {emoji:'🐴', label:'말'}, {emoji:'🦁', label:'사자'},
+      {emoji:'🦅', label:'독수리'}, {emoji:'🐋', label:'고래'}, {emoji:'🦊', label:'여우'}, {emoji:'🦌', label:'사슴'}, {emoji:'🦉', label:'부엉이'},
+      {emoji:'🐰', label:'토끼'}, {emoji:'🦜', label:'앵무새'}, {emoji:'🐢', label:'거북이'}, {emoji:'🐧', label:'펭귄'}, {emoji:'🐯', label:'호랑이'},
+    ],
+    object: [
+      {emoji:'☕', label:'좋아하는 취미(커피, 책, 여행)'}, {emoji:'🍷', label:'와인·카페 무드'}, {emoji:'📷', label:'카메라'}, {emoji:'🚗', label:'자동차'}, {emoji:'⌚', label:'시계'},
+      {emoji:'👓', label:'안경'}, {emoji:'🕯️', label:'향초'}, {emoji:'📚', label:'책'}, {emoji:'🖋️', label:'만년필'}, {emoji:'🏺', label:'빈티지 소품'},
+      {emoji:'☕', label:'커피잔'}, {emoji:'🚲', label:'자전거'}, {emoji:'⛺', label:'캠핑 장비'}, {emoji:'⛳', label:'골프 용품'}, {emoji:'🎸', label:'악기'},
+    ],
+    nature: [
+      {emoji:'🌿', label:'식물/보태니컬 일러스트'}, {emoji:'🏙️', label:'도시 풍경'}, {emoji:'🌅', label:'여행지 풍경'}, {emoji:'⛰️', label:'산'}, {emoji:'🌊', label:'바다'},
+      {emoji:'🏞️', label:'호수'}, {emoji:'🌲', label:'숲'}, {emoji:'🏜️', label:'사막'}, {emoji:'🌌', label:'오로라'}, {emoji:'🌇', label:'노을'},
+      {emoji:'✨', label:'별빛'}, {emoji:'💦', label:'폭포'}, {emoji:'🌾', label:'들판'}, {emoji:'🪴', label:'정원'}, {emoji:'🏞️', label:'강'},
+    ],
+    hobby: [
+      {emoji:'🏃', label:'러닝/운동 취미'}, {emoji:'🗓️', label:'팀/부서 단체 굿즈'}, {emoji:'⛳', label:'골프'}, {emoji:'🧘', label:'요가'}, {emoji:'🥾', label:'등산'},
+      {emoji:'⛺', label:'캠핑'}, {emoji:'🚴', label:'사이클링'}, {emoji:'🏊', label:'수영'}, {emoji:'🎾', label:'테니스'}, {emoji:'🧗', label:'클라이밍'},
+      {emoji:'🎣', label:'낚시'}, {emoji:'🍷', label:'와인 테이스팅'}, {emoji:'📷', label:'사진 촬영'}, {emoji:'📖', label:'독서'}, {emoji:'✈️', label:'여행'},
+    ],
+    pattern: [
+      {emoji:'🏷️', label:'심플한 브랜드 로고풍 그림'}, {emoji:'🔷', label:'미니멀한 패턴 디자인'}, {emoji:'📣', label:'응원 문구 + 아이콘'}, {emoji:'📐', label:'기하학적 패턴'}, {emoji:'🔤', label:'타이포그래피 디자인'},
+      {emoji:'🌈', label:'그라데이션 패턴'}, {emoji:'📏', label:'라인 아트 패턴'}, {emoji:'🏛️', label:'아르데코 패턴'}, {emoji:'🏷️', label:'모던 로고'}, {emoji:'⭕', label:'심볼 마크'},
+      {emoji:'🔠', label:'모노그램'}, {emoji:'✍️', label:'캘리그라피'}, {emoji:'🎭', label:'추상화 패턴'}, {emoji:'🏁', label:'체크 무늬'}, {emoji:'➖', label:'스트라이프 패턴'},
+    ],
+  },
+};
+
+const SVG_CARTOON = `<svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="32" fill="#FFB199" stroke="#2E2A4A" stroke-width="5"/><circle cx="35" cy="45" r="7" fill="#2E2A4A"/><circle cx="65" cy="45" r="7" fill="#2E2A4A"/><path d="M38 68 Q50 78 62 68" stroke="#2E2A4A" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M25 30 L35 20" stroke="#2E2A4A" stroke-width="5" stroke-linecap="round"/><path d="M75 30 L65 20" stroke="#2E2A4A" stroke-width="5" stroke-linecap="round"/></svg>`;
+const SVG_WATERCOLOR = `<svg viewBox="0 0 100 100"><defs><filter id="wc1"><feGaussianBlur stdDeviation="2.4"/></filter></defs><circle cx="42" cy="42" r="28" fill="#F7B5C8" opacity="0.75" filter="url(#wc1)"/><circle cx="62" cy="55" r="24" fill="#A7D8E8" opacity="0.65" filter="url(#wc1)"/><circle cx="50" cy="62" r="20" fill="#FBE29A" opacity="0.6" filter="url(#wc1)"/></svg>`;
+const SVG_LINEART = `<svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="30" fill="none" stroke="#6a6486" stroke-width="2"/><circle cx="38" cy="48" r="2.2" fill="#6a6486"/><circle cx="62" cy="48" r="2.2" fill="#6a6486"/><path d="M40 66 Q50 72 60 66" stroke="#6a6486" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M28 32 L37 24" stroke="#6a6486" stroke-width="2" stroke-linecap="round"/><path d="M72 32 L63 24" stroke="#6a6486" stroke-width="2" stroke-linecap="round"/></svg>`;
+const SVG_3D = `<svg viewBox="0 0 100 100"><defs><radialGradient id="g3d" cx="38%" cy="32%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="35%" stop-color="#C9D6FF"/><stop offset="100%" stop-color="#6E7FD8"/></radialGradient></defs><circle cx="50" cy="55" r="30" fill="url(#g3d)"/><ellipse cx="40" cy="40" rx="8" ry="5" fill="#fff" opacity="0.6"/><circle cx="38" cy="50" r="4" fill="#2E2A4A"/><circle cx="62" cy="50" r="4" fill="#2E2A4A"/><path d="M40 66 Q50 72 60 66" stroke="#2E2A4A" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+const SVG_FLAT = `<svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="30" fill="#2EC4B6"/><circle cx="38" cy="48" r="4" fill="#fff"/><circle cx="62" cy="48" r="4" fill="#fff"/><rect x="42" y="66" width="16" height="4" rx="2" fill="#fff"/></svg>`;
+const SVG_STICKER = `<svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="34" fill="#fff"/><circle cx="50" cy="55" r="28" fill="#FF8FA3" stroke="#2E2A4A" stroke-width="2.5"/><circle cx="38" cy="48" r="4" fill="#2E2A4A"/><circle cx="62" cy="48" r="4" fill="#2E2A4A"/><path d="M40 64 Q50 70 60 64" stroke="#2E2A4A" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+const SVG_CLAY = `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="83" rx="22" ry="5" fill="#00000014"/><circle cx="50" cy="55" r="30" fill="#F6C89F"/><path d="M22 55 Q50 49 78 55" stroke="#E3A873" stroke-width="2" fill="none" opacity="0.7"/><circle cx="38" cy="50" r="4" fill="#5B3A29"/><circle cx="62" cy="50" r="4" fill="#5B3A29"/><path d="M40 66 Q50 71 60 66" stroke="#5B3A29" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+const SVG_NEON = `<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="14" fill="#1b1033"/><defs><filter id="neon" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="50" cy="55" r="27" fill="none" stroke="#00F0FF" stroke-width="3" filter="url(#neon)"/><circle cx="38" cy="48" r="3" fill="#FF2E92" filter="url(#neon)"/><circle cx="62" cy="48" r="3" fill="#FF2E92" filter="url(#neon)"/><path d="M38 66 Q50 72 62 66" stroke="#B388FF" stroke-width="2.5" fill="none" stroke-linecap="round" filter="url(#neon)"/></svg>`;
+const SVG_PIXEL = `<svg viewBox="0 0 100 100" shape-rendering="crispEdges"><rect width="100" height="100" fill="#EAF4FF"/><g fill="#5B7FFF"><rect x="30" y="20" width="10" height="10"/><rect x="40" y="20" width="10" height="10"/><rect x="50" y="20" width="10" height="10"/><rect x="60" y="20" width="10" height="10"/><rect x="20" y="30" width="10" height="10"/><rect x="70" y="30" width="10" height="10"/><rect x="20" y="40" width="10" height="10"/><rect x="70" y="40" width="10" height="10"/><rect x="20" y="50" width="10" height="10"/><rect x="70" y="50" width="10" height="10"/><rect x="20" y="60" width="10" height="10"/><rect x="70" y="60" width="10" height="10"/><rect x="30" y="70" width="10" height="10"/><rect x="40" y="70" width="10" height="10"/><rect x="50" y="70" width="10" height="10"/><rect x="60" y="70" width="10" height="10"/></g><rect x="35" y="45" width="8" height="8" fill="#2E2A4A"/><rect x="57" y="45" width="8" height="8" fill="#2E2A4A"/><rect x="40" y="60" width="20" height="8" fill="#2E2A4A"/></svg>`;
+const SVG_STORYBOOK = `<svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="30" fill="#FBEAD2" stroke="#C98B5D" stroke-width="1.5" stroke-dasharray="2 2"/><circle cx="38" cy="48" r="3" fill="#6B4226"/><circle cx="62" cy="48" r="3" fill="#6B4226"/><path d="M40 66 Q50 71 60 66" stroke="#6B4226" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M20 55 Q25 52 20 48" stroke="#C98B5D" stroke-width="1.2" fill="none"/><path d="M80 55 Q75 52 80 48" stroke="#C98B5D" stroke-width="1.2" fill="none"/></svg>`;
+
+const STYLE_OPTIONS = [
+  { value:'귀엽고 단순한 카툰 스타일, 두꺼운 외곽선', art:SVG_CARTOON, swatchBg:'linear-gradient(135deg,#FFF3E0,#FFE2D4)', title:'귀여운 카툰', desc:'동글동글하고 선이 굵은 만화 느낌' },
+  { value:'따뜻한 수채화 느낌, 번지는 색감', art:SVG_WATERCOLOR, swatchBg:'linear-gradient(135deg,#F2FAFF,#EFF8F3)', title:'수채화', desc:'물감이 번지듯 부드럽고 포근한 느낌' },
+  { value:'깔끔한 미니멀 라인아트, 가는 선 위주', art:SVG_LINEART, swatchBg:'#FAFAFC', title:'미니멀 라인아트', desc:'색은 거의 없이 가는 선으로만 그린 느낌' },
+  { value:'3D 픽사 애니메이션 스타일, 입체적인 느낌', art:SVG_3D, swatchBg:'linear-gradient(135deg,#F0F2FF,#E4E8FF)', title:'3D 애니메이션', desc:'픽사 영화처럼 통통하고 입체적인 느낌' },
+  { value:'세련된 플랫 디자인, 로고처럼 깔끔하게', art:SVG_FLAT, swatchBg:'linear-gradient(135deg,#EAFBF7,#DEF5EE)', title:'플랫 디자인', desc:'그림자 없이 납작하고 깔끔한 로고 느낌' },
+  { value:'귀여운 스티커 스타일, 두꺼운 흰색 테두리', art:SVG_STICKER, swatchBg:'linear-gradient(135deg,#FFF0F5,#FFE4EC)', title:'스티커 스타일', desc:'다이컷 스티커처럼 흰 테두리가 둘러진 느낌' },
+  { value:'부드러운 클레이(점토) 애니메이션 스타일', art:SVG_CLAY, swatchBg:'linear-gradient(135deg,#FFF3E8,#FAE4CF)', title:'클레이 애니메이션', desc:'말랑한 점토 인형처럼 포근하고 매트한 느낌' },
+  { value:'네온 사이버펑크 스타일, 어두운 배경에 빛나는 선', art:SVG_NEON, swatchBg:'linear-gradient(135deg,#2b1a4a,#1b1033)', title:'네온 사이버펑크', desc:'어두운 배경에 네온 빛이 반짝이는 느낌' },
+  { value:'레트로 픽셀 아트 스타일, 8비트 도트 그래픽', art:SVG_PIXEL, swatchBg:'linear-gradient(135deg,#EAF4FF,#DCEBFF)', title:'픽셀 아트', desc:'옛날 게임처럼 네모 도트로 이루어진 느낌' },
+  { value:'따뜻한 동화책 색연필 일러스트 스타일', art:SVG_STORYBOOK, swatchBg:'linear-gradient(135deg,#FFF6E9,#FBEAD2)', title:'동화책 일러스트', desc:'그림책 속 색연필 그림처럼 포근한 느낌' },
+  { value:'__custom__', emoji:'✏️', swatchBg:'#fff', title:'직접입력', desc:'원하는 스타일을 직접 써 볼게요' },
+];
+
+const MOOD_OPTIONS = [
+  { value:'밝고 따뜻한 파스텔 컬러', colors:['#FFD6E8','#FFF3B0','#C7F0D8'], title:'밝은 파스텔', desc:'분홍·노랑·민트가 섞인 환하고 포근한 색' },
+  { value:'깔끔한 화이트&베이지 톤, 포인트 컬러 1~2가지', colors:['#FFF8F0','#E8D9C5'], title:'심플한 베이지 톤', desc:'카페 감성의 흰색·베이지 위주 차분한 색' },
+  { value:'상큼한 원색 조합', colors:['#FF4D6D','#FFD400','#2EC4B6'], title:'상큼한 원색', desc:'빨강·노랑·청록 등 진하고 선명한 색' },
+  { value:'차분한 파스텔 블루&그린 톤', colors:['#AEE2E8','#CDEAC0'], title:'차분한 블루그린', desc:'하늘색·연두색이 섞인 잔잔하고 편안한 색' },
+  { value:'진한 비비드 네온 컬러 조합', colors:['#FF2E92','#7F5AF0','#00F0FF'], title:'비비드 네온', desc:'핑크·보라·시안이 강렬하게 빛나는 색' },
+  { value:'고급스러운 모노톤 블랙&화이트, 무채색 위주', colors:['#2b2b2b','#f5f5f5'], title:'모노톤 블랙&화이트', desc:'검정·흰색·회색만 쓰는 깔끔하고 고급스러운 톤' },
+  { value:'자연스러운 어스톤 브라운, 우드톤 컬러', colors:['#D8B384','#8B5E34'], title:'어스톤 브라운', desc:'나무색·흙색이 섞인 자연스럽고 차분한 톤' },
+  { value:'청량한 바다 블루 톤', colors:['#4FACFE','#00F2FE'], title:'바다 블루 톤', desc:'시원한 하늘색·바다색이 섞인 청량한 색' },
+  { value:'빈티지 세피아 톤, 레트로 감성', colors:['#C9A66B','#6B4226'], title:'빈티지 세피아', desc:'옛날 사진처럼 갈색빛이 도는 레트로 색' },
+  { value:'__custom__', emoji:'✏️', swatchBg:'#fff', title:'직접입력', desc:'원하는 색감·분위기를 직접 써 볼게요' },
+];
+
+function tpGoto(step) {
+  document.querySelectorAll('.tp-step').forEach(el => el.classList.toggle('show', Number(el.dataset.step) === step));
+  document.querySelectorAll('.tp-progress .dot').forEach(el => {
+    const n = Number(el.dataset.step);
+    el.classList.toggle('active', n === step);
+    el.classList.toggle('done', n < step);
+  });
+  document.querySelectorAll('.tp-progress .bar').forEach((el, i) => el.classList.toggle('done', (i + 1) < step));
+  tpCurrentStep = step;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+let tpSubjectNudged = false;
+
+function tpValidateSubjectAndGoto(step) {
+  const input = document.getElementById('subjectInput');
+  const subject = tpComposeParts().combined;
+  if (!subject) { tpShowToast('머그컵에 그릴 그림을 입력하거나 골라주세요!'); input.focus(); return; }
+  const isDetailed = subject.includes(',') || subject.length >= 8;
+  if (!isDetailed && !tpSubjectNudged) {
+    tpSubjectNudged = true;
+    const msg = '조금 더 자세히 적어볼까요? 어떤 모습인지, 어디에 있는지도 함께 골라보면 더 멋진 그림이 나와요!';
+    tpShowToast(msg);
+    tpSpeak(msg);
+    return;
+  }
+  tpGoto(step);
+}
+
+const PLACE_ITEMS = {
+  '유아': [
+    {emoji:'🌈', label:'무지개 위'}, {emoji:'☁️', label:'구름 위'}, {emoji:'🌸', label:'꽃밭에서'}, {emoji:'🪐', label:'우주에서'}, {emoji:'🛝', label:'놀이터에서'},
+    {emoji:'🌊', label:'바닷속에서'}, {emoji:'🏠', label:'집 안에서'}, {emoji:'🎪', label:'놀이공원에서'}, {emoji:'🏞️', label:'공원에서'}, {emoji:'🦕', label:'공룡의 숲에서'},
+    {emoji:'🏰', label:'성 안에서'}, {emoji:'🚂', label:'기차 안에서'}, {emoji:'🍭', label:'사탕 나라에서'}, {emoji:'🌙', label:'달나라에서'}, {emoji:'🧸', label:'인형의 방에서'},
+  ],
+  '초등': [
+    {emoji:'🏫', label:'학교 운동장에서'}, {emoji:'🪐', label:'우주 공간에서'}, {emoji:'🌊', label:'바닷속에서'}, {emoji:'🌲', label:'숲속에서'}, {emoji:'🎡', label:'놀이공원에서'},
+    {emoji:'🌙', label:'밤하늘 아래에서'}, {emoji:'⚽', label:'운동장에서'}, {emoji:'🏕️', label:'캠핑장에서'}, {emoji:'🏖️', label:'해변에서'}, {emoji:'🏙️', label:'도시에서'},
+    {emoji:'🏞️', label:'산속에서'}, {emoji:'🎪', label:'서커스장에서'}, {emoji:'🏯', label:'옛날 성에서'}, {emoji:'🚀', label:'우주 정거장에서'}, {emoji:'🏟️', label:'경기장에서'},
+  ],
+  '중고등': [
+    {emoji:'🌃', label:'도시의 밤거리에서'}, {emoji:'🏖️', label:'바닷가에서'}, {emoji:'💡', label:'네온사인 거리에서'}, {emoji:'🛋️', label:'조용한 방에서'}, {emoji:'☁️', label:'하늘 위에서'},
+    {emoji:'🎤', label:'콘서트장에서'}, {emoji:'🚉', label:'기차역에서'}, {emoji:'📚', label:'도서관에서'}, {emoji:'🏙️', label:'옥상에서'}, {emoji:'🌌', label:'은하수 아래에서'},
+    {emoji:'🏚️', label:'골목길에서'}, {emoji:'🛹', label:'스케이트파크에서'}, {emoji:'🏫', label:'교실에서'}, {emoji:'🌧️', label:'비 오는 거리에서'}, {emoji:'🕹️', label:'오락실에서'},
+  ],
+  '대학일반': [
+    {emoji:'⬜', label:'미니멀한 배경에'}, {emoji:'🏞️', label:'자연 속 풍경에'}, {emoji:'☕', label:'카페 공간에'}, {emoji:'🌃', label:'도시 야경 속에'}, {emoji:'⬛', label:'잔잔한 여백 위에'},
+    {emoji:'💻', label:'사무실 책상 위에'}, {emoji:'✈️', label:'공항·여행지에서'}, {emoji:'🏡', label:'집 거실에서'}, {emoji:'🏖️', label:'휴양지에서'}, {emoji:'🌲', label:'산책로에서'},
+    {emoji:'🏔️', label:'산 정상에서'}, {emoji:'🚗', label:'자동차 안에서'}, {emoji:'🧳', label:'여행 가방 위에'}, {emoji:'🍷', label:'와인바에서'}, {emoji:'📚', label:'서재에서'},
+  ],
+};
+const ACTION_ITEMS = {
+  '유아': [
+    {emoji:'🏃', label:'뛰어노는'}, {emoji:'😴', label:'잠자는'}, {emoji:'😊', label:'웃고 있는'}, {emoji:'🍚', label:'밥 먹는'}, {emoji:'💃', label:'춤추는'},
+    {emoji:'👋', label:'손을 흔드는'}, {emoji:'🎨', label:'그림 그리는'}, {emoji:'🤗', label:'안아주는'}, {emoji:'🎵', label:'노래하는'}, {emoji:'🛁', label:'목욕하는'},
+    {emoji:'📖', label:'책 읽는'}, {emoji:'🧩', label:'퍼즐 맞추는'}, {emoji:'🪁', label:'연 날리는'}, {emoji:'🎁', label:'선물 주는'}, {emoji:'😋', label:'간식 먹는'},
+  ],
+  '초등': [
+    {emoji:'🏃', label:'신나게 뛰어노는'}, {emoji:'🤸', label:'멋지게 점프하는'}, {emoji:'😄', label:'활짝 웃는'}, {emoji:'🎸', label:'악기를 연주하는'}, {emoji:'🙌', label:'하이파이브 하는'},
+    {emoji:'⚽', label:'공을 차는'}, {emoji:'📖', label:'책을 읽는'}, {emoji:'🎤', label:'노래 부르는'}, {emoji:'🚴', label:'자전거를 타는'}, {emoji:'🎨', label:'그림을 그리는'},
+    {emoji:'🏊', label:'수영하는'}, {emoji:'🎯', label:'목표를 맞히는'}, {emoji:'🤝', label:'친구와 손잡는'}, {emoji:'🧗', label:'암벽을 오르는'}, {emoji:'🎉', label:'축하하는'},
+  ],
+  '중고등': [
+    {emoji:'😌', label:'여유롭게 쉬고 있는'}, {emoji:'💨', label:'역동적으로 움직이는'}, {emoji:'👀', label:'무언가를 바라보는'}, {emoji:'✨', label:'은은하게 빛나는'}, {emoji:'🧑‍🤝‍🧑', label:'친구와 함께 있는'},
+    {emoji:'💃', label:'춤을 추는'}, {emoji:'🎧', label:'음악을 듣는'}, {emoji:'📸', label:'사진을 찍는'}, {emoji:'🚶', label:'거리를 걷는'}, {emoji:'🖊️', label:'글을 쓰는'},
+    {emoji:'🎮', label:'게임을 하는'}, {emoji:'🛹', label:'보드를 타는'}, {emoji:'😎', label:'포즈를 취하는'}, {emoji:'🌙', label:'밤을 즐기는'}, {emoji:'🤘', label:'자유로움을 느끼는'},
+  ],
+  '대학일반': [
+    {emoji:'🧘', label:'차분하게 머무는'}, {emoji:'✨', label:'은은하게 빛나는'}, {emoji:'🖼️', label:'자연스럽게 놓여있는'}, {emoji:'🌀', label:'역동적인 구도의'}, {emoji:'☕', label:'커피를 마시는'},
+    {emoji:'📖', label:'책을 보는'}, {emoji:'🚶', label:'산책하는'}, {emoji:'😌', label:'여유를 즐기는'}, {emoji:'💼', label:'일에 집중하는'}, {emoji:'🧑‍💻', label:'작업하는'},
+    {emoji:'🍷', label:'와인을 즐기는'}, {emoji:'🌇', label:'노을을 바라보는'}, {emoji:'🎧', label:'음악을 감상하는'}, {emoji:'🤝', label:'미팅을 하는'}, {emoji:'🧳', label:'여행을 떠나는'},
+  ],
+};
+
+let tpPlaceChosen = [];
+let tpActionChosen = [];
+
+function tpAppendSubject(text) {
+  const input = document.getElementById('subjectInput');
+  const current = input.value.trim();
+  if (!current) { input.value = text; }
+  else if (!current.toLowerCase().includes(text.toLowerCase())) { input.value = current + ', ' + text; }
+  tpUpdateSubjectPreview();
+}
+
+function tpTogglePart(arr, text) {
+  const lower = text.toLowerCase();
+  if (!arr.some(v => v.toLowerCase().includes(lower))) arr.push(text);
+}
+
+function tpComposeParts() {
+  const placeCustom = (document.getElementById('placeCustom') || {}).value || '';
+  const actionCustom = (document.getElementById('actionCustom') || {}).value || '';
+  const place = [...tpPlaceChosen, placeCustom.trim()].filter(Boolean).join(', ');
+  const subject = (document.getElementById('subjectInput').value || '').trim();
+  const action = [...tpActionChosen, actionCustom.trim()].filter(Boolean).join(', ');
+  const combined = [place, subject, action].filter(Boolean).join(', ');
+  return { place, subject, action, combined };
+}
+
+function tpUpdateSubjectPreview() {
+  const preview = document.getElementById('tpSubjectPreview');
+  if (!preview) return;
+  preview.textContent = tpComposeParts().combined;
+}
+
+function tpMakeTile(item, kind) {
+  const tile = document.createElement('button');
+  tile.type = 'button';
+  tile.className = 'tp-example-tile';
+  tile.innerHTML = `<span class="emoji">${item.emoji}</span><span class="label">${item.label}</span>`;
+  tile.addEventListener('click', () => {
+    if (kind === 'place') tpTogglePart(tpPlaceChosen, item.label);
+    else if (kind === 'action') tpTogglePart(tpActionChosen, item.label);
+    else tpAppendSubject(item.label);
+    tpUpdateSubjectPreview();
+    tpSpeak(item.label);
+  });
+  return tile;
+}
+
+function tpRenderPlaceTiles() {
+  const wrap = document.getElementById('placeTiles');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  (PLACE_ITEMS[tpAudience] || []).forEach(item => wrap.appendChild(tpMakeTile(item, 'place')));
+}
+
+function tpRenderActionTiles() {
+  const wrap = document.getElementById('actionTiles');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  (ACTION_ITEMS[tpAudience] || []).forEach(item => wrap.appendChild(tpMakeTile(item, 'action')));
+}
+
+let tpCurrentCategory = null;
+
+function tpAvailableCategories() {
+  const items = SUBJECT_ITEMS[tpAudience] || {};
+  return CATEGORIES.filter(cat => (items[cat.key] || []).length > 0);
+}
+
+function tpRenderCategories() {
+  const wrap = document.getElementById('categoryChips');
+  if (!wrap) return;
+  const cats = tpAvailableCategories();
+  if (!cats.find(c => c.key === tpCurrentCategory)) {
+    tpCurrentCategory = cats.length ? cats[0].key : null;
+  }
+  wrap.innerHTML = '';
+  cats.forEach(cat => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'tp-category-chip' + (cat.key === tpCurrentCategory ? ' active' : '');
+    chip.innerHTML = `<span class="emoji">${cat.emoji}</span><span>${cat.label}</span>`;
+    chip.addEventListener('click', () => {
+      tpCurrentCategory = cat.key;
+      tpSpeak(cat.label);
+      tpRenderCategories();
+      tpRenderQuickSubjects();
+    });
+    wrap.appendChild(chip);
+  });
+}
+
+function tpRenderQuickSubjects() {
+  const wrap = document.getElementById('quickSubjects');
+  wrap.innerHTML = '';
+  const items = (SUBJECT_ITEMS[tpAudience] || {})[tpCurrentCategory] || [];
+  items.forEach(item => wrap.appendChild(tpMakeTile(item, 'subject')));
+}
+
+function tpRenderStep2Content() {
+  tpRenderCategories();
+  tpRenderQuickSubjects();
+  tpRenderPlaceTiles();
+  tpRenderActionTiles();
+}
+
+function tpRenderVisualGroup(containerId, options, currentValue, onSelect, customWrapId, customInputId) {
+  const wrap = document.getElementById(containerId);
+  wrap.innerHTML = '';
+  options.forEach(opt => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'tp-visual-card' + (opt.value === currentValue ? ' active' : '');
+    card.dataset.value = opt.value;
+    const swatchInner = opt.art ? opt.art : (opt.emoji || '');
+    const swatchBg = opt.colors ? `linear-gradient(135deg,${opt.colors.join(',')})` : opt.swatchBg;
+    card.innerHTML = `<div class="swatch" style="background:${swatchBg}">${swatchInner}</div>
+      <div class="cap"><span class="t">${opt.title}</span><span class="d">${opt.desc}</span></div>`;
+    card.addEventListener('click', () => {
+      wrap.querySelectorAll('.tp-visual-card').forEach(c => c.classList.remove('active'));
+      card.classList.add('active');
+      if (opt.value === '__custom__' && customWrapId) {
+        document.getElementById(customWrapId).classList.add('show');
+        document.getElementById(customInputId).focus();
+      } else {
+        if (customWrapId) document.getElementById(customWrapId).classList.remove('show');
+        onSelect(opt.value);
+        tpSpeak(opt.title + (opt.desc ? ('. ' + opt.desc) : ''));
+      }
+    });
+    wrap.appendChild(card);
+  });
+}
+
+function tpSetupChoice(containerId, onSelect, itemClass) {
+  const cls = itemClass || 'tp-choice-btn';
+  document.querySelectorAll(`#${containerId} .${cls}`).forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll(`#${containerId} .${cls}`).forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      onSelect(btn.dataset.value, btn);
+    });
+  });
+}
+
+tpSetupChoice('audienceBtns', (v, btn) => {
+  tpAudience = v;
+  tpCurrentCategory = null;
+  tpPlaceChosen = [];
+  tpActionChosen = [];
+  tpRenderStep2Content();
+  tpUpdateSubjectPreview();
+  const lb = btn.querySelector('.lb');
+  if (lb) tpSpeak(lb.textContent);
+}, 'tp-audience-card');
+tpRenderStep2Content();
+document.getElementById('subjectInput').addEventListener('input', tpUpdateSubjectPreview);
+['placeCustom', 'actionCustom'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('input', tpUpdateSubjectPreview);
+});
+tpRenderVisualGroup('styleBtns', STYLE_OPTIONS, tpStyle, v => tpStyle = v, 'styleCustomWrap', 'styleCustom');
+tpRenderVisualGroup('moodBtns', MOOD_OPTIONS, tpMood, v => tpMood = v, 'moodCustomWrap', 'moodCustom');
+
+function tpResolveVisual(containerId, fallback, customInputId) {
+  const activeCard = document.querySelector(`#${containerId} .tp-visual-card.active`);
+  if (activeCard && activeCard.dataset.value === '__custom__') {
+    return document.getElementById(customInputId).value.trim();
+  }
+  return activeCard ? activeCard.dataset.value : fallback;
+}
+
+function tpGetActiveOption(containerId, options) {
+  const activeCard = document.querySelector(`#${containerId} .tp-visual-card.active`);
+  if (!activeCard || activeCard.dataset.value === '__custom__') return null;
+  return options.find(o => o.value === activeCard.dataset.value) || null;
+}
+
+/* ---- 음성 입력 (마이크) ---- */
+let tpRecognition = null;
+let tpListening = false;
+function tpStartMic(inputId, btnEl) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { tpShowToast('이 브라우저에서는 음성 입력을 지원하지 않아요. 크롬을 사용해 보세요.'); return; }
+  if (tpListening) {
+    tpRecognition && tpRecognition.stop();
+    return;
+  }
+  const targetInput = document.getElementById(inputId);
+  const defaultTitle = btnEl.title;
+  tpRecognition = new SR();
+  tpRecognition.lang = 'ko-KR';
+  tpRecognition.interimResults = false;
+  tpRecognition.maxAlternatives = 1;
+  tpRecognition.onstart = () => {
+    tpListening = true;
+    btnEl.classList.add('listening');
+    btnEl.title = '🎙️ 듣고 있어요... 말해보세요!';
+  };
+  tpRecognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    targetInput.value = text;
+    tpUpdateSubjectPreview();
+    tpSpeak(`${text} 라고 들었어요.`);
+  };
+  tpRecognition.onerror = () => {
+    tpShowToast('음성을 잘 듣지 못했어요. 다시 눌러서 말해주세요!');
+  };
+  tpRecognition.onend = () => {
+    tpListening = false;
+    btnEl.classList.remove('listening');
+    btnEl.title = defaultTitle;
+  };
+  tpRecognition.start();
+}
+
+/* ---- 읽어주기 (TTS) ---- */
+function tpSpeak(text, btnEl) {
+  if (!window.speechSynthesis) { tpShowToast('이 브라우저에서는 읽어주기를 지원하지 않아요.'); return; }
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ko-KR';
+  u.rate = 0.95;
+  if (btnEl) {
+    u.onstart = () => btnEl.classList.add('speaking');
+    u.onend = () => btnEl.classList.remove('speaking');
+    u.onerror = () => btnEl.classList.remove('speaking');
+  }
+  window.speechSynthesis.speak(u);
+}
+
+/* ---- 미리보기 캔버스 합성 ---- */
+function tpRoundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function tpWrapLines(ctx, text, maxWidth, maxLines) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const test = line ? line + ' ' + word : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+      if (lines.length === maxLines - 1) break;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) lines.length = maxLines;
+  const used = lines.join(' ').length;
+  if (used < text.length && lines.length) {
+    lines[lines.length - 1] = lines[lines.length - 1].replace(/.{0,3}$/, '') + '…';
+  }
+  return lines;
+}
+
+function tpDrawPreview(subject, styleOpt, moodOpt) {
+  const canvas = document.getElementById('tpPreviewCanvas');
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const isDark = moodOpt && (moodOpt.value || '').includes('모노톤 블랙') || (styleOpt && (styleOpt.value || '').includes('네온'));
+  const textColor = isDark ? '#fff' : '#2E2A4A';
+
+  function paintBase() {
+    ctx.clearRect(0, 0, W, H);
+    const colors = (moodOpt && moodOpt.colors) ? moodOpt.colors : ['#FFF6EE', '#F1F0FF'];
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    colors.forEach((c, i) => grad.addColorStop(i / Math.max(colors.length - 1, 1), c));
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(46,42,74,.18)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = grad;
+    tpRoundRect(ctx, 0, 0, W, H, 22);
+    ctx.fill();
+    ctx.restore();
+
+    // 은은한 도트 패턴으로 질감 더하기
+    ctx.save();
+    tpRoundRect(ctx, 0, 0, W, H, 22);
+    ctx.clip();
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.35)';
+    for (let y = 10; y < H; y += 22) {
+      for (let x = (y / 22) % 2 === 0 ? 10 : 22; x < W; x += 22) {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    const mmToPx = W / 200;
+    const safe = 15 * mmToPx;
+    ctx.save();
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.18)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1;
+    tpRoundRect(ctx, safe, safe * 0.35, W - safe * 2, H - safe * 0.7, 10);
+    ctx.stroke();
+    ctx.restore();
+    return safe;
+  }
+
+  function drawIconBadge(x, size) {
+    const r = size / 2;
+    const cx = x + r, cy = H / 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(46,42,74,.2)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.1)' : '#fff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSubjectLines(textX, align, maxWidth) {
+    ctx.fillStyle = textColor;
+    ctx.font = '800 19px "Pretendard","Segoe UI",sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = align;
+    const lines = tpWrapLines(ctx, subject, maxWidth, 3);
+    const lineH = 25;
+    const startY = H / 2 - ((lines.length - 1) * lineH) / 2;
+    lines.forEach((line, i) => ctx.fillText(line, textX, startY + i * lineH));
+  }
+
+  const safe = paintBase();
+
+  if (styleOpt && styleOpt.art) {
+    const img = new Image();
+    img.onload = () => {
+      const size = Math.min(H * 0.6, 104);
+      const iconX = safe + 18;
+      drawIconBadge(iconX, size);
+      const pad = size * 0.16;
+      ctx.drawImage(img, iconX + pad, (H - size) / 2 + pad, size - pad * 2, size - pad * 2);
+      drawSubjectLines(iconX + size + 20, 'left', W - (iconX + size + 20) - safe - 10);
+    };
+    img.onerror = () => drawSubjectLines(W / 2, 'center', W - safe * 2 - 20);
+    const svgSrc = styleOpt.art.includes('xmlns') ? styleOpt.art : styleOpt.art.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgSrc)));
+  } else {
+    drawSubjectLines(W / 2, 'center', W - safe * 2 - 20);
+  }
+}
+
+/* ---- 최근 생성 기록 (localStorage) ---- */
+const TP_HISTORY_KEY = 'mugCupHistory';
+
+function tpSaveHistory(entry) {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(TP_HISTORY_KEY) || '[]'); } catch (e) { list = []; }
+  list.unshift(entry);
+  list = list.slice(0, 8);
+  try { localStorage.setItem(TP_HISTORY_KEY, JSON.stringify(list)); } catch (e) { /* 저장 공간 부족 등은 무시 */ }
+  tpRenderHistory();
+}
+
+function tpGetHistoryList() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(TP_HISTORY_KEY) || '[]'); } catch (e) { list = []; }
+  return list;
+}
+
+function tpRenderHistory() {
+  const openBtn = document.getElementById('tpHistoryOpenBtn');
+  const wrap = document.getElementById('tpHistoryList');
+  if (!wrap || !openBtn) return;
+  const list = tpGetHistoryList();
+  openBtn.classList.toggle('hidden', !list.length);
+  wrap.innerHTML = '';
+  if (!list.length) {
+    wrap.innerHTML = '<p class="tp-history-empty">아직 만든 프롬프트가 없어요.</p>';
+    return;
+  }
+  list.forEach(item => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'tp-history-item';
+    card.title = item.prompt.slice(0, 80) + '...';
+    card.innerHTML = `<span class="h-aud">${item.audience}</span><span class="h-subj">${item.subject}</span>`;
+    card.addEventListener('click', () => { tpLoadHistoryItem(item); tpCloseHistoryModal(); });
+    wrap.appendChild(card);
+  });
+}
+
+function tpOpenHistoryModal() {
+  tpRenderHistory();
+  document.getElementById('tpHistoryModal').classList.remove('hidden');
+}
+
+function tpCloseHistoryModal() {
+  document.getElementById('tpHistoryModal').classList.add('hidden');
+}
+
+function tpLoadHistoryItem(item) {
+  document.getElementById('tpPromptBox').textContent = item.prompt;
+  document.querySelectorAll('.tp-step').forEach(el => el.classList.remove('show'));
+  document.getElementById('tpPromptSection').classList.remove('hidden');
+  const styleOpt = STYLE_OPTIONS.find(o => o.value === item.styleValue) || null;
+  const moodOpt = MOOD_OPTIONS.find(o => o.value === item.moodValue) || null;
+  tpDrawPreview(item.subject, styleOpt, moodOpt);
+  setTimeout(() => document.getElementById('tpPromptSection').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+}
+
+function tpClearHistory() {
+  try { localStorage.removeItem(TP_HISTORY_KEY); } catch (e) { /* no-op */ }
+  tpRenderHistory();
+  tpShowToast('최근 기록을 삭제했어요.');
+}
+
+/* ---- 결과물 제출하기 ---- */
+let tpSubmitImageDataUrl = '';
+
+function tpOpenSubmitModal() {
+  document.getElementById('tpSubmitModal').classList.remove('hidden');
+}
+function tpCloseSubmitModal() {
+  document.getElementById('tpSubmitModal').classList.add('hidden');
+}
+
+function tpSetSubmitImage(dataUrl) {
+  tpSubmitImageDataUrl = dataUrl;
+  document.getElementById('tpSubmitPastePreview').innerHTML = `<img src="${dataUrl}" alt="제출할 이미지">`;
+}
+
+const tpSubmitPasteZone = document.getElementById('tpSubmitPasteZone');
+if (tpSubmitPasteZone) {
+  tpSubmitPasteZone.addEventListener('paste', function(e) {
+    const items = (e.clipboardData || window.clipboardData).items;
+    for (const item of items) {
+      if (item.type.indexOf('image') !== -1) {
+        const blob = item.getAsFile();
+        const reader = new FileReader();
+        reader.onload = evt => tpSetSubmitImage(evt.target.result);
+        reader.readAsDataURL(blob);
+        e.preventDefault();
+        return;
+      }
+    }
+  });
+  tpSubmitPasteZone.addEventListener('click', () => tpSubmitPasteZone.focus());
+}
+
+const tpSubmitFileInput = document.getElementById('tpSubmitFileInput');
+if (tpSubmitFileInput) {
+  tpSubmitFileInput.addEventListener('change', () => {
+    const file = tpSubmitFileInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = evt => tpSetSubmitImage(evt.target.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+function tpSubmitResult() {
+  const statusEl = document.getElementById('tpSubmitStatus');
+  const name = document.getElementById('tpSubmitName').value.trim();
+  const birthdate = document.getElementById('tpSubmitBirthdate').value.trim();
+
+  if (!name) { statusEl.className = 'tp-submit-status err'; statusEl.textContent = '이름을 입력해 주세요.'; document.getElementById('tpSubmitName').focus(); return; }
+  if (!tpSubmitImageDataUrl) { statusEl.className = 'tp-submit-status err'; statusEl.textContent = '결과물 이미지를 붙여넣거나 선택해 주세요.'; return; }
+
+  statusEl.className = 'tp-submit-status'; statusEl.textContent = '제출 중...';
+
+  fetch('{% url "mug_cup_submission_submit" %}', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+    body: JSON.stringify({
+      name, birthdate,
+      audience: tpAudience,
+      subject: tpComposeParts().combined,
+      image: tpSubmitImageDataUrl,
+    }),
+  }).then(r => r.json()).then(res => {
+    if (res.success) {
+      statusEl.className = 'tp-submit-status ok';
+      statusEl.textContent = '🎉 결과물이 제출되었습니다!';
+    } else {
+      statusEl.className = 'tp-submit-status err';
+      statusEl.textContent = res.error || '제출에 실패했습니다.';
+    }
+  }).catch(() => {
+    statusEl.className = 'tp-submit-status err';
+    statusEl.textContent = '제출 중 오류가 발생했습니다.';
+  });
+}
+
+{% if user.is_staff %}
+/* ---- 관리자: 제출 결과물 보기 / 인쇄 ---- */
+function tpOpenGalleryModal() {
+  document.getElementById('tpGalleryModal').classList.remove('hidden');
+  tpRefreshGallery();
+}
+function tpCloseGalleryModal() {
+  document.getElementById('tpGalleryModal').classList.add('hidden');
+}
+
+function tpRefreshGallery() {
+  const body = document.getElementById('tpGalleryBody');
+  body.innerHTML = '불러오는 중...';
+  fetch('{% url "mug_cup_submission_list" %}').then(r => r.json()).then(res => {
+    if (!res.success || !res.items.length) {
+      body.innerHTML = '<div class="tp-list-empty">제출된 결과물이 없습니다.</div>';
+      return;
+    }
+    body.innerHTML = res.items.map(item => `
+      <div class="tp-list-row" data-id="${item.id}">
+        <input type="checkbox" class="tp-gallery-check" value="${item.image_url}">
+        ${item.image_url ? `<img class="tp-list-thumb" src="${item.image_url}" onclick="window.open('${item.image_url}','_blank')">` : ''}
+        <div class="tp-list-info">
+          <b>${item.name}</b>
+          <div class="meta">대상: ${item.audience || '-'} ${item.birthdate ? '· 생년월일: ' + item.birthdate : ''}</div>
+          <div class="meta">${item.created_at}</div>
+        </div>
+        <button type="button" class="tp-list-del" onclick="tpDeleteSubmission(${item.id})">삭제</button>
+      </div>
+    `).join('');
+  }).catch(() => { body.innerHTML = '<div class="tp-list-empty">목록을 불러오지 못했습니다.</div>'; });
+}
+
+function tpToggleAllGallery(checked) {
+  document.querySelectorAll('.tp-gallery-check').forEach(cb => { cb.checked = checked; });
+}
+
+function tpDeleteSubmission(id) {
+  if (!confirm('이 제출 항목을 삭제할까요? 되돌릴 수 없습니다.')) return;
+  fetch(`/tools/mug-cup-maker/${id}/delete/`, {
+    method: 'POST',
+    headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+  }).then(r => r.json()).then(res => {
+    if (res.success) tpRefreshGallery();
+    else alert('삭제에 실패했습니다.');
+  }).catch(() => alert('삭제 중 오류가 발생했습니다.'));
+}
+
+function tpPrintSelected() {
+  const urls = Array.from(document.querySelectorAll('.tp-gallery-check:checked')).map(cb => cb.value);
+  if (!urls.length) { alert('인쇄할 결과물을 선택해 주세요.'); return; }
+
+  const printArea = document.getElementById('tpPrintArea');
+  let html = '';
+  for (let i = 0; i < urls.length; i += 3) {
+    const chunk = urls.slice(i, i + 3);
+    html += `<div class="tp-print-page">${chunk.map(u => `<div class="tp-print-slot"><img src="${u}"></div>`).join('')}</div>`;
+  }
+  printArea.innerHTML = html;
+  setTimeout(() => window.print(), 100);
+}
+{% endif %}
+
+function tpGenerate() {
+  const subject = tpComposeParts().combined;
+  if (!subject) { tpShowToast('머그컵에 그릴 그림을 입력해 주세요!'); tpGoto(2); return; }
+
+  const style = tpResolveVisual('styleBtns', tpStyle, 'styleCustom');
+  const mood = tpResolveVisual('moodBtns', tpMood, 'moodCustom');
+
+  const sizeLine = '머그컵 랩어라운드(wrap-around) 인쇄용 디자인 — 가로 200mm × 세로 90mm (약 2.2:1 가로형 비율), 배경은 흰색 또는 투명, 중요한 그림/글자는 좌우 끝에서 15mm 이상 안쪽에 배치(이음새에서 잘리지 않도록), 고해상도.';
+
+  let prompt;
+  if (tpAudience === '유아') {
+    prompt =
+`아래 내용으로 머그컵에 인쇄할 그림(이미지)을 하나 만들어줘.
+
+- 그릴 대상: ${subject}
+- 그림 스타일: ${style}
+- 색감/분위기: ${mood}
+- ${sizeLine}
+
+아주 어린 아이가 보기에도 귀엽고 단순하고 밝은 느낌으로 그려줘. 작은 디테일보다는 크고 또렷한 모양 위주로, 무섭거나 이상한 느낌은 절대 넣지 말아줘. 글자는 넣지 말아줘.
+(English) Create a simple, cute, bright mug wrap-around print design (200mm x 90mm) of "${subject}", in a ${style} style, with ${mood}. Kid-friendly, no scary elements, no text, keep important shapes at least 15mm away from the left/right edges.`;
+  } else if (tpAudience === '초등') {
+    prompt =
+`아래 조건에 맞는 머그컵 인쇄용 이미지를 생성해줘.
+
+- 주제/대상: ${subject}
+- 스타일: ${style}
+- 색감/분위기: ${mood}
+- ${sizeLine}
+
+초등학생이 좋아할 만큼 밝고 친근한 느낌으로, 전체적으로 통일감 있는 구도로 그려줘. 원한다면 짧고 밝은 문구(예: 이름이나 응원 문구)도 함께 디자인에 넣어도 좋아.
+(English version) Generate a mug wrap print design of "${subject}" in ${style}, with ${mood}, friendly and colorful composition suitable for elementary school students, keep key elements away from the left/right seam edges.`;
+  } else if (tpAudience === '중고등') {
+    prompt =
+`다음 조건을 반영한 머그컵 인쇄용 디자인 프롬프트로 만들어줘.
+
+- Subject: ${subject}
+- Art style: ${style}
+- Mood & color: ${mood}
+- ${sizeLine}
+- 구도: 한쪽에 메인 그림을 배치하고, 반대쪽에는 패턴/여백으로 균형을 맞추는 구도도 고려해줘.
+
+중고등학생이 직접 쓰거나 선물하기 좋은, 개성 있고 센스있는 느낌으로 상세하게 묘사해줘.
+(English version) Create a detailed mug wrap-around print design of "${subject}" in ${style}, with ${mood}, stylish composition balancing a main illustration with negative space, 200mm x 90mm print area, keep critical content away from the seam edges.`;
+  } else {
+    prompt =
+`다음 조건을 모두 반영한 고품질 머그컵 인쇄용(wrap-around print) 이미지 생성 프롬프트로 만들어줘.
+
+- Subject: ${subject}
+- Art style / brand tone: ${style}
+- Mood & color palette: ${mood}
+- Print spec: 200mm(width) x 90mm(height) wrap-around mug print area, approx 2.2:1 landscape ratio, background white or transparent, keep key content at least 15mm from left/right edges so nothing is lost at the handle seam, high resolution (print-ready, 300dpi feel).
+- 추가로 고려할 것: 전체적인 구도 균형, 타이포그래피(필요 시 영문/한글 문구), 미니멀하면서도 세련된 브랜드 굿즈 느낌.
+
+위 요소들을 종합해서 상세한 한국어 프롬프트 1개와 영어 프롬프트(English version) 1개를 각각 코드블록(\`\`\`)으로 감싸서 작성해줘.
+영어 프롬프트에는 실제 Midjourney/DALL·E 스타일에서 흔히 쓰이는 키워드 조합(예: flat design, clean vector style, product mockup ready, high detail)도 적절히 섞어줘.
+단, 실존 인물·유명인·저작권 캐릭터 이름은 쓰지 말고 일반적인 표현으로 순화해줘.`;
+  }
+
+  document.getElementById('tpPromptBox').textContent = prompt;
+  document.querySelectorAll('.tp-step').forEach(el => el.classList.remove('show'));
+  const section = document.getElementById('tpPromptSection');
+  section.classList.remove('hidden');
+  setTimeout(() => section.scrollIntoView({ behavior:'smooth', block:'start' }), 50);
+
+  const styleOpt = tpGetActiveOption('styleBtns', STYLE_OPTIONS);
+  const moodOpt = tpGetActiveOption('moodBtns', MOOD_OPTIONS);
+  tpDrawPreview(subject, styleOpt, moodOpt);
+  tpSaveHistory({ ts: Date.now(), audience: tpAudience, subject, styleValue: style, moodValue: mood, prompt });
+}
+
+function tpRestart() {
+  document.getElementById('tpPromptSection').classList.add('hidden');
+  document.getElementById('subjectInput').value = '';
+  tpSubjectNudged = false;
+  tpCurrentCategory = null;
+  tpPlaceChosen = [];
+  tpActionChosen = [];
+  ['placeCustom', 'actionCustom'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  tpRenderStep2Content();
+  tpUpdateSubjectPreview();
+  tpGoto(1);
+}
+
+function tpCopyPrompt() {
+  const text = document.getElementById('tpPromptBox').textContent;
+  navigator.clipboard.writeText(text).catch(() => {
+    const t = document.createElement('textarea');
+    t.value = text; document.body.appendChild(t); t.select();
+    document.execCommand('copy'); document.body.removeChild(t);
+  });
+  tpShowToast('프롬프트 복사 완료! 이미지 생성 AI에 붙여넣어 보세요 ☕');
+}
+
+function tpShowToast(msg) {
+  const el = document.getElementById('tpToast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+tpRenderHistory();
+</script>
+{% endblock %}

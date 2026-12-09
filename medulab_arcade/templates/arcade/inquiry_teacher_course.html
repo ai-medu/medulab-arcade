@@ -1,0 +1,95 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}{{ course.label }} - 교과연계탐구 선생님 화면{% endblock %}
+
+{% block extra_css %}
+{% include 'arcade/_inquiry_pages_css.html' %}
+<style>
+  .iq-table-wrap { overflow-x:auto; }
+  .iq-table { width:100%; border-collapse:collapse; font-size:14px; white-space:nowrap; }
+  .iq-table th, .iq-table td { padding:9px 10px; border-bottom:1px solid #eeecf8; text-align:left; }
+  .iq-table th { font-size:12.5px; color:#8a84a8; }
+  .iq-table a { font-weight:800; color:#4B2E9A; }
+  .iq-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#cfccdc; margin-right:6px; }
+  .iq-dot.on { background:#2fbf71; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="iq-wrap">
+  <h1>{{ course.label }}</h1>
+  <p class="iq-sub">학생 입장 주소 <b>{{ entry_url }}</b>{% if not course.is_open %}<br><b>지금은 입장 마감 상태예요.</b>{% endif %}</p>
+
+  <div class="iq-card">
+    <div class="iq-actions">
+      <span class="iq-note" id="iqSummary" style="margin:0;" role="status">불러오는 중…</span>
+      <form method="post" action="{% url 'inquiry_students_clear' course.pk %}" id="iqClear" hidden
+            onsubmit="return confirm('이 반 학생 자료와 그림을 모두 지울까요? 되돌릴 수 없어요.');">
+        {% csrf_token %}
+        <button type="submit" class="iq-btn danger">🗑️ 학생 자료 모두 삭제</button>
+      </form>
+    </div>
+    <div class="iq-table-wrap">
+      <table class="iq-table">
+        <thead><tr><th>접속</th><th>번호</th><th>이름</th><th>활동지 단계</th><th>활동지 작성 칸</th><th>보고서 작성 칸</th><th>PPT 이미지</th></tr></thead>
+        <tbody id="iqRows"></tbody>
+      </table>
+    </div>
+    <p class="iq-note">10초마다 새로 고쳐져요. 이름을 누르면 활동지·탐구보고서·PPT 이미지를 볼 수 있어요.</p>
+  </div>
+
+  <div class="iq-links">
+    <a href="{% url 'inquiry_teacher' %}">← 수업 목록</a>
+    <a href="{% url 'subject_inquiry' %}?solo=1">📝 활동지·탐구보고서·발표자료 보기</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const IQ_STATUS_URL = '{% url "inquiry_course_status" course.pk %}';
+const IQ_STUDENT_URL = '{% url "inquiry_student_page" 0 %}';
+
+function iqEl(tag, text, parent) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+function iqRender(students) {
+  document.getElementById('iqSummary').textContent = students.length
+    ? `${students.length}명 중 ${students.filter(s => s.online).length}명 접속 중` : '아직 입장한 학생이 없어요.';
+  document.getElementById('iqClear').hidden = !students.length;
+
+  const rows = document.getElementById('iqRows');
+  rows.textContent = '';
+  students.forEach(s => {
+    const tr = iqEl('tr', '', rows);
+    const state = iqEl('td', '', tr);
+    iqEl('span', '', state).className = 'iq-dot' + (s.online ? ' on' : '');
+    state.append(s.online ? '접속' : '-');
+    iqEl('td', `${s.number}번`, tr);
+    const link = iqEl('a', s.name, iqEl('td', '', tr));
+    link.href = IQ_STUDENT_URL.replace('/0/', `/${s.id}/`);
+    iqEl('td', `${s.step} / 8`, tr);
+    iqEl('td', s.sheet, tr);
+    iqEl('td', s.report, tr);
+    iqEl('td', `${s.slides}장`, tr);
+  });
+}
+
+async function iqLoad() {
+  try {
+    const res = await fetch(IQ_STATUS_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    iqRender((await res.json()).students);
+  } catch (e) {
+    document.getElementById('iqSummary').textContent = '목록을 불러오지 못했어요. 새로고침해 주세요.';
+  }
+}
+
+iqLoad();
+setInterval(() => { if (!document.hidden) iqLoad(); }, 10000);
+</script>
+{% endblock %}

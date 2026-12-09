@@ -1,0 +1,199 @@
+{% comment %}
+로봇 수업의 과학 개념 게임 (공통 틀). <div id="rbGame" data-game="이름"> 안에 그린다.
+게임은 _robot_games_lv1.html · _robot_games_lv2.html 에서 RG('이름', {...}) 로 등록하며, 이름은 수업 데이터의 play.id 와 같다.
+게임 하나: { stages: [3개 단계의 목표 글], tips: [단계를 깬 뒤 보여 주는 과학 설명], make(api, 단계번호) → { step(dt), draw(), down(x,y), move(x,y), up(x,y) } }
+{% endcomment %}
+{% verbatim %}
+<style>
+    .rg { border: 2px dashed #f59e0b; }
+    .rg-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+    .rg-tools { display: flex; gap: 8px; }
+    .rg-tool { font-size: 14px; font-weight: 800; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); cursor: pointer; }
+    .rg-wrap { position: relative; max-width: 760px; margin: 12px auto 0; user-select: none; -webkit-user-select: none; }
+    .rg-wrap:focus { outline: 3px solid #93c5fd; outline-offset: 3px; border-radius: 18px; }
+    .rg-canvas { width: 100%; display: block; border-radius: 16px; background: #e0f2fe; touch-action: none; }
+    .rg-over { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; text-align: center; padding: 14px; border-radius: 16px; background: rgba(15, 23, 42, .78); color: #fff; overflow: auto; }
+    .rg-over[hidden] { display: none; }
+    .rg-over h3 { margin: 0; font-size: 26px; color: #fff; line-height: 1.4; }
+    .rg-over div { font-size: 18px; line-height: 1.7; max-width: 560px; }
+    .rg-over .stars { font-size: 40px; line-height: 1.1; }
+    .rg-over .tip { background: rgba(250, 204, 21, .2); border-radius: 12px; padding: 8px 14px; font-size: 17px; }
+    .rg-btn { font-size: 19px; font-weight: 800; padding: 11px 18px; border-radius: 14px; border: 2px solid #93c5fd; background: #eff6ff; color: #1e3a8a; cursor: pointer; touch-action: none; }
+    .rg-btn.on, .rg-btn.go { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .rg-btn:active { transform: scale(.95); }
+    .rg-pad { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 12px; min-height: 8px; }
+    .rg-pad label { display: flex; gap: 10px; align-items: center; font-weight: 800; font-size: 17px; width: min(520px, 100%); justify-content: center; }
+    .rg-pad input[type=range] { flex: 1; height: 34px; min-width: 120px; }
+    .rg-msg { text-align: center; font-size: 19px; font-weight: 800; min-height: 32px; margin-top: 8px; line-height: 1.6; }
+    .rg-msg.good { color: #059669; } .rg-msg.bad { color: #dc2626; }
+    @media (max-width: 640px) { .rg-over h3 { font-size: 18px; } .rg-over div { font-size: 14px; line-height: 1.55; } .rg-over .stars { font-size: 26px; } .rg-over .tip { font-size: 13px; } .rg-btn { font-size: 17px; padding: 10px 14px; } }
+</style>
+<script>
+(function () {
+    var W = 720, H = 440, games = {};
+    window.RG = function (id, def) { games[id] = def; };
+
+    function make(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+
+    function setup(box) {
+        var def = games[box.dataset.game];
+        if (!def) { box.hidden = true; return; }
+        var stage = box.querySelector('.rg-stage'), msg = box.querySelector('.rg-msg'), scoreEl = box.querySelector('.rg-score');
+        var wrap = make('div', 'rg-wrap'), canvas = make('canvas', 'rg-canvas'), over = make('div', 'rg-over'), pad = make('div', 'rg-pad');
+        canvas.width = W; canvas.height = H; wrap.tabIndex = 0; wrap.appendChild(canvas); wrap.appendChild(over);
+        stage.innerHTML = ''; stage.appendChild(wrap); stage.appendChild(pad);
+        var g = canvas.getContext('2d');
+        var level = 0, game = null, phase = 'ready', lives = 3, points = 0, best = 0, mute = false, audio = null;
+        var parts = [], floats = [], timers = [], keys = {}, held = {}, keyMap = {}, last = null, shake = 0, hud = '';
+        var storeKey = 'rg-best-' + box.dataset.game;
+        try { best = Number(localStorage.getItem(storeKey)) || 0; } catch (e) { /* 저장이 막힌 브라우저 */ }
+
+        function tone(freq, dur, delay, type, vol) {
+            if (mute) return;
+            try {
+                audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+                var o = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + (delay || 0);
+                o.type = type || 'sine'; o.frequency.value = freq;
+                gain.gain.setValueAtTime(vol || 0.16, t); gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+                o.connect(gain); gain.connect(audio.destination); o.start(t); o.stop(t + dur + 0.02);
+            } catch (e) { /* 소리를 낼 수 없는 기기 */ }
+        }
+        var SFX = {
+            good: function () { tone(660, 0.12); tone(880, 0.18, 0.09); },
+            bad: function () { tone(180, 0.28, 0, 'sawtooth', 0.12); },
+            pop: function () { tone(520, 0.08, 0, 'square', 0.09); },
+            shoot: function () { tone(300, 0.1, 0, 'triangle'); tone(180, 0.15, 0.06, 'triangle'); },
+            clap: function () { tone(520, 0.14, 0, 'square', 0.14); },
+            win: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.22, i * 0.12); }); }
+        };
+
+        var api = {
+            W: W, H: H, g: g,
+            rnd: function (a, b) { return a + Math.random() * (b - a); },
+            pick: function (a) { return a[Math.floor(Math.random() * a.length)]; },
+            shuffle: function (a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; },
+            clamp: function (v, a, b) { return Math.max(a, Math.min(b, v)); },
+            clear: function (top, bottom) { var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, top || '#bae6fd'); gr.addColorStop(1, bottom || '#f0f9ff'); g.fillStyle = gr; g.fillRect(0, 0, W, H); },
+            rect: function (x, y, w, h, color, r) {
+                r = Math.max(0, Math.min(r || 0, w / 2, h / 2)); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fillStyle = color; g.fill();
+            },
+            circle: function (x, y, r, color, line, lw) { g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); if (color) { g.fillStyle = color; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = lw || 3; g.stroke(); } },
+            line: function (pts, color, w, dash) { g.beginPath(); pts.forEach(function (p, i) { g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.strokeStyle = color; g.lineWidth = w || 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]); },
+            text: function (t, x, y, size, color, align) { var shown = canvas.clientWidth || W, zoom = Math.max(1, Math.min(1.45, 560 / shown));   // 작은 화면에서는 글자를 키운다
+                g.font = '800 ' + Math.round((size || 18) * zoom) + 'px "Noto Sans KR", sans-serif'; g.fillStyle = color || '#0f172a'; g.textAlign = align || 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y); },
+            emoji: function (e, x, y, size, rot, flip) { g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (flip) g.scale(-1, 1); g.font = (size || 32) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(e, 0, 0); g.restore(); },
+            bar: function (x, y, w, h, ratio, color, label) { api.rect(x, y, w, h, 'rgba(255,255,255,.85)', h / 2); api.rect(x, y, Math.max(0, Math.min(1, ratio)) * w, h, color, h / 2); if (label) api.text(label, x + w / 2, y + h / 2, h - 4); },
+            sfx: function (n) { if (SFX[n]) SFX[n](); },
+            tone: tone,
+            burst: function (x, y, color, n) { for (var i = 0; i < (n || 18); i++) { var a = Math.random() * 6.28, v = 40 + Math.random() * 190; parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t: 0.5 + Math.random() * 0.5, c: color || api.pick(['#f59e0b', '#ef4444', '#22c55e', '#3b82f6', '#a855f7']) }); } },
+            float: function (x, y, t, color) { floats.push({ x: x, y: y, s: t, c: color || '#0f172a', t: 1.1 }); },
+            say: function (t, good) { msg.textContent = t || ''; msg.className = 'rg-msg' + (good === true ? ' good' : good === false ? ' bad' : ''); },
+            add: function (n) { points += n; drawScore(); },
+            hud: function (t) { hud = t; },
+            lives: function () { return lives; },
+            hurt: function (why) {
+                if (phase !== 'play') return;
+                lives--; shake = 0.35; SFX.bad(); if (why) api.say(why, false);
+                if (lives <= 0) api.fail(why);
+            },
+            win: function (why) {
+                if (phase !== 'play') return;
+                phase = 'won'; var stars = Math.max(1, lives); points += stars * 100; drawScore(); SFX.win(); api.burst(W / 2, H / 2, null, 70);
+                var done = level + 1 >= def.stages.length;
+                later(function () {
+                    show((done ? '🏆 모든 단계 성공!' : '🎉 ' + (level + 1) + '단계 성공!'),
+                        '<div class="stars">' + '⭐'.repeat(stars) + '☆'.repeat(3 - stars) + '</div>' + (why ? '<div>' + why + '</div>' : '') + '<div class="tip">💡 <b>왜 그럴까?</b> ' + def.tips[level] + '</div>' + (done ? '<div>이번 점수 ' + points + '점 · 최고 ' + best + '점</div>' : ''),
+                        done ? '↺ 1단계부터 다시' : '다음 단계 ▶', function () { if (done) { points = 0; drawScore(); intro(0); } else intro(level + 1); });
+                }, 700);
+            },
+            fail: function (why) {
+                if (phase !== 'play') return;
+                phase = 'lost'; SFX.bad();
+                later(function () { show('😅 다시 해 볼까요?', (why ? '<div>' + why + '</div>' : '') + '<div class="tip">💡 ' + def.tips[level] + '</div>', '↺ 다시 도전', function () { intro(level); }); }, 600);
+            },
+            later: function (fn, sec) { later(function () { if (phase === 'play') fn(); }, sec * 1000); },
+            playing: function () { return phase === 'play'; },
+            // 버튼: {t: 글자, key: 'ArrowLeft', down, up, cls}. 누르고 있는 동안은 api.held(key)
+            button: function (o) {
+                var b = make('button', 'rg-btn ' + (o.cls || ''), o.t); b.type = 'button';
+                var id = o.key || o.t;
+                function press(e) { if (e) e.preventDefault(); if (phase !== 'play') return; held[id] = true; if (o.down) o.down(b); }
+                function release() { if (!held[id]) return; held[id] = false; if (o.up) o.up(b); }
+                b.addEventListener('pointerdown', press);
+                ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { b.addEventListener(n, release); });
+                b.addEventListener('keydown', function (e) { if (e.key === 'Enter') { press(e); release(); } });
+                pad.appendChild(b);
+                if (o.key) keyMap[o.key] = { press: press, release: release };
+                return b;
+            },
+            slider: function (label, min, max, value, onInput, step) {
+                var l = make('label'), name = make('span', '', label), r = make('input'), out = make('span', '', value);
+                r.type = 'range'; r.min = min; r.max = max; r.step = step || 1; r.value = value; r.setAttribute('aria-label', label);
+                r.addEventListener('input', function () { out.textContent = r.value; if (onInput) onInput(Number(r.value)); });
+                l.appendChild(name); l.appendChild(r); l.appendChild(out); pad.appendChild(l);
+                return { get: function () { return Number(r.value); }, set: function (v) { r.value = v; out.textContent = r.value; }, lock: function (v) { r.disabled = v; } };
+            },
+            clearPad: function () { pad.innerHTML = ''; keyMap = {}; held = {}; },
+            held: function (k) { return !!held[k]; }
+        };
+
+        function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+        function drawScore() { if (points > best) { best = points; try { localStorage.setItem(storeKey, best); } catch (e) { /* 무시 */ } } scoreEl.textContent = '점수 ' + points + ' · 최고 ' + best; }
+        function show(title, body, label, go) {
+            over.innerHTML = '<h3>' + title + '</h3>' + body;
+            var b = make('button', 'rg-btn go', label); b.type = 'button'; b.addEventListener('click', function () { go(); }); over.appendChild(b); over.hidden = false;
+        }
+        function reset() { timers.forEach(clearTimeout); timers = []; parts = []; floats = []; api.clearPad(); api.say(''); hud = ''; shake = 0; }
+        function intro(n) {
+            reset(); level = n; phase = 'ready'; lives = 3; game = null; api.clear(); drawScore();
+            show((n + 1) + '단계', '<div>' + def.stages[n] + '</div>', '▶ 시작', function () {
+                over.hidden = true; phase = 'play'; game = def.make(api, n); wrap.focus({ preventScroll: true }); api.sfx('pop');
+            });
+        }
+        function frame(dt) {
+            if (!game) return;
+            if (phase === 'play' && game.step) game.step(dt);
+            g.save();
+            if (shake > 0) { shake -= dt; g.translate(api.rnd(-6, 6), api.rnd(-6, 6)); }
+            game.draw();
+            parts = parts.filter(function (p) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; if (p.t > 0) api.circle(p.x, p.y, 4, p.c); return p.t > 0; });
+            floats = floats.filter(function (f) { f.t -= dt; f.y -= 36 * dt; if (f.t > 0) { g.globalAlpha = Math.min(1, f.t * 1.5); api.text(f.s, f.x, f.y, 24, f.c); g.globalAlpha = 1; } return f.t > 0; });
+            g.restore();
+            api.rect(8, 8, W - 16, 30, 'rgba(255,255,255,.82)', 15);
+            api.text((level + 1) + ' / ' + def.stages.length + ' 단계', 22, 24, 15, '#1e3a8a', 'left');
+            api.text(hud, W / 2, 24, 16);
+            api.text('❤️'.repeat(Math.max(0, lives)) + '🤍'.repeat(Math.max(0, 3 - lives)), W - 20, 24, 15, '#000', 'right');
+        }
+        function tick(t) {
+            if (!box.isConnected) return;
+            var dt = last === null ? 0.016 : Math.min(0.05, (t - last) / 1000); last = t;
+            if (wrap.offsetParent) frame(dt);       // 다른 단계 탭을 보는 동안에는 멈춘다
+            requestAnimationFrame(tick);
+        }
+        function point(e) { var r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+        var pressing = false;
+        canvas.addEventListener('pointerdown', function (e) { if (phase !== 'play' || !game) return; pressing = true; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* 무시 */ } var p = point(e); if (game.down) game.down(p[0], p[1]); });
+        canvas.addEventListener('pointermove', function (e) { if (phase !== 'play' || !game || !game.move) return; var p = point(e); game.move(p[0], p[1], pressing); });
+        canvas.addEventListener('pointerup', function (e) { if (!pressing) return; pressing = false; if (phase !== 'play' || !game) return; var p = point(e); if (game.up) game.up(p[0], p[1]); });
+        wrap.addEventListener('keydown', function (e) { var k = keyMap[e.key === ' ' ? 'Space' : e.key]; if (!k) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) k.press(); });
+        wrap.addEventListener('keyup', function (e) { var k = keyMap[e.key === ' ' ? 'Space' : e.key]; if (!k) return; e.preventDefault(); k.release(); });
+
+        var started = false;
+        box.querySelector('.rg-start').addEventListener('click', function () {
+            if (!started) { started = true; requestAnimationFrame(tick); }
+            this.textContent = '↺ 처음부터'; points = 0; intro(0);
+        });
+        box.querySelector('.rg-mute').addEventListener('click', function () { mute = !mute; this.textContent = mute ? '🔇 소리 꺼짐' : '🔊 소리 켜짐'; });
+        // 시험용: 화면을 그리지 않는 창에서도 장면을 넘길 수 있게
+        box.rgTest = { frame: frame, intro: intro, phase: function () { return phase; }, game: function () { return game; }, api: api };
+    }
+
+    document.addEventListener('DOMContentLoaded', boot);
+    if (document.readyState !== 'loading') setTimeout(boot, 0);
+    var booted = false;
+    function boot() { if (booted) return; var box = document.getElementById('rbGame'); if (!box) return; booted = true; setup(box); }
+})();
+</script>
+{% endverbatim %}
+{% if lesson.key|slice:":3" == "lv1" %}{% include "learning_program/_robot_games_lv1.html" %}{% endif %}
+{% if lesson.key|slice:":3" == "lv2" %}{% include "learning_program/_robot_games_lv2.html" %}{% endif %}

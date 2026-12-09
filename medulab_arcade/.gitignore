@@ -21,6 +21,10 @@ env/
 local_settings.py
 media/
 staticfiles/
+meducode_dist/
+meducode_tts_cache/
+meducode_examples/
+robot_lessons_media/
 
 # Environment variables
 .env

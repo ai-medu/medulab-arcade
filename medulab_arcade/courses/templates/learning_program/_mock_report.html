@@ -1,0 +1,27 @@
+<script>
+/* 모의고사 채점 버튼을 누르면 학생의 답도 서버로 보내 점수를 저장한다 (서버가 다시 채점해요) */
+(function () {
+    var original = window.jzGradeAll;
+    if (typeof original !== 'function') return;
+    window.jzGradeAll = function (summaryId, total, groupId) {
+        var scope = groupId ? document.getElementById(groupId) : document;
+        var answers = {};
+        scope.querySelectorAll('.jz-card[data-qid]').forEach(function (card) {
+            var input = card.querySelector('.jz-num-input');
+            var selected = card.querySelector('.jz-opt.selected');
+            answers[card.dataset.qid] = input ? input.value : (selected ? selected.dataset.idx : '');
+        });
+        var result = original.apply(this, arguments);
+        var panel = document.getElementById('aicePanel');
+        var csrf = document.querySelector('#aiceCsrfForm [name=csrfmiddlewaretoken]');
+        if (panel && csrf && !window.__mockNoReport) {
+            fetch('/courses/api/mock-submit/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrf.value },
+                body: 'item_id=' + encodeURIComponent(panel.dataset.itemId) + '&answers=' + encodeURIComponent(JSON.stringify(answers))
+            }).catch(function () {});
+        }
+        return result;
+    };
+})();
+</script>

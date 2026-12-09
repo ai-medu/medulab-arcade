@@ -1,0 +1,251 @@
+<script>
+// 입력 내용 자동 저장.
+// - 수업에 입장한 학생(TP_BOOT 있음): 서버에 저장한다. 아직 서버에 못 보낸 내용만 이 브라우저에 잠깐 남긴다.
+// - 연습 화면: 이 브라우저(localStorage)에만 저장하고 서버로 보내지 않는다.
+const TP_SAVE_KEY = TP_BOOT ? `medulab.subjectInquiry.s${TP_BOOT.id}` : 'medulab.subjectInquiry.v1';
+const TP_PUSH_GAP = 8000;     // 한 학생이 서버에 저장하는 최소 간격
+const TP_PING_EVERY = 30000;  // 접속 중임을 알리는 간격
+let tpSaveTimer = 0;
+let tpSaveOff = false;   // 지운 뒤 새로고침하거나, 서버 저장을 멈춘 뒤에는 저장하지 않는다.
+let tpRev = TP_BOOT ? TP_BOOT.rev : 0;
+let tpSentJson = null;
+let tpPushTimer = 0;
+let tpPushing = null;
+let tpLastPush = 0;
+
+function tpFields() {
+  return [...document.querySelectorAll('.tp-wrap textarea[id], .tp-wrap input[type="text"][id]')];
+}
+
+function tpCheckKeys() {
+  return ['rpMethods', 'rpVerify'].flatMap(id => rpChecked(id).map(v => `${id}|${v}`));
+}
+
+function tpCollect() {
+  return {
+    fields: Object.fromEntries(tpFields().filter(el => el.value).map(el => [el.id, el.value])),
+    checks: tpCheckKeys(),
+    imported: [...document.querySelectorAll('.rp-imported')].map(el => el.id),
+    design: { ...slDesign },
+    picker: { grade: tpGrade, subject: tpSubject, course: tpCourse, unit: tpUnit, item: tpItem, picked: [...tpPicked], key: tpPickedKey },
+    summary: { subject: tpSubject, unit: tpResolveUnit() },
+    step: tpCurrentStep,
+    view: ['Sheet', 'Report', 'Slides'].find(v => !document.getElementById('view' + v).hidden),
+    craft: !document.getElementById('tpCraftSection').classList.contains('hidden')
+  };
+}
+
+function tpStatus(text) {
+  document.getElementById('tpSaveNote').textContent = text;
+}
+
+function tpStore(value) {
+  try {
+    localStorage.setItem(TP_SAVE_KEY, JSON.stringify(value));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function tpForget() {
+  try { localStorage.removeItem(TP_SAVE_KEY); } catch (e) {}
+}
+
+function tpStored() {
+  try {
+    return JSON.parse(localStorage.getItem(TP_SAVE_KEY));
+  } catch (e) {
+    return null;
+  }
+}
+
+function tpSave() {
+  clearTimeout(tpSaveTimer);
+  if (tpSaveOff) return;
+  const data = tpCollect();
+  if (!TP_BOOT) {
+    if (!tpStore(data)) tpStatus('⚠️ 이 브라우저에는 자동 저장이 안 돼요. 창을 닫기 전에 내용을 복사해 두세요.');
+    return;
+  }
+  if (JSON.stringify(data) === tpSentJson) return;
+  tpStore({ rev: tpRev, data });
+  tpQueuePush();
+}
+
+// 학생 백여 명의 저장이 같은 순간에 몰리지 않게 조금씩 흩뜨린다.
+function tpQueuePush(wait) {
+  if (tpPushTimer || tpSaveOff) return;
+  const delay = wait ?? Math.max(2000, TP_PUSH_GAP - (Date.now() - tpLastPush)) + Math.random() * 1500;
+  tpPushTimer = setTimeout(tpPush, delay);
+}
+
+function tpPost(url, body, options) {
+  const json = !(body instanceof FormData);
+  const headers = { 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value };
+  if (json) headers['Content-Type'] = 'application/json';
+  return fetch(url, { method: 'POST', headers, body: json ? JSON.stringify(body) : body, ...options });
+}
+
+function tpStop(message) {
+  tpSaveOff = true;
+  clearTimeout(tpPushTimer);
+  tpStatus(`⚠️ ${message}`);
+  alert(message);
+}
+
+function tpHandleRefusal(status) {
+  if (status === 401) tpStop('접속이 끊겼어요. 새로고침해서 다시 입장해 주세요.');
+  else if (status === 409) tpStop('다른 컴퓨터(또는 다른 창)에서 저장한 내용이 있어요. 새로고침해서 최신 내용을 불러오세요.');
+  else if (status === 403) tpStop('화면이 오래되었어요. 새로고침해 주세요.');
+  else return false;
+  return true;
+}
+
+// 서버에 저장하고, 다 보냈으면 true
+async function tpPush() {
+  clearTimeout(tpPushTimer);
+  tpPushTimer = 0;
+  if (tpPushing) await tpPushing;
+  if (tpSaveOff) return false;
+  const data = tpCollect();
+  const json = JSON.stringify(data);
+  if (json === tpSentJson) return true;
+
+  tpLastPush = Date.now();
+  tpPushing = (async () => {
+    try {
+      const res = await tpPost('{% url "inquiry_save" %}', { student: TP_BOOT.id, rev: tpRev, data });
+      if (res.ok) {
+        tpRev = (await res.json()).rev;
+        tpSentJson = json;
+        if (JSON.stringify(tpCollect()) === json) tpForget();
+        else tpQueuePush();
+        tpStatus(`✅ 저장됨 ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`);
+        return true;
+      }
+      if (res.status === 413) { tpStatus('⚠️ 내용이 너무 길어 저장하지 못했어요. 붙여넣은 AI 응답을 줄여 주세요.'); return false; }
+      if (tpHandleRefusal(res.status)) return false;
+    } catch (e) {}
+    tpStatus('⚠️ 저장이 안 되고 있어요. 인터넷을 확인해 주세요. 잠시 뒤 다시 시도해요.');
+    tpQueuePush(10000 + Math.random() * 5000);
+    return false;
+  })();
+  const ok = await tpPushing;
+  tpPushing = null;
+  return ok;
+}
+
+async function tpPing() {
+  if (tpSaveOff || Date.now() - tpLastPush < TP_PING_EVERY - 5000) return;
+  try {
+    const res = await tpPost('{% url "inquiry_ping" %}', { student: TP_BOOT.id });
+    if (!res.ok) { tpHandleRefusal(res.status); return; }
+    // 서버의 판이 다르면 한 번 저장해 보고, 내용이 다르면 서버가 거절한다.
+    if ((await res.json()).rev !== tpRev) { tpSentJson = null; tpPush(); }
+  } catch (e) {}
+}
+
+function tpRestore() {
+  let data = TP_BOOT ? TP_BOOT.data : tpStored();
+  let unsent = false;
+  if (TP_BOOT) {
+    const backup = tpStored();
+    if (backup && backup.rev === tpRev) { data = backup.data; unsent = true; }
+    else tpForget();
+  }
+  if (!data || !data.fields) {
+    if (TP_BOOT) { tpGrade = TP_BOOT.grade; tpRenderPicker(); }
+    return unsent;
+  }
+
+  const p = data.picker || {};
+  if (GRADES.includes(p.grade)) tpGrade = p.grade;
+  if (p.subject in tpLevel()) {
+    tpSubject = p.subject;
+    const courses = tpCourses();
+    if (courses[p.course]) {
+      tpCourse = p.course;
+      if (p.unit === '__custom__' || courses[p.course].u[p.unit]) {
+        tpUnit = p.unit;
+        tpItem = p.item;
+        tpPicked = new Set(p.picked);
+        tpPickedKey = p.key;
+      }
+    }
+  }
+  tpRenderPicker();
+
+  if (SL_STYLES[data.design?.style]) slDesign.style = data.design.style;
+  if (SL_COLORS[data.design?.color]) slDesign.color = data.design.color;
+  slRenderDesign();
+
+  Object.entries(data.fields).forEach(([id, value]) => {
+    const el = document.getElementById(id);
+    if (el) el.value = value;
+  });
+  (data.imported || []).forEach(id => document.getElementById(id)?.classList.add('rp-imported'));
+  document.querySelectorAll('#rpMethods input, #rpVerify input').forEach(el => {
+    el.checked = (data.checks || []).includes(`${el.closest('.rp-checks').id}|${el.value}`);
+  });
+  if (data.craft) {
+    document.getElementById('tpCraftBox').textContent = tpCraftText();
+    document.getElementById('tpCraftSection').classList.remove('hidden');
+  }
+  if (data.step > 1 && data.step <= TOTAL_STEPS) tpGoStep(data.step);
+  if (data.view) tpShowView(data.view);
+  if (Object.keys(data.fields).length) tpShowToast('저장해 둔 내용을 불러왔어요.');
+  return unsent;
+}
+
+// 입장한 학생의 학년·반·번호·이름은 보고서에 그대로 넣고 고치지 못하게 한다.
+function tpApplyIdentity() {
+  if (!TP_BOOT) return;
+  const values = { rpGrade: TP_BOOT.grade, rpClass: TP_BOOT.classNo, rpNumber: TP_BOOT.number, rpName: TP_BOOT.name };
+  Object.entries(values).forEach(([id, value]) => {
+    const el = document.getElementById(id);
+    el.value = value;
+    el.readOnly = true;
+    el.classList.remove('rp-imported');
+  });
+}
+
+async function tpLeave() {
+  tpSave();
+  const saved = await tpPush();
+  if (!saved && !confirm('저장하지 못한 내용이 있을 수 있어요. 그래도 나갈까요?')) return;
+  tpSaveOff = true;
+  if (saved) tpForget();
+  document.getElementById('tpLeaveForm').submit();
+}
+
+function tpClearAll() {
+  if (!confirm('이 컴퓨터에 저장된 활동지·보고서·발표자료 내용을 모두 지울까요? 되돌릴 수 없어요.')) return;
+  tpSaveOff = true;
+  clearTimeout(tpSaveTimer);
+  tpForget();
+  location.reload();
+}
+
+const tpUnsent = tpRestore();
+tpApplyIdentity();
+if (TP_BOOT) {
+  tpSentJson = tpUnsent ? null : JSON.stringify(tpCollect());
+  if (tpUnsent) tpQueuePush(1000);
+  setTimeout(() => setInterval(tpPing, TP_PING_EVERY), Math.random() * TP_PING_EVERY);
+}
+
+// 버튼으로 채워지는 값도 있어서 click 까지 함께 본다.
+['input', 'change', 'click'].forEach(type => document.addEventListener(type, () => {
+  clearTimeout(tpSaveTimer);
+  tpSaveTimer = setTimeout(tpSave, 300);
+}));
+window.addEventListener('pagehide', () => {
+  tpSave();
+  if (!TP_BOOT || tpSaveOff) return;
+  const data = tpCollect();
+  if (JSON.stringify(data) === tpSentJson) return;
+  const body = { student: TP_BOOT.id, rev: tpRev, data };
+  if (new Blob([JSON.stringify(body)]).size < 60000) tpPost('{% url "inquiry_save" %}', body, { keepalive: true });
+});
+</script>

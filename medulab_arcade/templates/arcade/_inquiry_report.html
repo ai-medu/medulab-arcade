@@ -1,0 +1,162 @@
+<style>
+  .tp-tabs { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:22px; }
+  .tp-view[hidden] { display:none; }
+  .tp-save-bar { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px 12px; margin:-8px 0 22px; font-size:12.5px; color:#6a6486; text-align:center; }
+  .tp-clear-btn { text-decoration:none; border:1.5px solid #E8E4FF; background:#fff; color:#6a6486; border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:700; cursor:pointer; }
+  .tp-clear-btn:hover { border-color:#e0647a; color:#c43d57; }
+  .rp-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; }
+  .rp-checks { display:flex; flex-wrap:wrap; gap:8px 18px; font-size:14px; }
+  .rp-checks.column { flex-direction:column; }
+  .rp-checks label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .rp-source { display:grid; grid-template-columns:56px 2fr 1fr; gap:8px; align-items:center; margin-bottom:8px; font-size:13.5px; font-weight:700; }
+  .rp-source .tp-input, .rp-source .tp-textarea { min-width:0; }
+  .tp-input.rp-imported, .tp-textarea.rp-imported { background:#F1F8FF; }
+  .tp-input.rp-imported:not(:focus), .tp-textarea.rp-imported:not(:focus) { border-color:#C5E0F7; }
+  #rpImages { max-width:100%; }
+  .sl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; margin:12px 0; }
+  .sl-slot { border:2px solid #E8E4FF; border-radius:12px; padding:10px; cursor:pointer; min-width:0; }
+  .sl-slot.selected { border-color:var(--c2); background:#F8F6FF; }
+  .sl-slot .tp-field-label { margin-top:0; }
+  .sl-frame { aspect-ratio:16/9; display:flex; align-items:center; justify-content:center; border:1.5px dashed #D5CFF5; border-radius:8px; overflow:hidden; font-size:12.5px; color:#a8a2c4; }
+  .sl-frame img { width:100%; height:100%; object-fit:contain; }
+  .sl-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .sl-actions .tp-clear-btn { padding:5px 10px; font-size:12px; }
+  .rp-thumbs { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
+  .rp-thumbs figure { margin:0; text-align:center; }
+  .rp-thumbs img { width:130px; height:100px; object-fit:cover; border-radius:10px; border:1px solid #E8E4FF; display:block; margin-bottom:4px; }
+  .rp-thumbs button { border:none; background:none; color:var(--c2); font-size:12.5px; font-weight:700; cursor:pointer; }
+  .rp-actions { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:24px 0; }
+
+  @media (max-width:600px) {
+    .rp-source { grid-template-columns:1fr; }
+  }
+</style>
+{% include 'arcade/_inquiry_sheet_css.html' %}
+
+<!-- 첨부2. GAAT 기반 교과연계 탐구보고서 -->
+<div class="tp-view" id="viewReport" hidden>
+  <div class="tp-section">
+    <div class="tp-step-label">GAAT 기반 교과연계 탐구보고서</div>
+    <button type="button" class="tp-nav-btn" onclick="rpImport()">⬆️ 활동지에서 가져오기</button>
+    <p class="tp-section-note" style="margin:10px 0 0;">비어 있는 칸만 채워요. 연한 파란색 칸은 활동지에서 가져온 내용이에요(고치면 흰색으로 바뀌어요). {% if not inquiry_student %}아래에서 넣은 그림은 저장되지 않으니, 창을 닫기 전에 인쇄(PDF 저장)해 주세요.{% endif %}</p>
+
+    <div class="tp-field-label">학년 · 반 · 번호 · 이름</div>
+    <div class="rp-row">
+      <input type="text" id="rpGrade" class="tp-input" placeholder="학년" aria-label="학년">
+      <input type="text" id="rpClass" class="tp-input" placeholder="반" aria-label="반">
+      <input type="text" id="rpNumber" class="tp-input" placeholder="번호" aria-label="번호">
+      <input type="text" id="rpName" class="tp-input" placeholder="이름" aria-label="이름">
+    </div>
+
+    <div class="tp-step-sub">탐구주제(제목)</div>
+    <textarea id="rpTopic" class="tp-textarea tp-short" placeholder="이번 탐구를 통해 가장 알아보고 싶은 것을 하나의 질문으로 적어봅시다."></textarea>
+
+    <div class="tp-step-sub">탐구동기 및 목적</div>
+    <textarea id="rpMotive" class="tp-textarea" placeholder="수업에서 배운 내용이나 평소 생활에서 어떤 점이 궁금해서 이 주제를 선택했나요?"></textarea>
+
+    <div class="tp-step-sub">교과연계</div>
+    <p class="tp-section-note" style="margin-top:0;">수업에서 배운 내용 중 탐구주제와 관련된 개념을 작성해보세요.</p>
+    <div class="tp-field-label">관련 교과</div>
+    <input type="text" id="rpSubject" class="tp-input">
+    <div class="tp-field-label">관련 단원</div>
+    <input type="text" id="rpUnit" class="tp-input">
+    <div class="tp-field-label">관련 개념</div>
+    <input type="text" id="rpConcept" class="tp-input">
+
+    <div class="tp-step-sub">탐구방법</div>
+    <p class="tp-section-note" style="margin-top:0;">나의 탐구 방법에 해당되는 방법에 표시해 봅시다.</p>
+    <div class="rp-checks" id="rpMethods"></div>
+    <input type="text" id="rpMethodEtc" class="tp-input" style="margin-top:8px;" placeholder="기타 방법" aria-label="기타 탐구방법">
+
+    <div class="tp-step-sub">탐구내용</div>
+    <textarea id="rpContent" class="tp-textarea" placeholder="찾은 자료, 관찰, 실험, 설문, 데이터 등을 바탕으로 알게 된 내용을 정리해 봅시다."></textarea>
+
+    <div class="tp-step-sub">자료분석</div>
+    <p class="tp-section-note" style="margin-top:0;">탐구에 사용한 자료 중 중요한 자료를 정리해 봅시다.</p>
+    <div class="rp-source"><span>자료 ①</span><textarea id="rpLearn1" class="tp-textarea tp-short" placeholder="알게 된 내용" aria-label="자료 1 알게 된 내용"></textarea><input type="text" id="rpFrom1" class="tp-input" placeholder="출처" aria-label="자료 1 출처"></div>
+    <div class="rp-source"><span>자료 ②</span><textarea id="rpLearn2" class="tp-textarea tp-short" placeholder="알게 된 내용" aria-label="자료 2 알게 된 내용"></textarea><input type="text" id="rpFrom2" class="tp-input" placeholder="출처" aria-label="자료 2 출처"></div>
+    <div class="rp-source"><span>자료 ③</span><textarea id="rpLearn3" class="tp-textarea tp-short" placeholder="알게 된 내용" aria-label="자료 3 알게 된 내용"></textarea><input type="text" id="rpFrom3" class="tp-input" placeholder="출처" aria-label="자료 3 출처"></div>
+    <div class="tp-field-label">자료를 찾을 때 확인한 것</div>
+    <div class="rp-checks column" id="rpVerify"></div>
+
+    <div class="tp-step-sub">탐구결과</div>
+    <textarea id="rpResult" class="tp-textarea" placeholder="탐구한 내용을 표, 그래프, 사진, 그림, 개념도 등으로 표현해 봅시다."></textarea>
+    <div class="tp-field-label">사진·그래프 그림 넣기 (최대 4장, {% if inquiry_student %}저장되고 선생님이 볼 수 있어요{% else %}내 컴퓨터에서만 사용돼요{% endif %})</div>
+    <input type="file" id="rpImages" accept="image/*" multiple>
+    <div class="rp-thumbs" id="rpThumbs"></div>
+
+    <div class="tp-step-sub">결론 및 느낀점</div>
+    <textarea id="rpConclusion" class="tp-textarea" placeholder="이번 탐구를 하기 전에는 몰랐지만 새롭게 알게 된 사실이나 생각을 적어봅시다."></textarea>
+
+    <div class="tp-step-sub">참고자료</div>
+    <p class="tp-section-note" style="margin-top:0;">탐구에 실제로 활용한 자료만 작성합니다.</p>
+    <div class="tp-field-label">책: 도서명 / 저자</div>
+    <input type="text" id="rpBook" class="tp-input">
+    <div class="tp-field-label">인터넷 자료: 자료명 / 기관</div>
+    <input type="text" id="rpWeb" class="tp-input">
+    <div class="tp-field-label">기타 자료</div>
+    <input type="text" id="rpOther" class="tp-input">
+
+    <div class="tp-step-sub">후속탐구</div>
+    <p class="tp-section-note" style="margin-top:0;">이번 탐구를 하면서 새롭게 생긴 궁금증을 적어봅시다.</p>
+    <div class="tp-field-label">새로운 질문 (Q.)</div>
+    <input type="text" id="rpNewQ" class="tp-input">
+    <div class="tp-field-label">다음 탐구에서 알아보고 싶은 것</div>
+    <textarea id="rpNext" class="tp-textarea tp-short"></textarea>
+  </div>
+
+  <div class="rp-actions">
+    <button type="button" class="tp-mini-generate-btn" onclick="rpPrintReport()">🖨️ 보고서 인쇄 / PDF 저장</button>
+  </div>
+</div>
+
+<!-- 첨부3. GAAT 기반 탐구 발표자료(ppt) -->
+<div class="tp-view" id="viewSlides" hidden>
+  <div class="tp-section">
+    <div class="tp-step-label">GAAT 기반 탐구 발표자료(PPT)</div>
+    <button type="button" class="tp-nav-btn" onclick="slImport()">⬆️ 활동지·보고서에서 가져오기</button>
+    <p class="tp-section-note" style="margin:10px 0 0;">① 디자인을 고르고 ② 슬라이드 7장의 내용을 적은 뒤 ③ 슬라이드별 이미지 프롬프트를 복사해 ChatGPT·Gemini 같은 이미지 생성 AI에 붙여넣어요.{% if inquiry_student or inquiry_teacher %} ④ 만든 이미지는 아래쪽 "완성한 슬라이드 이미지 올리기"에 올려요.{% endif %}</p>
+  </div>
+
+  <div class="tp-section">
+    <div class="tp-step-label">발표자료 디자인 (모든 슬라이드에 똑같이 적용)</div>
+    <div class="tp-field-label">스타일</div>
+    <div class="tp-btn-group" id="slStyleBtns"></div>
+    <div class="tp-field-label">색상</div>
+    <div class="tp-btn-group" id="slColorBtns"></div>
+    <div class="tp-field-label">추가로 원하는 디자인 (선택)</div>
+    <input type="text" id="slExtra" class="tp-input" placeholder="예: 식물 그림을 구석에 작게 넣어 줘">
+    <p class="tp-section-note" style="margin:12px 0 0;">같은 대화창에서 1번부터 차례로 붙여넣으면 디자인이 비슷하게 유지돼요. AI 이미지는 한글이 틀릴 수 있으니 꼭 확인하고, 프롬프트에 이름이 들어가는 것이 싫으면 지우고 붙여넣으세요.</p>
+  </div>
+
+  <div id="slList"></div>
+
+  <div class="tp-section">
+    <div class="tp-step-label">전체 슬라이드 한 번에 만들기</div>
+    <p class="tp-section-note">내용을 적은 슬라이드를 모두 담은 프롬프트예요. AI가 한 장씩 만들면 "다음"이라고 입력하면 돼요.</p>
+    <button type="button" class="tp-mini-generate-btn" onclick="slShowAll()">🖼️ 전체 슬라이드 프롬프트 만들기</button>
+    <div id="slAllResult" class="tp-prompt-section hidden">
+      <p class="tp-section-note" id="slAllNote"></p>
+      <div class="tp-prompt-box" id="slAllBox"></div>
+      <button type="button" class="tp-copy-btn" onclick="tpCopyText(slAllPrompt())">📋 전체 프롬프트 복사하기</button>
+    </div>
+  </div>
+
+  {% if inquiry_student or inquiry_teacher %}
+  <div class="tp-section">
+    <div class="tp-step-label">완성한 슬라이드 이미지 올리기</div>
+    <p class="tp-section-note">{% if inquiry_student %}올린 이미지는 저장되고 선생님이 볼 수 있어요.{% else %}선생님 화면은 미리보기만 되고 저장되지 않아요.{% endif %}
+      "파일 선택"을 누르거나, 이미지를 복사한 뒤 "붙여넣기"(또는 칸을 누르고 Ctrl+V)를 하세요.</p>
+    <input type="file" id="slFileInput" accept="image/png,image/jpeg,image/webp" multiple hidden>
+    <button type="button" class="tp-nav-btn" id="slMany">📁 여러 장 한 번에 올리기</button>
+    <div class="sl-grid" id="slGallery"></div>
+    <button type="button" class="tp-nav-btn" id="slMore">＋ 칸 추가</button>
+  </div>
+  {% endif %}
+
+  <div class="rp-actions">
+    <button type="button" class="tp-mini-generate-btn" onclick="slCopy()">📋 발표자료 내용 전체 복사하기</button>
+  </div>
+</div>
+
+<div id="rpPrint" class="rp-sheet rp-print-root"></div>

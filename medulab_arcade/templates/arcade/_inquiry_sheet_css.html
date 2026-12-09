@@ -1,0 +1,20 @@
+<style>
+  /* 탐구보고서 인쇄 양식. 학생 인쇄와 선생님 화면이 함께 쓴다. */
+  .rp-sheet { color:#000; font-size:10.5pt; line-height:1.55; }
+  .rp-sheet h1 { font-size:15pt; margin:0 0 6px; color:#000; }
+  .rp-sheet .info { text-align:center; font-weight:700; margin-bottom:8px; }
+  .rp-sheet table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  .rp-sheet th, .rp-sheet td { border:1px solid #000; padding:5px 8px; vertical-align:top; white-space:pre-wrap; word-break:break-word; color:#000; }
+  .rp-sheet th { background:#f0f0f0; text-align:center; vertical-align:middle; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .rp-sheet > table > tbody > tr > th { width:28mm; }
+  .rp-sheet table table { margin:4px 0 8px; }
+  .rp-sheet img { max-width:48%; max-height:60mm; margin:4px 4px 0 0; }
+  .rp-print-root { display:none; }
+
+  @media print {
+    @page { size:A4; margin:12mm; }
+    body.rp-printing { background:#fff !important; padding:0 !important; margin:0 !important; }
+    body.rp-printing > *:not(.rp-print-root) { display:none !important; }
+    body.rp-printing > .rp-print-root { display:block !important; }
+  }
+</style>
