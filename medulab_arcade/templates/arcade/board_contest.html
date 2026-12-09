@@ -91,6 +91,30 @@
         border: 1px solid rgba(255, 255, 255, 0.3);
     }
 
+    .new-badge {
+        position: absolute;
+        top: 54px;
+        right: 16px;
+        width: 28px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: #f43f5e;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 900;
+        box-shadow: 0 0 10px rgba(244, 63, 94, 0.6);
+        z-index: 15;
+        animation: new-badge-pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes new-badge-pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.12); }
+    }
+
     .contest-info-area {
         padding: 24px;
         display: flex;
@@ -218,7 +242,90 @@
 
 {% block content %}
 <div class="main" style="max-width: 1100px; margin: 40px auto; padding: 20px;">
-    
+
+    <!-- 박람회·축제 일정 -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; gap: 16px; flex-wrap: wrap;">
+        <div>
+            <h2 style="color: #fff; font-size: 24px; font-weight: 900; margin: 0 0 6px 0; background: linear-gradient(90deg, #fbbf24, #f97316); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">🎪 박람회·축제 일정</h2>
+            <p style="color: var(--text-muted); font-size: 13.5px; margin: 0; line-height: 1.5;">가까운 지역에서 열리는 로봇·AI·과학 관련 박람회와 축제 정보입니다.</p>
+        </div>
+        {% if user.is_staff %}
+        <a href="{% url 'board_fair_create' %}" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white; padding: 9px 18px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);">
+            ✍️ 박람회·축제 추가
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="contest-grid" style="margin-top: 0; margin-bottom: 36px;">
+        {% for fair in fairs %}
+            <div class="contest-card-wrapper" style="position: relative;">
+                {% if user.is_staff %}
+                <div class="admin-actions">
+                    <a href="{% url 'board_fair_update' fair.pk %}" class="admin-btn edit">수정</a>
+                    <a href="{% url 'board_fair_delete' fair.pk %}" class="admin-btn delete">삭제</a>
+                </div>
+                {% endif %}
+
+                <a href="{{ fair.link|default:'#' }}" {% if fair.link %}target="_blank" rel="noopener noreferrer"{% endif %} class="contest-card">
+                    <div class="contest-thumbnail-area">
+                        {% if fair.d_day is not None %}
+                            {% if fair.d_day < 0 %}
+                                <div class="dday-badge active">진행중</div>
+                            {% elif fair.d_day == 0 %}
+                                <div class="dday-badge imminent">D-Day</div>
+                            {% else %}
+                                <div class="dday-badge active">D-{{ fair.d_day }}</div>
+                            {% endif %}
+                        {% else %}
+                            <div class="dday-badge always">상시</div>
+                        {% endif %}
+
+                        {% if fair.is_recently_added %}
+                            <div class="new-badge" title="새로 등록된 행사">N</div>
+                        {% endif %}
+
+                        {% if fair.thumbnail %}
+                            <img src="{{ fair.thumbnail.url }}" class="contest-thumbnail-img" alt="{{ fair.title }} 포스터">
+                        {% else %}
+                            <span style="font-size: 56px; filter: drop-shadow(0 8px 12px rgba(0,0,0,0.3));">🎪</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="contest-info-area">
+                        <div class="contest-organizer">{{ fair.organizer|default:"" }}</div>
+                        <h3 class="contest-title">{{ fair.title }}</h3>
+
+                        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.04); padding-top: 12px;">
+                            <div class="meta-item">
+                                <span class="meta-icon">📅</span>
+                                <span>
+                                    {% if fair.start_date and fair.end_date %}
+                                        {{ fair.start_date|date:"Y.m.d" }} ~ {{ fair.end_date|date:"Y.m.d" }}
+                                    {% elif fair.start_date %}
+                                        {{ fair.start_date|date:"Y.m.d" }} ~
+                                    {% else %}
+                                        상시 진행
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if fair.location %}
+                            <div class="meta-item">
+                                <span class="meta-icon">📍</span>
+                                <span>{{ fair.location }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </a>
+            </div>
+        {% empty %}
+            <div style="grid-column: 1 / -1; text-align: center; padding: 50px 20px; color: var(--text-muted); background: rgba(255, 255, 255, 0.02); border-radius: 20px; border: 1px dashed rgba(255, 255, 255, 0.1);">
+                <div style="font-size: 36px; margin-bottom: 12px;">🎪</div>
+                <div style="font-size: 15px; font-weight: 700; color: rgba(255, 255, 255, 0.8);">등록된 박람회·축제 일정이 없습니다.</div>
+            </div>
+        {% endfor %}
+    </div>
+
     <!-- 헤더 영역 -->
     <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 24px; margin-bottom: 28px; gap: 16px; flex-wrap: wrap;">
         <div>
@@ -236,6 +343,9 @@
             <a href="{% url 'board_contest_create' %}" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: white; padding: 10px 20px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 14.5px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);">
                 ✍️ 공모전 추가
             </a>
+            <button id="btnDeleteClosed" style="background: linear-gradient(135deg, #ef4444, #b91c1c); color: white; padding: 10px 20px; border-radius: 10px; border: none; font-weight: bold; font-size: 14.5px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3); cursor: pointer; transition: opacity 0.2s;">
+                🗑️ 마감공모삭제
+            </button>
             {% endif %}
         </div>
     </div>
@@ -280,6 +390,10 @@
                             {% endif %}
                         {% else %}
                             <div class="dday-badge always">상시</div>
+                        {% endif %}
+
+                        {% if contest.is_recently_added %}
+                            <div class="new-badge" title="새로 등록된 공모전">N</div>
                         {% endif %}
 
                         {% if contest.thumbnail %}
@@ -456,6 +570,50 @@ document.addEventListener('DOMContentLoaded', function() {
                 btnCrawl.disabled = false;
                 btnCrawl.style.opacity = '1';
                 btnCrawl.innerHTML = originalText;
+            });
+        });
+    }
+
+    const btnDeleteClosed = document.getElementById('btnDeleteClosed');
+    if (btnDeleteClosed) {
+        btnDeleteClosed.addEventListener('click', function() {
+            if (!confirm('접수 마감일이 지난 공모전을 모두 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.')) {
+                return;
+            }
+
+            const originalText = btnDeleteClosed.innerHTML;
+            btnDeleteClosed.disabled = true;
+            btnDeleteClosed.style.opacity = '0.7';
+            btnDeleteClosed.innerHTML = '삭제 중...';
+
+            const csrfToken = '{{ csrf_token }}';
+
+            fetch("{% url 'board_contest_delete_closed' %}", {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": csrfToken,
+                    "Content-Type": "application/json"
+                }
+            })
+            .then(res => {
+                if (!res.ok) throw new Error("서버 통신 실패 (상태 코드: " + res.status + ")");
+                return res.json();
+            })
+            .then(data => {
+                if (data.status === 'success') {
+                    alert(`마감된 공모전 ${data.deleted_count}개를 삭제했습니다.`);
+                    window.location.reload();
+                } else {
+                    alert(`삭제 중 오류 발생: ${data.message}`);
+                }
+            })
+            .catch(err => {
+                alert(`삭제 요청 실패: ${err.message}`);
+            })
+            .finally(() => {
+                btnDeleteClosed.disabled = false;
+                btnDeleteClosed.style.opacity = '1';
+                btnDeleteClosed.innerHTML = originalText;
             });
         });
     }

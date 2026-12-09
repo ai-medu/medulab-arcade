@@ -27,7 +27,7 @@ from django.core.files.uploadedfile import InMemoryUploadedFile
 from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required, user_passes_test
 from .badge_service import get_active_badges_with_user_state, get_recent_user_badges, get_user_badge_count
-from .models import Badge, Project, Category, Like, Bookmark, Tag, UserProfile, EmailChangeRequest, SignupEmailVerification, ScheduleAttachment, ScheduleEvent, Notice, Award, Certification, CertInfo, CompetitionType, Contest, SchoolClass, ClassEnrollment, ParentChildLink, TuitionInvoice, ClassAttendance, TuitionBatchPayment, InstagramConfig, InstagramPost, InstagramUploadDraft, InstagramUploadDraftItem, FutureCareerSave, ContentFinderSubmission, ContentIdeaThumbnailSubmission, AIPromptCardOrder, ContentFinderDraft, ContentIdeaFinderDraft, ContentPlanDraft, ChannelBrandingDraft
+from .models import Badge, Project, Category, Like, Bookmark, Tag, UserProfile, EmailChangeRequest, SignupEmailVerification, ScheduleAttachment, ScheduleEvent, Notice, Award, Certification, CertInfo, CompetitionType, Contest, Fair, SchoolClass, ClassEnrollment, ParentChildLink, TuitionInvoice, ClassAttendance, TuitionBatchPayment, InstagramConfig, InstagramPost, InstagramUploadDraft, InstagramUploadDraftItem, FutureCareerSave, ContentFinderSubmission, ContentIdeaThumbnailSubmission, AIPromptCardOrder, ContentFinderDraft, ContentIdeaFinderDraft, ContentPlanDraft, ChannelBrandingDraft
 from .forms import ProjectUploadForm, SignUpForm, AdminUserForm, AdminUserProfileForm, BadgeForm, ScheduleEventForm, TimetableForm, UserProfileUpdateForm, MedulabParentUpgradeForm, SocialOnboardingForm, SchoolClassForm
 from .holiday_utils import ensure_holidays
 
@@ -5634,7 +5634,8 @@ def board_certinfo_reorder(request):
 # --- 공모전 (Contest) 게시판 ---
 def board_contest(request):
     contests = Contest.objects.filter(is_active=True).order_by('end_date', '-created_at')
-    return render(request, 'arcade/board_contest.html', {'contests': contests})
+    fairs = [f for f in Fair.objects.filter(is_active=True).order_by('start_date', '-created_at') if not f.is_past]
+    return render(request, 'arcade/board_contest.html', {'contests': contests, 'fairs': fairs})
 
 
 def api_national_ai_schedule(request):
@@ -5691,6 +5692,50 @@ def board_contest_delete(request, pk):
         contest.delete()
         return redirect('board_contest')
     return render(request, 'arcade/board_confirm_delete.html', {'object': contest, 'title': '공모전 삭제', 'cancel_url': reverse('board_contest_detail', args=[pk])})
+
+
+@user_passes_test(lambda u: u.is_staff)
+def board_fair_create(request):
+    from .forms import FairForm
+    if request.method == 'POST':
+        form = FairForm(request.POST, request.FILES)
+        if form.is_valid():
+            form.save()
+            return redirect('board_contest')
+    else:
+        form = FairForm()
+    return render(request, 'arcade/board_form.html', {'form': form, 'title': '박람회·축제 추가'})
+
+
+@user_passes_test(lambda u: u.is_staff)
+def board_fair_update(request, pk):
+    from .forms import FairForm
+    fair = get_object_or_404(Fair, pk=pk)
+    if request.method == 'POST':
+        form = FairForm(request.POST, request.FILES, instance=fair)
+        if form.is_valid():
+            form.save()
+            return redirect('board_contest')
+    else:
+        form = FairForm(instance=fair)
+    return render(request, 'arcade/board_form.html', {'form': form, 'title': '박람회·축제 수정'})
+
+
+@user_passes_test(lambda u: u.is_staff)
+def board_fair_delete(request, pk):
+    fair = get_object_or_404(Fair, pk=pk)
+    if request.method == 'POST':
+        fair.delete()
+        return redirect('board_contest')
+    return render(request, 'arcade/board_confirm_delete.html', {'object': fair, 'title': '박람회·축제 삭제', 'cancel_url': reverse('board_contest')})
+
+
+@user_passes_test(lambda u: u.is_staff)
+@require_POST
+def board_contest_delete_closed(request):
+    from django.utils import timezone
+    deleted_count, _ = Contest.objects.filter(end_date__lt=timezone.localdate()).delete()
+    return JsonResponse({'status': 'success', 'deleted_count': deleted_count})
 
 
 @user_passes_test(lambda u: u.is_staff)

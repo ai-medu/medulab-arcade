@@ -874,6 +874,54 @@ class CompetitionType(models.Model):
         return self.name
 
 
+class Fair(models.Model):
+    title = models.CharField('행사명', max_length=200)
+    organizer = models.CharField('주최/주관', max_length=100, blank=True)
+    location = models.CharField('장소', max_length=150, blank=True)
+    start_date = models.DateField('시작일', null=True, blank=True)
+    end_date = models.DateField('종료일', null=True, blank=True)
+    thumbnail = models.ImageField('포스터/대표 이미지', upload_to='fairs/', blank=True, null=True)
+    link = models.URLField('관련 링크', blank=True, null=True)
+    description = models.TextField('소개 및 상세 설명', blank=True)
+    is_active = models.BooleanField('노출 여부', default=True)
+    created_at = models.DateTimeField('등록일', auto_now_add=True)
+
+    class Meta:
+        verbose_name = '박람회·축제'
+        verbose_name_plural = '박람회·축제'
+        ordering = ['start_date', '-created_at']
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def d_day(self):
+        from django.utils import timezone
+        import datetime
+        if not self.start_date:
+            return None
+        today = timezone.localdate() if timezone.is_aware(timezone.now()) else datetime.date.today()
+        delta = self.start_date - today
+        return delta.days
+
+    @property
+    def is_recently_added(self):
+        from django.utils import timezone
+        if not self.created_at:
+            return False
+        return (timezone.now() - self.created_at) <= timedelta(days=3)
+
+    @property
+    def is_past(self):
+        from django.utils import timezone
+        import datetime
+        today = timezone.localdate() if timezone.is_aware(timezone.now()) else datetime.date.today()
+        ref_date = self.end_date or self.start_date
+        if not ref_date:
+            return False
+        return ref_date < today
+
+
 class Contest(models.Model):
     title = models.CharField('공모전명', max_length=200)
     organizer = models.CharField('주최/주관', max_length=100)
@@ -910,6 +958,13 @@ class Contest(models.Model):
         if not self.category:
             return []
         return [c.strip() for c in self.category.split(',') if c.strip()]
+
+    @property
+    def is_recently_added(self):
+        from django.utils import timezone
+        if not self.created_at:
+            return False
+        return (timezone.now() - self.created_at) <= timedelta(days=3)
 
 
 class Attendance(models.Model):
