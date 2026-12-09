@@ -80,19 +80,20 @@
     .ld-links .ld-program { margin-top: 0; }
     .ld-sched { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(245, 158, 11, .55); background: rgba(245, 158, 11, .12); color: #d97706; font-weight: 800; font-size: 15px; cursor: pointer; transition: all .15s; }
     .ld-sched:hover { background: #f59e0b; color: #fff; border-color: #f59e0b; transform: translateY(-1px); }
-    .ld-sched-modal { position: fixed; inset: 0; background: rgba(2, 6, 23, .78); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
+    .ld-sched-modal { position: fixed; inset: 0; background: rgba(2, 6, 23, .78); display: none; align-items: center; justify-content: center; padding: 12px; z-index: 100000; }
     .ld-sched-modal.show { display: flex; }
-    .ld-sched-box { position: relative; width: min(1100px, 100%); background: #0b1530; border-radius: 16px; padding: 12px; }
-    .ld-sched-box:fullscreen { width: 100vw; height: 100vh; border-radius: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: #000; }
-    .ld-sched-box img { display: block; width: 100%; height: auto; border-radius: 10px; }
-    .ld-sched-box:fullscreen img { width: 100%; height: 100%; object-fit: contain; border-radius: 0; }
-    .ld-sched-tools { position: absolute; top: 20px; right: 20px; display: flex; gap: 8px; align-items: center; }
+    /* 위쪽 버튼 줄 + 아래 이미지. 이미지는 화면 높이 안에 맞춰서 16:9 그대로 보인다 */
+    .ld-sched-box { display: flex; flex-direction: column; gap: 10px; width: min(1100px, 100%, calc((100vh - 96px) * 16 / 9)); max-height: calc(100vh - 24px); background: #0b1530; border-radius: 16px; padding: 12px; box-sizing: border-box; }
+    .ld-sched-box:fullscreen { width: 100vw; max-height: none; height: 100vh; border-radius: 0; padding: 0; background: #000; position: relative; }
+    .ld-sched-box img { display: block; width: 100%; height: auto; min-height: 0; border-radius: 10px; }
+    .ld-sched-box:fullscreen img { flex: 1; width: 100%; height: 100%; object-fit: contain; border-radius: 0; }
+    .ld-sched-tools { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .ld-sched-box:fullscreen .ld-sched-tools { position: absolute; top: 16px; right: 16px; }
     .ld-sched-tools form { margin: 0; }
+    .ld-sched-tools button { border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 800; font-size: 14px; cursor: pointer; background: rgba(51, 65, 85, .9); color: #fff; }
+    .ld-sched-tools button:hover { background: #2563eb; }
     .ld-sched-tools button.danger:hover { background: #dc2626; }
     .ld-sched-empty { color: #cbd5e1; text-align: center; padding: 120px 20px; font-size: 17px; line-height: 1.8; }
-    .ld-sched-tools button { border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 800; font-size: 14px; cursor: pointer; background: rgba(15, 23, 42, .78); color: #fff; backdrop-filter: blur(4px); }
-    .ld-sched-tools button:hover { background: #2563eb; }
-    .ld-sched-box:fullscreen .ld-sched-tools { top: 16px; right: 16px; }
 </style>
 {% endblock %}
 
@@ -241,11 +242,6 @@
     {% if lecture.schedule_image or is_staff_view %}
     <div class="ld-sched-modal" id="ldSchedModal" role="dialog" aria-modal="true" aria-label="일정 안내">
         <div class="ld-sched-box" id="ldSchedBox">
-            {% if lecture.schedule_image %}
-            <img src="{{ lecture.schedule_image.url }}" alt="{{ lecture.code }} 일정 안내">
-            {% else %}
-            <div class="ld-sched-empty">등록된 일정 이미지가 없어요.<br>위쪽의 <b>이미지 올리기</b>로 올려 주세요.</div>
-            {% endif %}
             <div class="ld-sched-tools">
                 {% if is_staff_view %}
                 <form method="post" enctype="multipart/form-data" id="ldSchedUpForm">
@@ -265,6 +261,11 @@
                 {% if lecture.schedule_image %}<button type="button" id="ldSchedFull" title="전체화면">⛶ 전체화면</button>{% endif %}
                 <button type="button" id="ldSchedClose" title="닫기">✕ 닫기</button>
             </div>
+            {% if lecture.schedule_image %}
+            <img src="{{ lecture.schedule_image.url }}" alt="{{ lecture.code }} 일정 안내">
+            {% else %}
+            <div class="ld-sched-empty">등록된 일정 이미지가 없어요.<br>위쪽의 <b>이미지 올리기</b>로 올려 주세요.</div>
+            {% endif %}
         </div>
     </div>
     <script>
