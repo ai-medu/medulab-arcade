@@ -676,6 +676,7 @@
 })();
 </script>
 {% include 'learning_program/_mock_report.html' %}
+{% if has_sheet %}{% include 'learning_program/_mock_flow.html' %}{% endif %}
 <script>
 (function() {
     var btn = document.getElementById('aiceSheetBtn');

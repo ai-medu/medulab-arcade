@@ -1,0 +1,122 @@
+<script>
+/* 모의고사 본문 채점(문제 페이지) : 점수만 보여주고, 맞은 문항만 해설, 재도전 2회, 합격은 마지막에.
+   답안창(?sheet=1)과 같은 저장 값을 써서 두 곳의 재도전 횟수가 함께 줄어든다. */
+(function () {
+    var content = document.getElementById('aicePanelContent');
+    if (!content) return;
+    var cards = Array.prototype.slice.call(content.querySelectorAll('.jz-card[data-qid]'));
+    var gradeBtn = content.querySelector('.jz-grade-btn');
+    var summary = content.querySelector('.jz-score-summary');
+    if (!cards.length || !gradeBtn || !summary || typeof window.jzGradeAll !== 'function') return;
+    var m = /jzGradeAll\(\s*'([^']+)'\s*,\s*(\d+)\s*,\s*'([^']*)'\s*\)/.exec(gradeBtn.getAttribute('onclick') || '');
+    if (!m) return;
+    gradeBtn.removeAttribute('onclick');
+    gradeBtn.onclick = null;
+
+    var KEY = 'medulabSheet:{{ request.user.id }}:{{ item.id }}';
+    var MAX_TRIES = 3;   // 처음 채점 1번 + 재도전 2번
+    var state = { answers: {}, submitted: false, tries: 0, finished: false, retrying: false };
+    try { state = Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+    state.tries = state.tries || 0;
+    function save() {
+        var cur = {};
+        try { cur = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+        cur.answers = state.answers; cur.submitted = state.submitted; cur.tries = state.tries;
+        cur.finished = state.finished; cur.retrying = state.retrying;
+        try { localStorage.setItem(KEY, JSON.stringify(cur)); } catch (e) {}
+    }
+    function triesLeft() { return Math.max(0, MAX_TRIES - state.tries); }
+    function isFinal() { return !!state.finished || triesLeft() === 0; }
+    function readAnswer(card) {
+        var input = card.querySelector('.jz-num-input');
+        if (input) return input.value.trim();
+        var sel = card.querySelector('.jz-opt.selected');
+        return sel ? sel.dataset.idx : '';
+    }
+    function collect() {
+        if (state.submitted) return;
+        cards.forEach(function (card) { state.answers[card.dataset.qid] = readAnswer(card); });
+        save();
+    }
+    cards.forEach(function (card) {
+        var value = state.answers[card.dataset.qid];
+        var input = card.querySelector('.jz-num-input');
+        if (input) { if (value) input.value = value; }
+        else if (value !== undefined && value !== '') {
+            var opt = card.querySelector('.jz-opt[data-idx="' + value + '"]');
+            if (opt) opt.classList.add('selected');
+        }
+    });
+    content.addEventListener('input', collect);
+    content.addEventListener('click', function (e) { if (e.target.closest('.jz-opt')) collect(); });
+
+    function paintBtn() {
+        gradeBtn.style.opacity = '1';
+        if (state.submitted && isFinal()) {
+            gradeBtn.disabled = true; gradeBtn.textContent = '종료';
+            gradeBtn.style.background = '#dc2626'; gradeBtn.style.color = '#fff'; gradeBtn.style.cursor = 'default';
+        } else if (state.submitted) {
+            gradeBtn.disabled = false; gradeBtn.textContent = '🔁 재도전 (' + triesLeft() + '회 남음)';
+            gradeBtn.style.background = ''; gradeBtn.style.color = ''; gradeBtn.style.cursor = '';
+        } else {
+            gradeBtn.disabled = false; gradeBtn.textContent = '📝 채점하기';
+            gradeBtn.style.background = ''; gradeBtn.style.color = ''; gradeBtn.style.cursor = '';
+        }
+    }
+    // real = 학생이 직접 채점한 경우(횟수 차감, 서버에 점수 저장). false = 페이지를 다시 열어 결과만 복원
+    function grade(real) {
+        if (real) { cards.forEach(function (card) { state.answers[card.dataset.qid] = readAnswer(card); }); state.tries++; }
+        state.submitted = true; state.retrying = false;
+        window.__mockNoReport = !real;
+        gradeBtn.disabled = false;
+        window.jzGradeAll(m[1], parseInt(m[2], 10), m[3]);
+        window.__mockNoReport = false;
+        var correct = 0;
+        cards.forEach(function (card) {
+            var mark = card.querySelector('.jz-grade-mark');
+            var box = card.querySelector('.jz-answer-box');
+            var ok = mark && mark.textContent.indexOf('✅') === 0;
+            if (ok) { correct++; return; }
+            mark.textContent = '❌ 오답이에요';
+            if (!isFinal()) {   // 재도전이 모두 끝나면 틀린 문항의 해설도 보여준다
+                if (box) box.style.display = 'none';
+                card.querySelectorAll('.jz-opt.correct-reveal').forEach(function (o) { o.classList.remove('correct-reveal'); });
+            }
+        });
+        var sm = /<strong>(\d+)개<\/strong>[^<]*<strong>(\d+)점/.exec(summary.innerHTML);
+        var score = sm ? parseInt(sm[2], 10) : Math.round(correct / cards.length * 100);
+        if (correct === cards.length) state.finished = true;
+        save();
+        var h = '🎯 ' + cards.length + '문제 중 <strong>' + correct + '개</strong> 정답 · 점수 <strong>' + score + '점</strong> / 100점';
+        if (isFinal()) {
+            if (score >= 80) h += '<br><span class="jz-badge jz-badge-pass">✅ 합격 (80점 이상)</span>';
+        } else {
+            h += '<br><span style="font-weight:600;font-size:13px;opacity:.8;">틀린 문항은 다시 풀어 볼 수 있어요. (재도전 ' + triesLeft() + '회 남음)</span>';
+        }
+        summary.innerHTML = h;
+        paintBtn();
+        if (real) { try { summary.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
+    }
+    function retry() {
+        state.submitted = false; state.retrying = true; save();
+        cards.forEach(function (card) {
+            card.dataset.graded = '';
+            var mark = card.querySelector('.jz-grade-mark');
+            var box = card.querySelector('.jz-answer-box');
+            if (mark) { mark.style.display = 'none'; mark.textContent = ''; }
+            if (box) box.style.display = 'none';
+            card.querySelectorAll('.jz-opt').forEach(function (o) { o.disabled = false; o.classList.remove('correct-reveal', 'wrong-reveal'); });
+            var input = card.querySelector('.jz-num-input');
+            if (input) { input.disabled = false; input.classList.remove('correct', 'wrong'); }
+        });
+        summary.style.display = 'none'; summary.innerHTML = '';
+        paintBtn();
+        try { cards[0].scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
+    }
+    gradeBtn.addEventListener('click', function () {
+        if (!state.submitted) grade(true);
+        else if (!isFinal()) retry();
+    });
+    if (state.submitted) grade(false); else paintBtn();
+})();
+</script>

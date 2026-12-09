@@ -223,9 +223,11 @@
             if (ok) { correct++; }
             else {
                 wrongCount++;
-                mark.textContent = '❌ 오답이에요';       // 틀린 문항은 해설과 정답 표시를 보여주지 않는다
-                if (box) box.style.display = 'none';
-                card.querySelectorAll('.jz-opt.correct-reveal').forEach(function (o) { o.classList.remove('correct-reveal'); });
+                mark.textContent = '❌ 오답이에요';
+                if (!isFinal()) {   // 재도전이 남아 있는 동안은 틀린 문항의 해설·정답 표시를 숨긴다
+                    if (box) box.style.display = 'none';
+                    card.querySelectorAll('.jz-opt.correct-reveal').forEach(function (o) { o.classList.remove('correct-reveal'); });
+                }
             }
         });
         // 점수 (본문 채점기가 계산한 값을 그대로 쓴다)
