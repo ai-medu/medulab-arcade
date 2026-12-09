@@ -192,3 +192,45 @@ class MockViewTests(TestCase):
         LectureGuest.objects.create(lecture=code, user=self.admin, name='2499 관리자', name_key='2499관리자')
         self.client.post(url, {'action': 'delete_guest', 'guest_id': LectureGuest.objects.get(user=self.admin).id})
         self.assertTrue(User.objects.filter(pk=self.admin.pk).exists())
+
+    def test_schedule_image_upload_and_button(self):
+        import io
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from PIL import Image
+        now = timezone.now()
+        code = LectureCode.objects.create(code='이리공업고 6반', code_key='이리공업고6반', program=self.program,
+                                          start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=1))
+        url = reverse('lecture_code_detail', args=[code.id])
+        buf = io.BytesIO()
+        Image.new('RGB', (160, 90), '#123456').save(buf, 'PNG')
+        png = buf.getvalue()
+        with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
+            self.client.force_login(self.admin)
+            self.assertNotContains(self.client.get(url), 'ldSchedBtn')           # 이미지가 없으면 버튼이 없다
+            bad = self.client.post(url, {'action': 'schedule_upload',
+                                         'schedule_image': SimpleUploadedFile('x.png', b'not an image')})
+            code.refresh_from_db()
+            self.assertFalse(code.schedule_image)
+            self.client.post(url, {'action': 'schedule_upload',
+                                   'schedule_image': SimpleUploadedFile('a.png', png, content_type='image/png')})
+            code.refresh_from_db()
+            self.assertTrue(code.schedule_image)
+            page = self.client.get(url)
+            self.assertContains(page, 'id="ldSchedBtn"')
+            self.assertContains(page, code.schedule_image.url)
+            # 담당 강사는 보기만 가능, 올리기·지우기는 관리자만
+            teacher = User.objects.create_user('tea', password='x')
+            teacher.profile.user_type, teacher.profile.is_approved = 'medulab_teacher', True
+            teacher.profile.save()
+            code.teachers.add(teacher)
+            self.client.force_login(teacher)
+            self.assertContains(self.client.get(url), 'id="ldSchedBtn"')
+            self.client.post(url, {'action': 'schedule_remove'})
+            code.refresh_from_db()
+            self.assertTrue(code.schedule_image)
+            self.client.force_login(self.admin)
+            self.client.post(url, {'action': 'schedule_remove'})
+            code.refresh_from_db()
+            self.assertFalse(code.schedule_image)

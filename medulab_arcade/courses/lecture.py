@@ -464,6 +464,49 @@ def _score_rows(lecture):
     return columns, guests, total
 
 
+SCHEDULE_MAX_BYTES = 8 * 1024 * 1024
+
+
+def _schedule_action(request, lecture):
+    """일정 안내 이미지 올리기·지우기 (관리자만)"""
+    back = redirect("lecture_code_detail", pk=lecture.pk)
+    if not _staff(request.user):
+        messages.warning(request, "관리자만 일정 이미지를 바꿀 수 있어요.")
+        return back
+    if request.POST.get("action") == "schedule_remove":
+        if lecture.schedule_image:
+            lecture.schedule_image.delete(save=False)
+            lecture.schedule_image = ""
+            lecture.save(update_fields=["schedule_image"])
+        messages.success(request, "일정 안내 이미지를 지웠어요.")
+        return back
+    upload = request.FILES.get("schedule_image")
+    if upload is None:
+        messages.error(request, "이미지 파일을 골라 주세요.")
+        return back
+    if upload.size > SCHEDULE_MAX_BYTES:
+        messages.error(request, "이미지는 8MB 이하로 올려 주세요.")
+        return back
+    try:
+        from PIL import Image
+        with Image.open(upload) as im:
+            im.verify()
+            fmt = (im.format or "").upper()
+        upload.seek(0)
+    except Exception:
+        messages.error(request, "이미지 파일이 아니에요. PNG·JPG·WEBP 파일을 올려 주세요.")
+        return back
+    if fmt not in ("PNG", "JPEG", "WEBP"):
+        messages.error(request, "PNG·JPG·WEBP 파일만 올릴 수 있어요.")
+        return back
+    if lecture.schedule_image:
+        lecture.schedule_image.delete(save=False)
+    ext = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}[fmt]
+    lecture.schedule_image.save(f"lecture{lecture.pk}_{secrets.token_hex(4)}.{ext}", upload, save=True)
+    messages.success(request, "일정 안내 이미지를 올렸어요.")
+    return back
+
+
 def _guest_action(request, lecture):
     """잘못 입장한 학생의 학년반번호·이름을 고치거나, 학생과 그 기록을 지운다 (관리자·담당 강사)"""
     back = redirect("lecture_code_detail", pk=lecture.pk)
@@ -511,6 +554,8 @@ def code_detail(request, pk):
         messages.warning(request, "관리자와 담당 강사만 볼 수 있어요.")
         return redirect("home")
     if request.method == "POST":
+        if request.POST.get("action") in ("schedule_upload", "schedule_remove"):
+            return _schedule_action(request, lecture)
         return _guest_action(request, lecture)
     columns, guests, total = _score_rows(lecture)
     submitted = sum(1 for g in guests if any(c["latest"] is not None for c in g.cells))

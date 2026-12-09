@@ -76,6 +76,22 @@
     .ld-modal-box .row { display: flex; gap: 8px; margin-top: 16px; }
     .ld-modal-box .row button { flex: 1; padding: 10px; border-radius: 10px; border: 0; font-weight: 800; cursor: pointer; background: #2563eb; color: #fff; }
     .ld-modal-box .row button.gray { background: rgba(148, 163, 184, .25); color: var(--text-primary); }
+    .ld-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .ld-links .ld-program { margin-top: 0; }
+    .ld-sched { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(245, 158, 11, .55); background: rgba(245, 158, 11, .12); color: #d97706; font-weight: 800; font-size: 15px; cursor: pointer; transition: all .15s; }
+    .ld-sched:hover { background: #f59e0b; color: #fff; border-color: #f59e0b; transform: translateY(-1px); }
+    .ld-upload { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--text-secondary); }
+    .ld-upload label small { opacity: .8; }
+    .ld-sched-modal { position: fixed; inset: 0; background: rgba(2, 6, 23, .78); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
+    .ld-sched-modal.show { display: flex; }
+    .ld-sched-box { position: relative; width: min(1100px, 100%); background: #0b1530; border-radius: 16px; padding: 12px; }
+    .ld-sched-box:fullscreen { width: 100vw; height: 100vh; border-radius: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+    .ld-sched-box img { display: block; width: 100%; height: auto; border-radius: 10px; }
+    .ld-sched-box:fullscreen img { width: 100%; height: 100%; object-fit: contain; border-radius: 0; }
+    .ld-sched-tools { position: absolute; top: 20px; right: 20px; display: flex; gap: 8px; }
+    .ld-sched-tools button { border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 800; font-size: 14px; cursor: pointer; background: rgba(15, 23, 42, .78); color: #fff; backdrop-filter: blur(4px); }
+    .ld-sched-tools button:hover { background: #2563eb; }
+    .ld-sched-box:fullscreen .ld-sched-tools { top: 16px; right: 16px; }
 </style>
 {% endblock %}
 
@@ -89,9 +105,24 @@
             <span class="ld-pill {% if lecture.status_label == '입장 가능' %}open{% elif lecture.status_label == '시작 전' %}soon{% elif lecture.status_label == '꺼짐' %}off{% else %}done{% endif %}">{{ lecture.status_label }}</span>
         </div>
 
-        <a class="ld-program" href="{% url 'course_home' lecture.program_id %}" title="이 특강의 메듀랩 클래스로 들어가요">
-            📚 {{ lecture.program.name }} <small>메듀랩 클래스 바로가기 →</small>
-        </a>
+        <div class="ld-links">
+            {% if lecture.schedule_image %}
+            <button type="button" class="ld-sched" id="ldSchedBtn" title="이 특강의 일정 안내 이미지를 크게 봐요">📅 일정안내</button>
+            {% endif %}
+            <a class="ld-program" href="{% url 'course_home' lecture.program_id %}" title="이 특강의 메듀랩 클래스로 들어가요">
+                📚 {{ lecture.program.name }} <small>메듀랩 클래스 바로가기 →</small>
+            </a>
+        </div>
+        {% if is_staff_view %}
+        <form class="ld-upload" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="schedule_upload">
+            <label>일정 이미지 {% if lecture.schedule_image %}바꾸기{% else %}올리기{% endif %} <small>(PNG·JPG·WEBP, 16:9 권장)</small></label>
+            <input type="file" name="schedule_image" accept="image/png,image/jpeg,image/webp" required>
+            <button type="submit" class="ld-mini">올리기</button>
+            {% if lecture.schedule_image %}<button type="submit" class="ld-mini del" name="action" value="schedule_remove" formnovalidate onclick="return confirm('일정 이미지를 지울까요?');">지우기</button>{% endif %}
+        </form>
+        {% endif %}
 
         <div class="ld-meta">
             <div><b>이용 시간</b>{{ lecture.start_at|date:"m/d(D) H:i" }} ~ {{ lecture.end_at|date:"m/d(D) H:i" }}</div>
@@ -216,5 +247,33 @@
         });
     })();
     </script>
+    {% if lecture.schedule_image %}
+    <div class="ld-sched-modal" id="ldSchedModal" role="dialog" aria-modal="true" aria-label="일정 안내">
+        <div class="ld-sched-box" id="ldSchedBox">
+            <img src="{{ lecture.schedule_image.url }}" alt="{{ lecture.code }} 일정 안내">
+            <div class="ld-sched-tools">
+                <button type="button" id="ldSchedFull" title="전체화면">⛶ 전체화면</button>
+                <button type="button" id="ldSchedClose" title="닫기">✕ 닫기</button>
+            </div>
+        </div>
+    </div>
+    <script>
+    (function () {
+        var modal = document.getElementById('ldSchedModal'), box = document.getElementById('ldSchedBox');
+        var fs = document.getElementById('ldSchedFull');
+        function open() { modal.classList.add('show'); }
+        function close() { if (document.fullscreenElement) document.exitFullscreen(); modal.classList.remove('show'); }
+        document.getElementById('ldSchedBtn').addEventListener('click', open);
+        document.getElementById('ldSchedClose').addEventListener('click', close);
+        modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('show') && !document.fullscreenElement) close(); });
+        fs.addEventListener('click', function () {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else if (box.requestFullscreen) box.requestFullscreen();
+        });
+        document.addEventListener('fullscreenchange', function () { fs.textContent = document.fullscreenElement ? '⤢ 전체화면 종료' : '⛶ 전체화면'; });
+    })();
+    </script>
+    {% endif %}
 </div>
 {% endblock %}

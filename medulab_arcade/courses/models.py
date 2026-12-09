@@ -491,6 +491,7 @@ class LectureCode(models.Model):
     is_active = models.BooleanField('사용', default=True)
     teachers = models.ManyToManyField(User, blank=True, related_name='lecture_codes_taught',
                                       verbose_name='담당 강사')
+    schedule_image = models.ImageField('일정 안내 이미지', upload_to='lecture_schedule/', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
