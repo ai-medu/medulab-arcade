@@ -115,6 +115,10 @@ def mock_submit(request):
     is_guest = LectureGuest.objects.filter(user=request.user).exists()
     is_final = request.POST.get('final') == '1'
     recorded = is_guest == is_final
+    if recorded and is_guest:   # 창을 닫을 때·종료할 때 같은 답안이 두 번 와도 한 번만 남긴다
+        last = MockExamResult.objects.filter(user=request.user, item=item).first()
+        if last and [d.get('given') for d in last.detail] == [d['given'] for d in detail]:
+            recorded = False
     if recorded:
         MockExamResult.objects.create(user=request.user, item=item, score=score, correct=correct,
                                       total=total, detail=detail)

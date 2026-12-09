@@ -143,6 +143,9 @@ class MockViewTests(TestCase):
         self.assertEqual(MockExamResult.objects.count(), 0)
         last = self.client.post(reverse('mock_submit'), {'item_id': self.items[0].id, 'answers': answers, 'final': '1'})
         self.assertTrue(last.json()['recorded'])
+        again = self.client.post(reverse('mock_submit'), {'item_id': self.items[0].id, 'answers': answers, 'final': '1'})
+        self.assertFalse(again.json()['recorded'])      # 창 닫힘 + 종료로 같은 답안이 두 번 와도 한 번만
+        self.assertEqual(MockExamResult.objects.count(), 1)
         self.assertEqual(self.client.post(reverse('mock_submit'), {
             'item_id': self.items[1].id, 'answers': '{}'}).status_code, 404)   # 공개되지 않은 항목
         self.client.logout()

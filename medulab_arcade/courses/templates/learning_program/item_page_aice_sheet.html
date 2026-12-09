@@ -285,6 +285,20 @@
         e.preventDefault();
         e.returnValue = '';
     });
+    // 종료 버튼 없이 창이 닫히거나 새로고침돼도 마지막 답안의 점수를 남긴다 (서버가 같은 답안은 중복으로 저장하지 않는다)
+    window.addEventListener('pagehide', function () {
+        if (leaving || !(state.endAt || state.submitted || state.retrying)) return;
+        var answers = state.answers || {};
+        if (!Object.keys(answers).some(function (k) { return String(answers[k] || '').trim() !== ''; })) return;
+        var csrf = document.querySelector('#aiceCsrfForm [name=csrfmiddlewaretoken]');
+        try {
+            fetch('/courses/api/mock-submit/', {
+                method: 'POST', keepalive: true,
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrf ? csrf.value : '' },
+                body: 'final=1&item_id=' + encodeURIComponent(panel.dataset.itemId) + '&answers=' + encodeURIComponent(JSON.stringify(answers))
+            });
+        } catch (e) {}
+    });
     // 종료 : 최종 답안을 서버에 보내 점수를 남기고(특강 입장 학생은 이때만 기록), 저장된 답과 횟수를 지운 뒤 창을 닫는다
     function finish() {
         modal.classList.remove('show');
