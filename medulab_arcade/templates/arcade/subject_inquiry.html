@@ -376,6 +376,19 @@
     <div class="tp-field-label">다음에 AI에게 질문한다면 무엇을 더 구체적으로 입력하고 싶나요?</div>
     <textarea id="reflect3" class="tp-textarea tp-short"></textarea>
 
+    <div class="tp-field-label">AI의 답변도 비교해 봅시다. 3번과 6번에서 고른 흥미로웠던 점은 어떻게 달라졌나요?</div>
+    <div class="tp-compare">
+      <div class="tp-compare-card"><b>처음 질문의 답변 (3번)</b><div id="cmpAnsFirst" style="white-space:pre-wrap;"></div></div>
+      <div class="tp-compare-card last"><b>수정한 질문의 답변 (6번)</b><div id="cmpAnsLast" style="white-space:pre-wrap;"></div></div>
+    </div>
+
+    <div class="tp-field-label">두 답변을 비교해 보니 어떤 차이점이 있었나요?</div>
+    <p class="tp-section-note" style="margin-top:0;">내용의 자세한 정도, 구체적인 예시나 숫자, 답변의 모양(표·목록 등), 내 탐구에 쓸 수 있는 정도를 살펴보세요.</p>
+    <textarea id="reflect4" class="tp-textarea tp-short" placeholder="예: 두 번째 답변에는 실험 방법과 준비물이 구체적으로 나와 있었다."></textarea>
+
+    <div class="tp-field-label">어느 답변이 내 탐구에 더 도움이 되었나요? 그 이유는 무엇인가요?</div>
+    <textarea id="reflect5" class="tp-textarea tp-short"></textarea>
+
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(6)">← 이전</button>
       <button type="button" class="tp-nav-btn" disabled></button>
@@ -742,6 +755,14 @@ function tpRenderCompare() {
   ].join('\n\n');
   tpShowText('cmpFirst', first, '');
   tpShowText('cmpLast', last, '');
+
+  // 답변 비교: 3번과 6번에서 고른 흥미로웠던 점
+  const answers = prefix => [
+    ...[1, 2, 3].map(i => `${'①②③'[i - 1]} ${tpVal(`${prefix}${i}`) || '(아직 적지 않았어요)'}`),
+    `왜 흥미로웠나요? ${tpVal(`${prefix}Why`) || '(아직 적지 않았어요)'}`
+  ].join('\n');
+  tpShowText('cmpAnsFirst', answers('tpInterest'), '');
+  tpShowText('cmpAnsLast', answers('tpFinalInterest'), '');
 }
 
 function tpGenerateCraft() {
@@ -813,7 +834,9 @@ ${tpVal('tpMyTopic')}
 7. 나의 프롬프트 돌아보기
 - AI에게 질문하면서 새롭게 생각하게 된 것: ${tpVal('reflect1')}
 - 처음 질문과 마지막 질문이 달라진 점: ${tpVal('reflect2')}
-- 다음에 더 구체적으로 입력하고 싶은 것: ${tpVal('reflect3')}`;
+- 다음에 더 구체적으로 입력하고 싶은 것: ${tpVal('reflect3')}
+- 두 답변(3번·6번)을 비교한 차이점: ${tpVal('reflect4')}
+- 내 탐구에 더 도움이 된 답변과 이유: ${tpVal('reflect5')}`;
 
   document.getElementById('tpPromptBox').textContent = summary;
   const section = document.getElementById('tpPromptSection');

@@ -592,7 +592,8 @@ SHEET_SECTIONS = [
     ('6. 구체화 답변 체크하기', [('흥미로웠던 점 ①', 'tpFinalInterest1'), ('흥미로웠던 점 ②', 'tpFinalInterest2'),
                                   ('흥미로웠던 점 ③', 'tpFinalInterest3'), ('왜 흥미로웠나요?', 'tpFinalInterestWhy')]),
     ('7. 나의 프롬프트 돌아보기', [('새롭게 생각하게 된 것', 'reflect1'), ('처음·마지막 질문의 차이', 'reflect2'),
-                            ('다음에 더 구체적으로 입력할 것', 'reflect3')]),
+                            ('다음에 더 구체적으로 입력할 것', 'reflect3'),
+                            ('두 답변(3번·6번)의 차이점', 'reflect4'), ('더 도움이 된 답변과 이유', 'reflect5')]),
 ]
 # 보고서의 선택 항목. 화면(_inquiry_report_js.html)의 목록과 같아야 한다.
 RP_METHODS = ['교과서 및 책 조사', '인터넷 자료 조사', '생성형 AI 활용', '관찰', '실험', '설문조사',
