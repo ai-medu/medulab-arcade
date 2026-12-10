@@ -328,6 +328,8 @@
     <textarea id="upRole" class="tp-textarea tp-short" placeholder="예: 너는 중학생의 과학 실험을 도와주는 탐구코치야."></textarea>
 
     <div class="tp-field-label">명령(Action) - <span class="tp-craft-def">질문을 '해야 할 일'로 바꿔요.</span></div>
+    <p class="tp-section-note" style="margin:0 0 6px;">3번의 처음 답변과 비교했을 때 달라진 점이 눈에 띄도록, 명령에 넣고 싶은 보기를 눌러 보세요. 여러 개를 고를 수 있어요. (예: 어려웠던 설명을 "5살도 이해할 수 있게 쉽게" 받기)</p>
+    <div class="tp-fmt-chips" id="upActionChips"></div>
     <textarea id="upAction" class="tp-textarea tp-short" placeholder="예: 이 질문을 학교에서 실험할 수 있는 방법으로 구체적으로 알려 줘."></textarea>
 
     <div class="tp-field-label">형식(Format) - <span class="tp-craft-def">답을 받을 '모양'을 정해요.</span></div>
@@ -680,6 +682,46 @@ function tpBuildFormatChips() {
   render();
 }
 tpBuildFormatChips();
+
+// 5번 명령(Action) 보기. 3번의 처음 답변과 달라진 점이 쉽게 보이도록 고르는 문장들이다.
+const TP_ACTION_CHIPS = [
+  ['🧒 5살도 이해하게', '5살 어린이도 이해할 수 있게 아주 쉬운 말로 설명해줘.'],
+  ['📖 어려운 낱말 풀이', '어려운 낱말이 나오면 쉬운 말로 풀어서 알려줘.'],
+  ['🍎 생활 속 예시', '우리 생활 속 예시를 하나 들어서 설명해줘.'],
+  ['🧩 비유로 설명', '재미있는 비유를 들어서 설명해줘.'],
+  ['🪜 단계별 설명', '1단계, 2단계처럼 순서대로 나눠서 설명해줘.'],
+  ['🔍 더 자세히', '3번의 처음 답변보다 더 자세히 설명해줘.'],
+  ['🧪 직접 해 보는 방법', '내가 직접 해 볼 수 있는 방법도 알려줘.'],
+  ['✅ 한 줄 핵심 정리', '마지막에 핵심을 한 줄로 정리해줘.']
+];
+
+function tpBuildActionChips() {
+  const wrap = document.getElementById('upActionChips');
+  const area = document.getElementById('upAction');
+  const render = () => {
+    [...wrap.children].forEach(btn => btn.classList.toggle('active', area.value.includes(btn.dataset.text)));
+  };
+  TP_ACTION_CHIPS.forEach(([label, text]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tp-fmt-chip';
+    btn.textContent = label;
+    btn.dataset.text = text;
+    btn.addEventListener('click', () => {
+      let value = area.value;
+      if (value.includes(text)) value = value.replace(text, '').replace(/ {2,}/g, ' ').trim();
+      else value = (value + ' ' + text).trim();
+      area.value = value;
+      delete area.dataset.auto;   // 직접 고친 칸으로 본다
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+      render();
+    });
+    wrap.appendChild(btn);
+  });
+  area.addEventListener('input', render);
+  render();
+}
+tpBuildActionChips();
 
 // 4번 CRAFT를 쓸 때 참고하도록 1번(관심 교과 찾기)에서 적은 내용을 간단히 보여 준다
 function tpRenderRef() {
