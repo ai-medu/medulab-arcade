@@ -544,7 +544,7 @@ function slImport() {
     .filter(([learn]) => learn)
     .map(([learn, from]) => from ? `${learn} (출처: ${from})` : learn).join('\n');
   const changed = tpVal('tpAiTopic') && tpVal('tpMyTopic')
-    ? `AI가 제안한 주제: ${tpVal('tpAiTopic')}\n내가 수정한 주제: ${tpVal('tpMyTopic')}` : '';
+    ? `AI가 제안한 질문: ${tpVal('tpAiTopic')}\n내가 수정한 질문: ${tpVal('tpMyTopic')}` : '';
   const values = [
     [tpVal('rpTopic') || tpVal('tpMyTopic'), tpVal('rpName'), [subject, unit].filter(Boolean).join(' · ')],
     [tpVal('rpConcept') || s.concept, tpVal('tpCuriosity'), tpVal('rpMotive') || tpVal('tpReason'), tpVal('tpQuestion')],

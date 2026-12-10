@@ -290,16 +290,37 @@
     </div>
   </div>
 
-  <!-- 4. AI가 제안한 주제를 나의 탐구주제로 바꾸기 -->
+  <!-- 4. AI가 제안한 질문을 나의 탐구질문으로 바꾸기 -->
   <div class="tp-section tp-step" data-step="5">
-    <div class="tp-step-label">4. AI가 제안한 주제를 나의 탐구주제로 바꾸기</div>
-    <p class="tp-section-note">AI가 만든 주제를 그대로 사용하지 않고 내 생각을 넣어 수정해 봅시다.</p>
+    <div class="tp-step-label">4. AI가 제안한 질문을 나의 탐구질문으로 바꾸기</div>
+    <p class="tp-section-note">AI가 만든 질문을 그대로 사용하지 않고 내 생각을 넣어 수정해 봅시다.</p>
 
-    <div class="tp-field-label">AI가 제안한 주제</div>
-    <textarea id="tpAiTopic" class="tp-textarea tp-short" placeholder="AI가 제안해 준 탐구주제를 적어 보세요."></textarea>
+    <div class="tp-field-label">4번에서 내가 선택한 질문</div>
+    <div class="tp-asked" id="chosenQ2"></div>
 
-    <div class="tp-field-label">내가 수정한 주제</div>
-    <textarea id="tpMyTopic" class="tp-textarea tp-short" placeholder="내 생각을 더해서 수정한 탐구주제를 적어 보세요."></textarea>
+    <div class="tp-field-label">AI가 제안한 질문</div>
+    <textarea id="tpAiTopic" class="tp-textarea tp-short" placeholder="AI가 제안해 준 질문을 적어 보세요."></textarea>
+
+    <div class="tp-field-label">AI가 제안한 질문 업그레이드하기</div>
+    <p class="tp-section-note" style="margin-top:0;">AI가 제안한 질문에 맥락·역할·명령·형식·어조를 더해 더 좋은 질문으로 만들어 봅시다.</p>
+
+    <div class="tp-field-label">맥락(Context) - <span class="tp-craft-def">'지금 내 상황'을 더해요.</span></div>
+    <textarea id="upContext" class="tp-textarea tp-short" placeholder="예: 나는 과학 시간에 광합성을 배우고 있고, 직접 실험해 보고 싶어."></textarea>
+
+    <div class="tp-field-label">역할(Role) - <span class="tp-craft-def">AI에게 '맡길 역할'을 정해요.</span></div>
+    <textarea id="upRole" class="tp-textarea tp-short" placeholder="예: 너는 중학생의 과학 실험을 도와주는 탐구코치야."></textarea>
+
+    <div class="tp-field-label">명령(Action) - <span class="tp-craft-def">질문을 '해야 할 일'로 바꿔요.</span></div>
+    <textarea id="upAction" class="tp-textarea tp-short" placeholder="예: 이 질문을 학교에서 실험할 수 있는 방법으로 구체적으로 알려 줘."></textarea>
+
+    <div class="tp-field-label">형식(Format) - <span class="tp-craft-def">답을 받을 '모양'을 정해요.</span></div>
+    <textarea id="upFormat" class="tp-textarea tp-short" placeholder="예: 준비물, 방법, 예상 결과 순서로 표로 정리해 줘."></textarea>
+
+    <div class="tp-field-label">어조(Tone) - <span class="tp-craft-def">'말투와 난이도'를 정해요.</span></div>
+    <textarea id="upTone" class="tp-textarea tp-short" placeholder="예: 중학생이 이해하기 쉬운 말로 설명해 줘."></textarea>
+
+    <div class="tp-field-label">내가 수정한 질문</div>
+    <textarea id="tpMyTopic" class="tp-textarea tp-short" placeholder="내 생각을 더해서 수정한 탐구질문을 적어 보세요."></textarea>
 
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(4)">← 이전</button>
@@ -543,6 +564,7 @@ function tpGoStep(n) {
   tpRenderProgress();
   if (n === TOTAL_STEPS) tpRenderCompare();
   if (n === COMPARE_STEP) tpRenderAnswers();
+  if (n === 5) tpShowText('chosenQ2', tpVal('tpQuestion2'), 'STEP 2에서 선택한 질문을 적으면 여기에 보여요.');
   if (n === 2) tpRefreshQuestionsPrompt();
   tpUpdateNext();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -719,9 +741,15 @@ ${craftLines}
 - 내가 선택한 질문: ${tpVal('tpQuestion2')}
 - 질문 점검(${rpChecked('tpQCheck2').length}/${TP_Q_CHECKS.length}): ${rpChecked('tpQCheck2').join(' / ') || '체크한 항목 없음'}
 
-4. AI가 제안한 주제를 나의 탐구주제로 바꾸기
-- AI가 제안한 주제: ${tpVal('tpAiTopic')}
-- 내가 수정한 주제: ${tpVal('tpMyTopic')}
+4. AI가 제안한 질문을 나의 탐구질문으로 바꾸기
+- 4번에서 내가 선택한 질문: ${tpVal('tpQuestion2')}
+- AI가 제안한 질문: ${tpVal('tpAiTopic')}
+- 업그레이드 - 맥락: ${tpVal('upContext')}
+- 업그레이드 - 역할: ${tpVal('upRole')}
+- 업그레이드 - 명령: ${tpVal('upAction')}
+- 업그레이드 - 형식: ${tpVal('upFormat')}
+- 업그레이드 - 어조: ${tpVal('upTone')}
+- 내가 수정한 질문: ${tpVal('tpMyTopic')}
 
 STEP 3. 두 AI 응답 비교하기
 - 달라진 내용이나 형식: ${tpVal('ansDiff')}
