@@ -24,7 +24,7 @@
 {% block content %}
 <div class="iq-wrap">
   <h1>{{ student.grade }} {{ student.class_no }}반 {{ student.number }}번 {{ student.name }}</h1>
-  <p class="iq-sub">{{ course.title }} · 활동지 {{ student.step }} / 7 단계{% if student.last_seen %} · 마지막 접속 {{ student.last_seen|date:"n월 j일 H:i" }}{% endif %}</p>
+  <p class="iq-sub">{{ course.title }} · 활동지 {{ student.step }} / 6 단계{% if student.last_seen %} · 마지막 접속 {{ student.last_seen|date:"n월 j일 H:i" }}{% endif %}</p>
 
   {% if request.GET.reset %}<div class="iq-notice">비밀번호를 초기화했어요. 학생이 다음에 입장할 때 적는 4자리가 새 비밀번호가 돼요.</div>{% endif %}
 

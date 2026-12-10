@@ -72,7 +72,7 @@ function iqRender(students) {
     iqEl('td', `${s.number}번`, tr);
     const link = iqEl('a', s.name, iqEl('td', '', tr));
     link.href = IQ_STUDENT_URL.replace('/0/', `/${s.id}/`);
-    iqEl('td', `${s.step} / 7`, tr);
+    iqEl('td', `${s.step} / 6`, tr);
     iqEl('td', s.sheet, tr);
     iqEl('td', s.report, tr);
     iqEl('td', `${s.slides}장`, tr);

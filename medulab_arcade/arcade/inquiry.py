@@ -196,7 +196,7 @@ def save(request, student, payload):
         return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
     try:
         rev = int(payload.get('rev'))
-        step = min(max(int(data.get('step') or 1), 1), 7)
+        step = min(max(int(data.get('step') or 1), 1), 6)
     except (TypeError, ValueError):
         return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
 
@@ -589,8 +589,6 @@ SHEET_SECTIONS = [
                           ('업그레이드 - 역할', 'upRole'), ('업그레이드 - 명령', 'upAction'),
                           ('업그레이드 - 형식', 'upFormat'), ('업그레이드 - 어조', 'upTone'),
                           ('내가 수정한 질문', 'tpMyTopic')]),
-    ('STEP 3. 두 응답 비교', [('달라진 내용이나 형식', 'ansDiff'), ('더 도움이 된 부분', 'ansHelp'),
-                          ('불분명하거나 확인이 필요한 점', 'ansUnclear')]),
     ('5. 나의 프롬프트 돌아보기', [('새롭게 생각하게 된 것', 'reflect1'), ('처음·마지막 질문의 차이', 'reflect2'),
                             ('다음에 더 구체적으로 입력할 것', 'reflect3')]),
 ]
