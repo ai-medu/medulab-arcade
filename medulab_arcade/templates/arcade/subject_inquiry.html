@@ -295,14 +295,11 @@
     <div class="tp-step-label">4. AI가 제안한 질문을 나의 탐구질문으로 바꾸기</div>
     <p class="tp-section-note">AI가 만든 질문을 그대로 사용하지 않고 내 생각을 넣어 수정해 봅시다.</p>
 
-    <div class="tp-field-label">4번에서 내가 선택한 질문</div>
+    <div class="tp-field-label">AI가 제안한 질문 (4번에서 내가 선택한 질문)</div>
     <div class="tp-asked" id="chosenQ2"></div>
 
-    <div class="tp-field-label">AI가 제안한 질문</div>
-    <textarea id="tpAiTopic" class="tp-textarea tp-short" placeholder="AI가 제안해 준 질문을 적어 보세요."></textarea>
-
     <div class="tp-field-label">AI가 제안한 질문 업그레이드하기</div>
-    <p class="tp-section-note" style="margin-top:0;">AI가 제안한 질문에 맥락·역할·명령·형식·어조를 더해 더 좋은 질문으로 만들어 봅시다.</p>
+    <p class="tp-section-note" style="margin-top:0;">AI가 제안한 질문에 맥락·역할·명령·형식·어조를 더해 더 좋은 질문으로 만들어 봅시다. 명령 칸에는 선택한 질문이 미리 들어 있어요.</p>
 
     <div class="tp-field-label">맥락(Context) - <span class="tp-craft-def">'지금 내 상황'을 더해요.</span></div>
     <textarea id="upContext" class="tp-textarea tp-short" placeholder="예: 나는 과학 시간에 광합성을 배우고 있고, 직접 실험해 보고 싶어."></textarea>
@@ -320,7 +317,9 @@
     <textarea id="upTone" class="tp-textarea tp-short" placeholder="예: 중학생이 이해하기 쉬운 말로 설명해 줘."></textarea>
 
     <div class="tp-field-label">내가 수정한 질문</div>
-    <textarea id="tpMyTopic" class="tp-textarea tp-short" placeholder="내 생각을 더해서 수정한 탐구질문을 적어 보세요."></textarea>
+    <p class="tp-section-note" style="margin-top:0;">위에 적은 맥락·역할·명령·형식·어조를 이어서 자동으로 만들어져요. 고쳐 써도 괜찮아요.</p>
+    <textarea id="tpMyTopic" class="tp-textarea" placeholder="위 칸을 채우면 여기에 수정한 질문이 만들어져요."></textarea>
+    <div style="text-align:center;margin-top:10px;"><button type="button" class="tp-copy-btn" onclick="tpCopyMyQuestion()">📋 프롬프트 복사하기</button></div>
 
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(4)">← 이전</button>
@@ -537,7 +536,7 @@ function tpGoStep(n) {
   document.getElementById('tpGenerateWrap').style.display = (n === TOTAL_STEPS) ? 'block' : 'none';
   tpRenderProgress();
   if (n === TOTAL_STEPS) tpRenderCompare();
-  if (n === 5) tpShowText('chosenQ2', tpVal('tpQuestion2'), 'STEP 2에서 선택한 질문을 적으면 여기에 보여요.');
+  if (n === 5) tpPrepareUpgrade();
   if (n === 2) tpRefreshQuestionsPrompt();
   tpUpdateNext();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -643,6 +642,48 @@ function tpCraftText() {
   return ['craftContext', 'craftRole', 'craftAction', 'craftFormat', 'craftTone'].map(tpVal).filter(Boolean).join('\n');
 }
 
+// 5번: 선택한 질문을 보여 주고, 명령 칸에 기본으로 넣고, 맥락·역할·명령·형식·어조로 '내가 수정한 질문'을 만든다
+const TP_UP_IDS = ['upContext', 'upRole', 'upAction', 'upFormat', 'upTone'];
+
+function tpUpBuild() {
+  return TP_UP_IDS.map(tpVal).filter(Boolean).join('\n');
+}
+
+// 자동으로 넣은 값이거나 비어 있을 때만 새 값으로 바꾼다 (학생이 직접 고친 내용은 지키기)
+function tpAutoSet(id, value) {
+  const el = document.getElementById(id);
+  const cur = el.value.trim();
+  if (cur !== '' && cur !== (el.dataset.auto || '')) return;
+  el.dataset.auto = value;
+  if (el.value === value) return;
+  el.value = value;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function tpSyncMyQuestion() {
+  const my = document.getElementById('tpMyTopic');
+  // 저장돼 있던 값이 지금 만든 값과 같으면 자동으로 만든 것으로 본다
+  if (my.dataset.auto === undefined && my.value.trim() === tpUpBuild()) my.dataset.auto = my.value.trim();
+  tpAutoSet('tpMyTopic', tpUpBuild());
+}
+
+function tpPrepareUpgrade() {
+  const chosen = tpVal('tpQuestion2');
+  tpShowText('chosenQ2', chosen, '4번에서 선택한 질문을 적으면 여기에 보여요.');
+  const action = document.getElementById('upAction');
+  if (action.dataset.auto === undefined && action.value.trim() === chosen) action.dataset.auto = chosen;
+  if (chosen) tpAutoSet('upAction', chosen);
+  tpSyncMyQuestion();
+}
+
+TP_UP_IDS.forEach(id => document.getElementById(id).addEventListener('input', tpSyncMyQuestion));
+
+function tpCopyMyQuestion() {
+  const text = tpVal('tpMyTopic');
+  if (!text) { tpShowToast('위 칸을 먼저 채워 주세요!'); return; }
+  tpCopyText(text);
+}
+
 function tpShowText(id, text, emptyText) {
   const el = document.getElementById(id);
   el.textContent = text || emptyText;
@@ -716,14 +757,14 @@ ${craftLines}
 - 질문 점검(${rpChecked('tpQCheck2').length}/${TP_Q_CHECKS.length}): ${rpChecked('tpQCheck2').join(' / ') || '체크한 항목 없음'}
 
 4. AI가 제안한 질문을 나의 탐구질문으로 바꾸기
-- 4번에서 내가 선택한 질문: ${tpVal('tpQuestion2')}
-- AI가 제안한 질문: ${tpVal('tpAiTopic')}
+- AI가 제안한 질문(4번에서 내가 선택한 질문): ${tpVal('tpQuestion2')}
 - 업그레이드 - 맥락: ${tpVal('upContext')}
 - 업그레이드 - 역할: ${tpVal('upRole')}
 - 업그레이드 - 명령: ${tpVal('upAction')}
 - 업그레이드 - 형식: ${tpVal('upFormat')}
 - 업그레이드 - 어조: ${tpVal('upTone')}
-- 내가 수정한 질문: ${tpVal('tpMyTopic')}
+- 내가 수정한 질문(프롬프트):
+${tpVal('tpMyTopic')}
 
 5. 나의 프롬프트 돌아보기
 - AI에게 질문하면서 새롭게 생각하게 된 것: ${tpVal('reflect1')}

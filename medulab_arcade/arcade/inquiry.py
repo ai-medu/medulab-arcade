@@ -585,7 +585,7 @@ SHEET_SECTIONS = [
                           ('흥미로웠던 점 ③', 'tpInterest3'), ('왜 흥미로웠나요?', 'tpInterestWhy')]),
     ('STEP 2. 질문 구체화', [('맥락', 'craftContext'), ('역할', 'craftRole'), ('명령', 'craftAction'),
                           ('형식', 'craftFormat'), ('어조', 'craftTone'), ('내가 선택한 질문', 'tpQuestion2')]),
-    ('4. 나의 탐구질문으로 바꾸기', [('AI가 제안한 질문', 'tpAiTopic'), ('업그레이드 - 맥락', 'upContext'),
+    ('4. 나의 탐구질문으로 바꾸기', [('업그레이드 - 맥락', 'upContext'),
                           ('업그레이드 - 역할', 'upRole'), ('업그레이드 - 명령', 'upAction'),
                           ('업그레이드 - 형식', 'upFormat'), ('업그레이드 - 어조', 'upTone'),
                           ('내가 수정한 질문', 'tpMyTopic')]),
