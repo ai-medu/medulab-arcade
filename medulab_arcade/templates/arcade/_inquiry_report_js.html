@@ -114,7 +114,7 @@ function rpImport() {
     el.classList.add('rp-imported');   // 가져온 칸은 연한 색으로 구별한다. 학생이 고치면 색이 없어진다.
   };
   set('rpGrade', tpGrade);
-  set('rpTopic', tpVal('tpMyTopic') || tpVal('tpTopic') || tpVal('tpQuestion'));
+  set('rpTopic', tpVal('tpMyTopic') || tpVal('tpAiTopic') || tpVal('tpQuestion'));
   set('rpMotive', [tpVal('tpReason'), tpVal('tpCuriosity')].filter(Boolean).join('\n'));
   set('rpSubject', s.course);
   set('rpUnit', s.unit);
@@ -434,7 +434,7 @@ function slFilled(s) {
 
 // 모든 슬라이드에 똑같이 들어가는 디자인 설명
 function slDesignLines(pageNumber) {
-  const topic = tpVal('sl0_0') || tpVal('rpTopic') || tpVal('tpMyTopic') || tpVal('tpTopic');
+  const topic = tpVal('sl0_0') || tpVal('rpTopic') || tpVal('tpMyTopic');
   const extra = tpVal('slExtra');
   return [
     '[공통 디자인] 모든 슬라이드에 똑같이 적용',
@@ -546,7 +546,7 @@ function slImport() {
   const changed = tpVal('tpAiTopic') && tpVal('tpMyTopic')
     ? `AI가 제안한 주제: ${tpVal('tpAiTopic')}\n내가 수정한 주제: ${tpVal('tpMyTopic')}` : '';
   const values = [
-    [tpVal('rpTopic') || tpVal('tpMyTopic') || tpVal('tpTopic'), tpVal('rpName'), [subject, unit].filter(Boolean).join(' · ')],
+    [tpVal('rpTopic') || tpVal('tpMyTopic'), tpVal('rpName'), [subject, unit].filter(Boolean).join(' · ')],
     [tpVal('rpConcept') || s.concept, tpVal('tpCuriosity'), tpVal('rpMotive') || tpVal('tpReason'), tpVal('tpQuestion')],
     [rpMethodList(), ''],
     [tpCraftText() || tpVal('tpStep1Question'),

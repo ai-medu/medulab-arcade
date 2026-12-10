@@ -196,7 +196,7 @@ def save(request, student, payload):
         return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
     try:
         rev = int(payload.get('rev'))
-        step = min(max(int(data.get('step') or 1), 1), 8)
+        step = min(max(int(data.get('step') or 1), 1), 7)
     except (TypeError, ValueError):
         return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
 
@@ -585,11 +585,10 @@ SHEET_SECTIONS = [
                           ('흥미로웠던 점 ③', 'tpInterest3'), ('왜 흥미로웠나요?', 'tpInterestWhy')]),
     ('STEP 2. 질문 구체화', [('맥락', 'craftContext'), ('역할', 'craftRole'), ('명령', 'craftAction'),
                           ('형식', 'craftFormat'), ('어조', 'craftTone'), ('내가 선택한 질문', 'tpQuestion2')]),
+    ('4. 나의 탐구주제로 바꾸기', [('AI가 제안한 주제', 'tpAiTopic'), ('내가 수정한 주제', 'tpMyTopic')]),
     ('STEP 3. 두 응답 비교', [('달라진 내용이나 형식', 'ansDiff'), ('더 도움이 된 부분', 'ansHelp'),
                           ('불분명하거나 확인이 필요한 점', 'ansUnclear')]),
-    ('4. 내가 선택한 탐구주제', [('탐구주제', 'tpTopic'), ('선택한 이유', 'tpTopicReason')]),
-    ('5. 나의 탐구주제로 바꾸기', [('AI가 제안한 주제', 'tpAiTopic'), ('내가 수정한 주제', 'tpMyTopic')]),
-    ('6. 나의 프롬프트 돌아보기', [('새롭게 생각하게 된 것', 'reflect1'), ('처음·마지막 질문의 차이', 'reflect2'),
+    ('5. 나의 프롬프트 돌아보기', [('새롭게 생각하게 된 것', 'reflect1'), ('처음·마지막 질문의 차이', 'reflect2'),
                             ('다음에 더 구체적으로 입력할 것', 'reflect3')]),
 ]
 # 보고서의 선택 항목. 화면(_inquiry_report_js.html)의 목록과 같아야 한다.

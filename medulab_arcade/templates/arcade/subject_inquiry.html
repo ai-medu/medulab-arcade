@@ -290,8 +290,25 @@
     </div>
   </div>
 
-  <!-- STEP3 두 응답 비교하기 -->
+  <!-- 4. AI가 제안한 주제를 나의 탐구주제로 바꾸기 -->
   <div class="tp-section tp-step" data-step="5">
+    <div class="tp-step-label">4. AI가 제안한 주제를 나의 탐구주제로 바꾸기</div>
+    <p class="tp-section-note">AI가 만든 주제를 그대로 사용하지 않고 내 생각을 넣어 수정해 봅시다.</p>
+
+    <div class="tp-field-label">AI가 제안한 주제</div>
+    <textarea id="tpAiTopic" class="tp-textarea tp-short" placeholder="AI가 제안해 준 탐구주제를 적어 보세요."></textarea>
+
+    <div class="tp-field-label">내가 수정한 주제</div>
+    <textarea id="tpMyTopic" class="tp-textarea tp-short" placeholder="내 생각을 더해서 수정한 탐구주제를 적어 보세요."></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(4)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(6)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- STEP3 두 응답 비교하기 -->
+  <div class="tp-section tp-step" data-step="6">
     <div class="tp-step-label">STEP 3. 두 AI 응답 비교하기</div>
     <p class="tp-section-note">STEP 1의 기본 질문과 STEP 2의 완성된 프롬프트에 AI가 어떻게 다르게 답했는지 살펴봅시다.</p>
 
@@ -310,45 +327,14 @@
     <textarea id="ansUnclear" class="tp-textarea" placeholder="사실인지 다른 자료로 확인해 보고 싶은 내용, 이해가 안 되는 부분을 적어 보세요."></textarea>
 
     <div class="tp-step-nav">
-      <button type="button" class="tp-nav-btn" onclick="tpGoStep(4)">← 이전</button>
-      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(6)">다음 →</button>
-    </div>
-  </div>
-
-  <!-- 4. 내가 선택한 탐구주제 -->
-  <div class="tp-section tp-step" data-step="6">
-    <div class="tp-step-label">4. 내가 선택한 탐구주제</div>
-    <textarea id="tpTopic" class="tp-textarea tp-short" placeholder="AI와 나눈 대화를 바탕으로 정한 탐구주제를 적어 보세요."></textarea>
-
-    <div class="tp-field-label">이 질문을 선택한 이유</div>
-    <textarea id="tpTopicReason" class="tp-textarea tp-short" placeholder="왜 이 탐구주제를 선택했는지 적어 보세요."></textarea>
-
-    <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(5)">← 이전</button>
       <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(7)">다음 →</button>
     </div>
   </div>
 
-  <!-- 5. AI가 제안한 주제를 나의 탐구주제로 바꾸기 -->
+  <!-- 5. 나의 프롬프트 돌아보기 -->
   <div class="tp-section tp-step" data-step="7">
-    <div class="tp-step-label">5. AI가 제안한 주제를 나의 탐구주제로 바꾸기</div>
-    <p class="tp-section-note">AI가 만든 주제를 그대로 사용하지 않고 내 생각을 넣어 수정해 봅시다.</p>
-
-    <div class="tp-field-label">AI가 제안한 주제</div>
-    <textarea id="tpAiTopic" class="tp-textarea tp-short" placeholder="AI가 제안해 준 탐구주제를 적어 보세요."></textarea>
-
-    <div class="tp-field-label">내가 수정한 주제</div>
-    <textarea id="tpMyTopic" class="tp-textarea tp-short" placeholder="내 생각을 더해서 수정한 탐구주제를 적어 보세요."></textarea>
-
-    <div class="tp-step-nav">
-      <button type="button" class="tp-nav-btn" onclick="tpGoStep(6)">← 이전</button>
-      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(8)">다음 →</button>
-    </div>
-  </div>
-
-  <!-- 6. 나의 프롬프트 돌아보기 -->
-  <div class="tp-section tp-step" data-step="8">
-    <div class="tp-step-label">6. 나의 프롬프트 돌아보기</div>
+    <div class="tp-step-label">5. 나의 프롬프트 돌아보기</div>
 
     <div class="tp-field-label">AI에게 질문하면서 새롭게 생각하게 된 것은?</div>
     <textarea id="reflect1" class="tp-textarea tp-short"></textarea>
@@ -364,7 +350,7 @@
     <textarea id="reflect3" class="tp-textarea tp-short"></textarea>
 
     <div class="tp-step-nav">
-      <button type="button" class="tp-nav-btn" onclick="tpGoStep(7)">← 이전</button>
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(6)">← 이전</button>
       <button type="button" class="tp-nav-btn" disabled></button>
     </div>
   </div>
@@ -532,8 +518,8 @@ function tpRenderPicker() {
 
 tpRenderPicker();
 
-const TOTAL_STEPS = 8;
-const COMPARE_STEP = 5;
+const TOTAL_STEPS = 7;
+const COMPARE_STEP = 6;
 let tpCurrentStep = 1;
 
 function tpRenderProgress() {
@@ -733,20 +719,16 @@ ${craftLines}
 - 내가 선택한 질문: ${tpVal('tpQuestion2')}
 - 질문 점검(${rpChecked('tpQCheck2').length}/${TP_Q_CHECKS.length}): ${rpChecked('tpQCheck2').join(' / ') || '체크한 항목 없음'}
 
+4. AI가 제안한 주제를 나의 탐구주제로 바꾸기
+- AI가 제안한 주제: ${tpVal('tpAiTopic')}
+- 내가 수정한 주제: ${tpVal('tpMyTopic')}
+
 STEP 3. 두 AI 응답 비교하기
 - 달라진 내용이나 형식: ${tpVal('ansDiff')}
 - 내 질문에 더 도움이 된 부분: ${tpVal('ansHelp')}
 - 아직 불분명하거나 확인이 필요한 점: ${tpVal('ansUnclear')}
 
-4. 내가 선택한 탐구주제
-- 탐구주제: ${tpVal('tpTopic')}
-- 이 질문을 선택한 이유: ${tpVal('tpTopicReason')}
-
-5. AI가 제안한 주제를 나의 탐구주제로 바꾸기
-- AI가 제안한 주제: ${tpVal('tpAiTopic')}
-- 내가 수정한 주제: ${tpVal('tpMyTopic')}
-
-6. 나의 프롬프트 돌아보기
+5. 나의 프롬프트 돌아보기
 - AI에게 질문하면서 새롭게 생각하게 된 것: ${tpVal('reflect1')}
 - 처음 질문과 마지막 질문이 달라진 점: ${tpVal('reflect2')}
 - 다음에 더 구체적으로 입력하고 싶은 것: ${tpVal('reflect3')}`;
