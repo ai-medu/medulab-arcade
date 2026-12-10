@@ -6,7 +6,10 @@ const TP_EXAMPLE = {
   tpQuestion: '빛의 세기는 식물의 광합성에 어떤 영향을 줄까?',
   tpStep1Question: '빛의 세기는 식물의 광합성에 어떤 영향을 줄까?',
   tpStep1Answer: '(예시 응답) 빛이 강해질수록 광합성 양은 늘어나지만, 어느 세기를 넘으면 더 늘지 않습니다. 온도와 이산화 탄소 농도도 영향을 줍니다.',
-  tpStep1Interesting: '빛이 계속 강해져도 광합성이 끝없이 늘지는 않는다는 점',
+  tpInterest1: '빛이 강해질수록 광합성 양은 늘어나지만, 어느 세기를 넘으면 더 늘지 않습니다.',
+  tpInterest2: '온도와 이산화 탄소 농도도 영향을 줍니다.',
+  tpInterest3: '빛이 약해도 광합성은 완전히 멈추지 않고 조금씩 일어난다.',
+  tpInterestWhy: '빛이 계속 강해져도 광합성이 끝없이 늘지는 않는다는 점이 신기했고, 다른 조건도 함께 봐야 한다는 걸 알았다.',
   craftContext: '나는 과학 시간에 식물의 광합성을 배우고 있어.',
   craftRole: '너는 중학생의 과학 탐구를 도와주는 탐구코치야.',
   craftAction: '빛의 세기와 광합성의 관계에 대해 학교에서 직접 실험하거나 관찰할 수 있는 탐구 질문 5개를 제안해 줘.',
@@ -73,6 +76,7 @@ function tpFillExample() {
 
   tpPickExampleUnit();
   put(TP_EXAMPLE);
+  tpSyncInterest();
   tpGenerateCraft();
   rpImport();
   document.querySelectorAll('#rpMethods input').forEach(el => {

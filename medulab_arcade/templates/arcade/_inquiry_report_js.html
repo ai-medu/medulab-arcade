@@ -549,7 +549,8 @@ function slImport() {
     [tpVal('rpTopic') || tpVal('tpMyTopic') || tpVal('tpTopic'), tpVal('rpName'), [subject, unit].filter(Boolean).join(' · ')],
     [tpVal('rpConcept') || s.concept, tpVal('tpCuriosity'), tpVal('rpMotive') || tpVal('tpReason'), tpVal('tpQuestion')],
     [rpMethodList(), ''],
-    [tpCraftText() || tpVal('tpStep1Question'), tpVal('tpStep1Interesting'), changed],
+    [tpCraftText() || tpVal('tpStep1Question'),
+      [1, 2, 3].map(i => tpVal(`tpInterest${i}`)).filter(Boolean).join('\n'), changed],
     [tpVal('rpContent'), sources, ''],
     [tpVal('rpResult'), ''],
     ['', tpVal('rpConclusion'), '', tpVal('rpNewQ')]

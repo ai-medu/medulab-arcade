@@ -180,10 +180,13 @@ function tpRestore() {
   if (SL_COLORS[data.design?.color]) slDesign.color = data.design.color;
   slRenderDesign();
 
+  // 흥미로운 점이 한 칸이던 때 저장한 내용은 첫 칸으로 옮긴다.
+  if (data.fields.tpStep1Interesting && !data.fields.tpInterest1) data.fields.tpInterest1 = data.fields.tpStep1Interesting;
   Object.entries(data.fields).forEach(([id, value]) => {
     const el = document.getElementById(id);
     if (el) el.value = value;
   });
+  tpSyncInterest();
   (data.imported || []).forEach(id => document.getElementById(id)?.classList.add('rp-imported'));
   document.querySelectorAll('#rpMethods input, #rpVerify input').forEach(el => {
     el.checked = (data.checks || []).includes(`${el.closest('.rp-checks').id}|${el.value}`);

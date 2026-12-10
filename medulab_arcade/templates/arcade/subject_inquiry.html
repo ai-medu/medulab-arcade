@@ -89,6 +89,7 @@
   .tp-compare-card div.tp-asked { font-size:12.5px; color:#6a6486; border-bottom:1px dashed #D9D4F5; padding-bottom:8px; margin-bottom:8px; max-height:90px; overflow-y:auto; }
   .tp-compare-card div.tp-answer { max-height:360px; overflow-y:auto; }
   .tp-textarea.tp-answer-input { min-height:150px; }
+  .tp-textarea:disabled { background:#F3F1FA; cursor:not-allowed; }
 
   .tp-toast { position:fixed; bottom:32px; left:50%; transform:translateX(-50%); background:#1f2430; color:#fff; padding:12px 24px; border-radius:999px; font-size:14px; font-weight:600; z-index:9999; pointer-events:none; opacity:0; transition:opacity .3s; white-space:nowrap; }
   .tp-toast.show { opacity:1; }
@@ -177,9 +178,16 @@
   <!-- 2. 질문 만들기 -->
   <div class="tp-section tp-step" data-step="2">
     <div class="tp-step-label">2. 질문 만들기</div>
-    <p class="tp-section-note">내가 선택한 교과와 관련하여 떠올린 질문은 무엇인가요?</p>
-    <textarea id="tpQuestion" class="tp-textarea" placeholder="궁금했던 점을 완전한 질문 문장으로 다듬어서 적어 보세요."></textarea>
-    <button type="button" class="tp-nav-btn" style="margin-top:8px;" onclick="tpFillFromCuriosity()">⬆️ 1번에서 적은 궁금한 점 가져오기</button>
+    <p class="tp-section-note">1번에서 고른 교과·단원과 적은 이유, 궁금했던 점을 모아 AI에게 질문 5가지를 만들어 달라고 하는 프롬프트예요. 복사해서 ChatGPT·Gemini 같은 AI에 붙여넣어 보세요.</p>
+    <button type="button" class="tp-mini-generate-btn" onclick="tpShowQuestionsPrompt()">✨ 질문 5가지 프롬프트 만들기</button>
+    <div id="tpQPromptSection" class="tp-prompt-section hidden">
+      <div class="tp-prompt-box" id="tpQPromptBox"></div>
+      <button type="button" class="tp-copy-btn" onclick="tpCopyBox('tpQPromptBox')">📋 프롬프트 복사하기</button>
+    </div>
+
+    <div class="tp-field-label">내가 선택한 질문</div>
+    <p class="tp-section-note" style="margin-top:0;">AI가 알려 준 5가지 질문 중 가장 탐구하고 싶은 질문을 골라 붙여넣고, 필요하면 내 말로 다듬어 적어 보세요.</p>
+    <textarea id="tpQuestion" class="tp-textarea" placeholder="예: 빛의 세기는 식물의 광합성에 어떤 영향을 줄까?"></textarea>
 
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(1)">← 이전</button>
@@ -193,7 +201,7 @@
 
     <div class="tp-field-label">내가 AI에게 입력한 질문</div>
     <textarea id="tpStep1Question" class="tp-textarea tp-short" placeholder="2번에서 만든 질문을 그대로, 또는 조금 다듬어서 적어 보세요."></textarea>
-    <button type="button" class="tp-nav-btn" style="margin-top:4px;" onclick="tpFillFromQuestion()">⬆️ 2번 질문 가져오기</button>
+    <button type="button" class="tp-nav-btn" style="margin-top:4px;" onclick="tpFillFromQuestion()">⬆️ 2번에서 선택한 질문 가져오기</button>
     <div class="tp-generate-wrap" style="margin:16px 0;">
       <button type="button" class="tp-mini-generate-btn" onclick="tpCopyStep1()">📋 이 질문 복사해서 AI에게 물어보기</button>
     </div>
@@ -202,8 +210,15 @@
     <p class="tp-section-note">ChatGPT/Gemini 등에게 위 질문을 물어본 뒤, 받은 답변을 복사해서 붙여넣어 주세요.</p>
     <textarea id="tpStep1Answer" class="tp-textarea tp-answer-input" placeholder="AI가 답한 내용을 여기에 붙여넣기"></textarea>
 
-    <div class="tp-field-label">AI가 알려준 내용 중 흥미로웠던 점</div>
-    <textarea id="tpStep1Interesting" class="tp-textarea" placeholder="AI의 답변 중에서 흥미로웠거나 더 알아보고 싶어진 내용을 적어 보세요."></textarea>
+    <div class="tp-field-label">AI가 알려준 내용 중 흥미로웠던 점 (3군데)</div>
+    <p class="tp-section-note" style="margin-top:0;">AI의 응답에서 흥미로웠거나 더 알아보고 싶어진 부분을 복사해서 아래 칸에 하나씩 붙여넣어 보세요.</p>
+    <textarea id="tpInterest1" class="tp-textarea tp-short" placeholder="흥미로운 부분 ① 붙여넣기" aria-label="흥미로운 부분 1"></textarea>
+    <textarea id="tpInterest2" class="tp-textarea tp-short" placeholder="흥미로운 부분 ② 붙여넣기" aria-label="흥미로운 부분 2" style="margin-top:8px;"></textarea>
+    <textarea id="tpInterest3" class="tp-textarea tp-short" placeholder="흥미로운 부분 ③ 붙여넣기" aria-label="흥미로운 부분 3" style="margin-top:8px;"></textarea>
+
+    <div class="tp-field-label">왜 흥미로웠나요?</div>
+    <p class="tp-section-note" id="tpInterestNote" style="margin-top:0;"></p>
+    <textarea id="tpInterestWhy" class="tp-textarea" disabled></textarea>
 
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(2)">← 이전</button>
@@ -521,6 +536,7 @@ function tpGoStep(n) {
   tpRenderProgress();
   if (n === TOTAL_STEPS) tpRenderCompare();
   if (n === COMPARE_STEP) tpRenderAnswers();
+  if (n === 2) tpRefreshQuestionsPrompt();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -542,11 +558,62 @@ function tpResolveUnit() {
 
 function tpVal(id) { return document.getElementById(id).value.trim(); }
 
-function tpFillFromCuriosity() {
-  const c = tpVal('tpCuriosity');
-  if (!c) { tpShowToast('1번에 궁금했던 점을 먼저 적어 주세요!'); return; }
-  document.getElementById('tpQuestion').value = c;
+// 1번에서 고르고 적은 내용을 모아 AI에게 질문 5가지를 뽑아 달라는 프롬프트
+function tpQuestionsPrompt() {
+  const unit = tpResolveUnit();
+  const lines = [
+    `- 학년: ${tpGrade}`,
+    `- 관심 있는 교과: ${tpSubject}`,
+    unit ? `- 관심 있는 단원·내용: ${unit}` : '',
+    tpVal('tpReason') ? `- 이 내용을 선택한 이유: ${tpVal('tpReason')}` : '',
+    tpVal('tpCuriosity') ? `- 수업을 들으며 궁금했던 점: ${tpVal('tpCuriosity')}` : ''
+  ].filter(Boolean);
+  return [
+    `나는 ${tpGrade} 학생이고, 학교 수업을 들으며 아래 내용에 관심이 생겼어.`,
+    '',
+    '[나의 관심]',
+    ...lines,
+    '',
+    '[부탁]',
+    '위 내용을 바탕으로 내가 더 알아보고 싶어 할 만한 질문을 서로 다른 관점에서 5가지 만들어 줘.',
+    '- 번호를 붙여 한 줄에 하나씩, 완전한 질문 문장으로 써 줘.',
+    `- ${tpGrade} 학생이 이해할 수 있는 쉬운 말로, 내가 수업에서 배운 내용과 이어지게 해 줘.`,
+    '- 정답이 하나로 정해진 퀴즈보다 자료 조사, 관찰, 실험, 비교로 탐구해 볼 수 있는 질문으로 만들어 줘.',
+    '- 위에 적지 않은 사실이나 출처는 지어내지 마.'
+  ].join('\n');
 }
+
+function tpShowQuestionsPrompt() {
+  if (!rpSheetUsed()) { tpShowToast('1번에서 단원을 고르고 이유와 궁금했던 점을 먼저 적어 주세요!'); return; }
+  document.getElementById('tpQPromptBox').textContent = tpQuestionsPrompt();
+  document.getElementById('tpQPromptSection').classList.remove('hidden');
+}
+
+// 1번을 고치면 이미 만든 프롬프트도 따라 바뀐다
+function tpRefreshQuestionsPrompt() {
+  const section = document.getElementById('tpQPromptSection');
+  if (section.classList.contains('hidden')) return;
+  if (rpSheetUsed()) document.getElementById('tpQPromptBox').textContent = tpQuestionsPrompt();
+  else section.classList.add('hidden');
+}
+
+// 흥미로운 부분 3군데를 모두 채워야 이유를 적을 수 있다
+function tpSyncInterest() {
+  const full = [1, 2, 3].every(i => tpVal(`tpInterest${i}`));
+  const why = document.getElementById('tpInterestWhy');
+  why.disabled = !full;
+  why.placeholder = full ? '붙여넣은 3가지가 왜 흥미로웠는지 내 생각을 적어 보세요.' : '흥미로운 부분 3가지를 모두 채우면 적을 수 있어요.';
+  document.getElementById('tpInterestNote').textContent = full
+    ? '' : `흥미로운 부분을 ${[1, 2, 3].filter(i => !tpVal(`tpInterest${i}`)).length}군데 더 채우면 이유를 적을 수 있어요.`;
+}
+document.addEventListener('input', e => {
+  if (e.target.id?.startsWith('tpInterest')) tpSyncInterest();
+  if (document.getElementById('viewSheet').contains(e.target)) tpRefreshQuestionsPrompt();
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('#viewSheet .tp-btn-group, #viewSheet .tp-unit-grid, #viewSheet .tp-item-list')) tpRefreshQuestionsPrompt();
+});
+tpSyncInterest();
 
 function tpFillFromQuestion() {
   const q = tpVal('tpQuestion');
@@ -612,14 +679,17 @@ function tpGenerateSummary() {
 - 수업을 들으며 궁금했던 점: ${tpVal('tpCuriosity')}
 
 2. 질문 만들기
-- 떠올린 질문: ${tpVal('tpQuestion')}
+- 내가 선택한 질문: ${tpVal('tpQuestion')}
 
 3. 생성형 AI에게 질문하기
 STEP 1. 기본 질문
 - 내가 AI에게 입력한 질문: ${tpVal('tpStep1Question')}
 - AI의 응답:
 ${tpVal('tpStep1Answer')}
-- AI가 알려준 내용 중 흥미로웠던 점: ${tpVal('tpStep1Interesting')}
+- AI가 알려준 내용 중 흥미로웠던 점 ①: ${tpVal('tpInterest1')}
+- AI가 알려준 내용 중 흥미로웠던 점 ②: ${tpVal('tpInterest2')}
+- AI가 알려준 내용 중 흥미로웠던 점 ③: ${tpVal('tpInterest3')}
+- 왜 흥미로웠나요?: ${tpVal('tpInterestWhy')}
 
 STEP 2. 질문을 더 구체적으로 만들어 보기
 - 맥락(Context): ${tpVal('craftContext')}
