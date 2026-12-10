@@ -196,6 +196,11 @@
     <p class="tp-section-note" style="margin-top:0;">AI가 알려 준 5가지 질문 중 가장 탐구하고 싶은 질문을 골라 붙여넣고, 필요하면 내 말로 다듬어 적어 보세요.</p>
     <textarea id="tpQuestion" class="tp-textarea" placeholder="예: 빛의 세기는 식물의 광합성에 어떤 영향을 줄까?"></textarea>
 
+    <div class="tp-field-label">이 질문을 잘 골랐는지 확인해 볼까요?</div>
+    <p class="tp-section-note" style="margin-top:0;">내가 고른 질문에 해당하는 것에 체크해 보세요.</p>
+    <div class="rp-checks column" id="tpQCheck"></div>
+    <p class="tp-section-note" id="tpQCheckNote" style="margin-top:12px;"></p>
+
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(1)">← 이전</button>
       <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(3)">다음 →</button>
@@ -702,6 +707,7 @@ function tpGenerateSummary() {
 
 2. 질문 만들기
 - 내가 선택한 질문: ${tpVal('tpQuestion')}
+- 질문 점검(${rpChecked('tpQCheck').length}/${TP_Q_CHECKS.length}): ${rpChecked('tpQCheck').join(' / ') || '체크한 항목 없음'}
 
 3. 생성형 AI에게 질문하기
 STEP 1. 기본 질문

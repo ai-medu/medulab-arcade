@@ -10,7 +10,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .inquiry import RP_METHODS, RP_VERIFY
+from .inquiry import QUESTION_CHECKS, RP_METHODS, RP_VERIFY
 from .models import InquiryCourse, InquiryExternalTeacher, InquiryImage, InquiryStudent
 
 MEDIA = tempfile.mkdtemp(prefix='inquiry-test-')
@@ -310,7 +310,7 @@ class InquiryTest(TestCase):
         client, _ = self.enter(name='<b>x</b>')
         student = InquiryStudent.objects.get()
         data = {'fields': {'tpReason': '<script>alert(1)</script>', 'rpTopic': '<i>빛과 식물</i>'},
-                'checks': ['rpMethods|인터넷 자료 조사'],
+                'checks': ['rpMethods|인터넷 자료 조사', f'tpQCheck|{QUESTION_CHECKS[0]}'],
                 'summary': {'subject': '과학', 'unit': '빛'}}
         self.post_json(client, 'inquiry_save', {'student': student.pk, 'rev': 0, 'data': data})
         _, boss = self.user('boss', staff=True)
@@ -325,5 +325,7 @@ class InquiryTest(TestCase):
         self.assertContains(res, '☐ 관찰')
         # 서버의 선택 항목이 학생 화면의 목록과 같은지
         page = client.get(reverse('subject_inquiry'))
-        for label in RP_METHODS + RP_VERIFY:
+        self.assertContains(res, f'☑ {QUESTION_CHECKS[0]}')
+        self.assertContains(res, f'☐ {QUESTION_CHECKS[1]}')
+        for label in RP_METHODS + RP_VERIFY + QUESTION_CHECKS:
             self.assertContains(page, f"'{label}'")

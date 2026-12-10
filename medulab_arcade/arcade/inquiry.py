@@ -599,8 +599,20 @@ RP_VERIFY = ['누가 만든 자료인지 확인했다.', '자료가 언제 만�
              'AI가 알려준 정보도 다른 자료에서 확인했다.', '실제로 존재하는 출처인지 확인했다.']
 
 
+# 학생이 '내가 선택한 질문'을 스스로 점검하는 항목. 화면(_inquiry_report_js.html)의 TP_Q_CHECKS 와 같아야 한다.
+QUESTION_CHECKS = ['내가 정말 궁금한 질문이에요.', '1번에서 고른 교과·단원과 관련이 있어요.',
+                   '예·아니요로만 끝나지 않는 질문이에요. (왜? 어떻게?)',
+                   '자료 조사, 관찰, 실험, 설문 등으로 알아볼 수 있어요.',
+                   '지금 내가 할 수 있는 시간과 방법으로 해 볼 수 있어요.']
+
+
 def _text(value):
     return value.strip() if isinstance(value, str) else ''
+
+
+def _question_checks(data):
+    checks = {c for c in data.get('checks') or [] if isinstance(c, str)}
+    return [(f'tpQCheck|{label}' in checks, label) for label in QUESTION_CHECKS]
 
 
 def _sections(layout, data):
@@ -632,6 +644,7 @@ def student_page(request, pk):
         'course': student.course, 'student': student,
         'subject': _text(summary.get('subject')), 'unit': _text(summary.get('unit')),
         'sheet': _sections(SHEET_SECTIONS, data), 'report': _report_sheet(data),
+        'qchecks': _question_checks(data),
         'slides': [(slot, url) for kind, slot, url in images if kind == 'slide'],
         'results': [(slot, url) for kind, slot, url in images if kind == 'result'],
     })

@@ -18,7 +18,7 @@ function tpFields() {
 }
 
 function tpCheckKeys() {
-  return ['rpMethods', 'rpVerify'].flatMap(id => rpChecked(id).map(v => `${id}|${v}`));
+  return ['rpMethods', 'rpVerify', 'tpQCheck'].flatMap(id => rpChecked(id).map(v => `${id}|${v}`));
 }
 
 function tpCollect() {
@@ -189,9 +189,10 @@ function tpRestore() {
   tpSyncInterest();
   tpUpdateNext();
   (data.imported || []).forEach(id => document.getElementById(id)?.classList.add('rp-imported'));
-  document.querySelectorAll('#rpMethods input, #rpVerify input').forEach(el => {
+  document.querySelectorAll('#rpMethods input, #rpVerify input, #tpQCheck input').forEach(el => {
     el.checked = (data.checks || []).includes(`${el.closest('.rp-checks').id}|${el.value}`);
   });
+  tpQCheckNote();
   if (data.craft) {
     document.getElementById('tpCraftBox').textContent = tpCraftText();
     document.getElementById('tpCraftSection').classList.remove('hidden');

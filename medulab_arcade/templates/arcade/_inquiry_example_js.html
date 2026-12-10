@@ -70,7 +70,7 @@ function tpFillExample() {
   if (typed && !confirm('지금 입력한 내용을 예시 내용으로 바꿀까요? 되돌릴 수 없어요.')) return;
 
   tpFields().forEach(el => { el.value = ''; el.classList.remove('rp-imported'); });
-  document.querySelectorAll('#rpMethods input, #rpVerify input').forEach(el => { el.checked = false; });
+  document.querySelectorAll('#rpMethods input, #rpVerify input, #tpQCheck input').forEach(el => { el.checked = false; });
   const put = values => Object.entries(values).forEach(([id, value]) => { document.getElementById(id).value = value; });
 
   tpPickExampleUnit();
@@ -81,7 +81,8 @@ function tpFillExample() {
   document.querySelectorAll('#rpMethods input').forEach(el => {
     if (['교과서 및 책 조사', '생성형 AI 활용', '관찰', '실험'].includes(el.value)) el.checked = true;
   });
-  document.querySelectorAll('#rpVerify input').forEach(el => { el.checked = true; });
+  document.querySelectorAll('#rpVerify input, #tpQCheck input').forEach(el => { el.checked = true; });
+  tpQCheckNote();
   slImport();
   put(TP_EXAMPLE_SLIDES);
   slRefresh();

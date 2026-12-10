@@ -43,7 +43,8 @@
     </dl>
     {% for title, rows in sheet %}
     <h3>{{ title }}</h3>
-    <dl>{% for label, value in rows %}<dt>{{ label }}</dt><dd{% if not value %} class="blank"{% endif %}>{{ value|default:"(비어 있음)" }}</dd>{% endfor %}</dl>
+    <dl>{% for label, value in rows %}<dt>{{ label }}</dt><dd{% if not value %} class="blank"{% endif %}>{{ value|default:"(비어 있음)" }}</dd>{% endfor %}
+      {% if title|slice:":2" == "2." %}<dt>선택한 질문 점검</dt>{% for on, label in qchecks %}<dd>{% if on %}☑{% else %}☐{% endif %} {{ label }}</dd>{% endfor %}{% endif %}</dl>
     {% endfor %}
   </div>
 
