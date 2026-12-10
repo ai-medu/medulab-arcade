@@ -112,17 +112,29 @@ function rpSheetUsed() {
   return tpPicked.size > 0 || [...document.querySelectorAll('#viewSheet textarea, #unitCustom')].some(el => el.value.trim());
 }
 
+// 가져오기: [칸, 새 값] 목록을 받아 채운다.
+// 비어 있거나 전에 가져온(파란) 칸은 새 내용으로 바꾼다. 직접 쓴(또는 예전에 쓴) 칸이 새 내용과 다르면 바꿀지 물어본다.
+// 반환값: 실제로 바뀐 칸 수
+function tpApplyImport(pairs) {
+  const todo = pairs.filter(([el, value]) => value && el.value.trim() !== value.trim());
+  const manual = todo.filter(([el]) => el.value.trim() && !el.classList.contains('rp-imported'));
+  const replaceManual = manual.length > 0 && confirm(
+    `직접 쓰거나 예전에 가져온 칸 ${manual.length}개가 지금 활동지 내용과 달라요.\n활동지의 새 내용으로 모두 바꿀까요?\n\n[확인] 모두 새 내용으로 바꾸기\n[취소] 이 칸들은 그대로 두기`);
+  let changed = 0;
+  todo.forEach(([el, value]) => {
+    if (el.value.trim() && !el.classList.contains('rp-imported') && !replaceManual) return;
+    el.value = value;
+    el.classList.add('rp-imported');   // 가져온 칸은 연한 색으로 구별한다. 학생이 고치면 색이 없어진다.
+    changed++;
+  });
+  return changed;
+}
+
 function rpImport() {
   if (!rpSheetUsed()) { tpShowToast('먼저 활동지를 작성해 주세요!'); return; }
   const s = rpSheetUnit();
-  const set = (id, value) => {
-    const el = document.getElementById(id);
-    if (!value) return;
-    // 직접 쓰거나 고친 칸은 건드리지 않는다. 비어 있거나 전에 가져온(파란) 칸은 새 활동지 내용으로 바꾼다.
-    if (el.value.trim() && !el.classList.contains('rp-imported')) return;
-    el.value = value;
-    el.classList.add('rp-imported');   // 가져온 칸은 연한 색으로 구별한다. 학생이 고치면 색이 없어진다.
-  };
+  const pairs = [];
+  const set = (id, value) => pairs.push([document.getElementById(id), value]);
   set('rpGrade', tpGrade);
   set('rpTopic', tpVal('tpQuestion2') || tpVal('tpQuestion'));
   set('rpMotive', [tpVal('tpReason'), tpVal('tpCuriosity')].filter(Boolean).join('\n'));
@@ -144,13 +156,14 @@ function rpImport() {
   set('rpNewQ', tpVal('tpFinalMore'));
   set('rpConclusion', tpVal('reflect1'));
   set('rpNext', tpVal('reflect3'));
+  const changedCount = tpApplyImport(pairs);
   // 활동지에서 AI를 썼다면 탐구방법에 '생성형 AI 활용'을 미리 표시 (아무것도 고르지 않았을 때만)
   const aiBox = [...document.querySelectorAll('#rpMethods input')].find(el => el.value === '생성형 AI 활용');
   if (aiBox && !rpChecked('rpMethods').length && (tpVal('tpStep1Question') || tpVal('tpMyTopic'))) {
     aiBox.checked = true;
     aiBox.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  tpShowToast('활동지 내용을 가져왔어요!');
+  tpShowToast(changedCount ? '활동지 내용을 가져왔어요!' : '새로 가져올 내용이 없어요.');
 }
 
 document.getElementById('viewReport').addEventListener('input', e => e.target.classList.remove('rp-imported'));
@@ -651,15 +664,9 @@ function slImport() {
     [tpVal('rpResult'), ''],
     ['', tpVal('rpConclusion') || tpVal('reflect1'), '', tpVal('rpNewQ') || tpVal('tpFinalMore'), tpVal('rpNext') || tpVal('reflect3')]
   ];
-  let filled = 0;
-  values.forEach((fields, i) => fields.forEach((value, f) => {
-    const el = document.getElementById(`sl${i}_${f}`);
-    if (!value) return;
-    if (el.value.trim() && !el.classList.contains('rp-imported')) return;   // 직접 쓴 칸은 그대로 둔다
-    if (el.value !== value) filled++;
-    el.value = value;
-    el.classList.add('rp-imported');
-  }));
+  const pairs = [];
+  values.forEach((fields, i) => fields.forEach((value, f) => pairs.push([document.getElementById(`sl${i}_${f}`), value])));
+  const filled = tpApplyImport(pairs);
   slRefresh();
   tpShowToast(filled ? '작성한 내용을 가져왔어요!' : '새로 가져올 내용이 없어요.');
 }
