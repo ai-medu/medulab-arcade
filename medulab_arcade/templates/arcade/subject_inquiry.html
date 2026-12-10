@@ -49,6 +49,10 @@
   .tp-craft-box b { color:#6a4f14; }
   .tp-ref-box { background:#F1F8FF; border:1px solid #C5E0F7; border-radius:12px; padding:12px 16px; font-size:13.5px; line-height:1.7; color:#2f5877; margin-bottom:16px; }
   .tp-ref-box b { color:#1d4666; }
+  .tp-fmt-chips { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
+  .tp-fmt-chip { border:1.5px solid #E8E4FF; background:#fff; color:#4a4468; border-radius:999px; padding:6px 12px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; text-align:left; }
+  .tp-fmt-chip:hover { border-color:#B9AEF5; }
+  .tp-fmt-chip.active { border-color:var(--c2); background:#F8F6FF; color:var(--c2); }
   .tp-ref-box dl { margin:6px 0 0; }
   .tp-ref-box dt { font-weight:800; float:left; clear:left; width:84px; }
   .tp-ref-box dd { margin:0 0 2px 84px; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -275,6 +279,8 @@
     <textarea id="craftAction" class="tp-textarea tp-short" placeholder="예: 비와 비율을 활용해 탐구할 수 있는 질문 5개를 제안해줘."></textarea>
 
     <div class="tp-field-label">형식(Format) - <span class="tp-craft-def">답을 '어떤 모양'으로 받을지 정해요.</span> 표, 목록, 설명문 등 원하는 결과 형태를 정해 봅시다.</div>
+    <p class="tp-section-note" style="margin:0 0 6px;">아래 보기를 눌러 고르거나 직접 써도 돼요. "그림으로 설명해줘"라고 하면 AI가 그림을 그려 버릴 수 있어서, 글로 정리해 주는 보기로 준비했어요.</p>
+    <div class="tp-fmt-chips" id="craftFormatChips"></div>
     <textarea id="craftFormat" class="tp-textarea tp-short" placeholder="예: 표로 정리해줘."></textarea>
 
     <div class="tp-field-label">어조(Tone) - <span class="tp-craft-def">AI가 답하는 '말투와 난이도'예요.</span> 어떤 말투·수준으로 답해주면 좋을까요?</div>
@@ -629,6 +635,51 @@ function tpResolveUnit() {
 }
 
 function tpVal(id) { return document.getElementById(id).value.trim(); }
+
+// 형식(Format) 보기. 질문 5개를 한눈에 보기 쉬운 모양들이다. 그림·이미지를 만들게 하는 말은 넣지 않는다.
+const TP_FORMAT_CHIPS = [
+  ['📊 표로 정리', '번호, 질문, 왜 좋은 질문인지를 나눠 표로 정리해줘.'],
+  ['🔢 번호 목록', '1번부터 5번까지 번호를 붙여서 한 줄씩 보여줘.'],
+  ['📝 질문 + 한 줄 이유', '질문마다 아래에 "왜 궁금한지"를 한 줄로 덧붙여줘.'],
+  ['🃏 카드처럼', '질문마다 [질문] [탐구 방법] [준비물] 세 가지를 짧게 나눠서 보여줘.'],
+  ['⭐ 쉬운 것부터 순서대로', '직접 해 보기 쉬운 질문부터 어려운 질문 순서로 5개를 보여줘.'],
+  ['💬 짧은 대화체', '친구에게 이야기하듯 짧고 쉬운 문장으로 질문 5개를 알려줘.'],
+  ['🔀 비교 표', '질문 5개를 "탐구하기 쉬운 정도"와 "걸리는 시간"으로 비교하는 표로 정리해줘.']
+];
+const TP_FORMAT_NO_IMAGE = ' 그림이나 이미지는 만들지 말고 글로만 답해줘.';
+
+function tpBuildFormatChips() {
+  const wrap = document.getElementById('craftFormatChips');
+  const area = document.getElementById('craftFormat');
+  const render = () => {
+    [...wrap.children].forEach(btn => btn.classList.toggle('active', area.value.includes(btn.dataset.text)));
+  };
+  TP_FORMAT_CHIPS.concat([['🚫 그림 없이 글로만', TP_FORMAT_NO_IMAGE.trim()]]).forEach(([label, text]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tp-fmt-chip';
+    btn.textContent = label;
+    btn.dataset.text = text;
+    btn.addEventListener('click', () => {
+      const isNoImage = text === TP_FORMAT_NO_IMAGE.trim();
+      let value = area.value;
+      if (value.includes(text)) value = value.replace(text, '').replace(/\s{2,}/g, ' ').trim();
+      else if (isNoImage) value = (value + ' ' + text).trim();
+      else {
+        // 모양 보기는 하나만 쓴다. 이미 고른 다른 보기는 바꾸고, '그림 없이' 문장은 남긴다.
+        TP_FORMAT_CHIPS.forEach(([, t]) => { value = value.replace(t, ''); });
+        value = (text + ' ' + value).replace(/\s{2,}/g, ' ').trim();
+      }
+      area.value = value;
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+      render();
+    });
+    wrap.appendChild(btn);
+  });
+  area.addEventListener('input', render);
+  render();
+}
+tpBuildFormatChips();
 
 // 4번 CRAFT를 쓸 때 참고하도록 1번(관심 교과 찾기)에서 적은 내용을 간단히 보여 준다
 function tpRenderRef() {
