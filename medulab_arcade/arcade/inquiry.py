@@ -196,7 +196,7 @@ def save(request, student, payload):
         return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
     try:
         rev = int(payload.get('rev'))
-        step = min(max(int(data.get('step') or 1), 1), 6)
+        step = min(max(int(data.get('step') or 1), 1), 7)
     except (TypeError, ValueError):
         return JsonResponse({'ok': False, 'error': 'bad_request'}, status=400)
 
@@ -589,7 +589,9 @@ SHEET_SECTIONS = [
                           ('업그레이드 - 역할', 'upRole'), ('업그레이드 - 명령', 'upAction'),
                           ('업그레이드 - 형식', 'upFormat'), ('업그레이드 - 어조', 'upTone'),
                           ('내가 수정한 질문', 'tpMyTopic')]),
-    ('5. 나의 프롬프트 돌아보기', [('새롭게 생각하게 된 것', 'reflect1'), ('처음·마지막 질문의 차이', 'reflect2'),
+    ('5. 수정한 질문으로 AI에게 물어보기', [('흥미로웠던 점 ①', 'tpFinalInterest1'), ('흥미로웠던 점 ②', 'tpFinalInterest2'),
+                                  ('흥미로웠던 점 ③', 'tpFinalInterest3'), ('왜 흥미로웠나요?', 'tpFinalInterestWhy')]),
+    ('6. 나의 프롬프트 돌아보기', [('새롭게 생각하게 된 것', 'reflect1'), ('처음·마지막 질문의 차이', 'reflect2'),
                             ('다음에 더 구체적으로 입력할 것', 'reflect3')]),
 ]
 # 보고서의 선택 항목. 화면(_inquiry_report_js.html)의 목록과 같아야 한다.

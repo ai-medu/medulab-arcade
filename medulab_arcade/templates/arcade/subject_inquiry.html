@@ -327,9 +327,36 @@
     </div>
   </div>
 
-  <!-- 5. 나의 프롬프트 돌아보기 -->
+  <!-- 5. 수정한 질문으로 AI에게 물어보기 -->
   <div class="tp-section tp-step" data-step="6">
-    <div class="tp-step-label">5. 나의 프롬프트 돌아보기</div>
+    <div class="tp-step-label">5. 수정한 질문으로 AI에게 물어보기</div>
+    <p class="tp-section-note">5번에서 만든 '내가 수정한 질문'을 복사해서 AI에게 물어본 뒤, 답변에서 흥미로웠던 점을 찾아봅시다.</p>
+
+    <div class="tp-field-label">내가 수정한 질문</div>
+    <div class="tp-asked" id="finalQ" style="white-space:pre-wrap;"></div>
+    <div class="tp-generate-wrap" style="margin:16px 0;">
+      <button type="button" class="tp-mini-generate-btn" onclick="tpCopyMyQuestion()">📋 이 질문 복사해서 AI에게 물어보기</button>
+    </div>
+
+    <div class="tp-field-label">AI가 알려준 내용 중 흥미로웠던 점 (3군데)</div>
+    <p class="tp-section-note" style="margin-top:0;">ChatGPT·Gemini 같은 AI에게 위 질문을 물어본 뒤, 답변에서 흥미로웠거나 더 알아보고 싶어진 부분을 복사해서 아래 칸에 하나씩 붙여넣어 보세요.</p>
+    <textarea id="tpFinalInterest1" class="tp-textarea tp-short" placeholder="흥미로운 부분 ① 붙여넣기" aria-label="흥미로운 부분 1"></textarea>
+    <textarea id="tpFinalInterest2" class="tp-textarea tp-short" placeholder="흥미로운 부분 ② 붙여넣기" aria-label="흥미로운 부분 2" style="margin-top:8px;"></textarea>
+    <textarea id="tpFinalInterest3" class="tp-textarea tp-short" placeholder="흥미로운 부분 ③ 붙여넣기" aria-label="흥미로운 부분 3" style="margin-top:8px;"></textarea>
+
+    <div class="tp-field-label">왜 흥미로웠나요?</div>
+    <p class="tp-section-note" id="tpFinalInterestNote" style="margin-top:0;"></p>
+    <textarea id="tpFinalInterestWhy" class="tp-textarea" disabled></textarea>
+
+    <div class="tp-step-nav">
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(5)">← 이전</button>
+      <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(7)">다음 →</button>
+    </div>
+  </div>
+
+  <!-- 6. 나의 프롬프트 돌아보기 -->
+  <div class="tp-section tp-step" data-step="7">
+    <div class="tp-step-label">6. 나의 프롬프트 돌아보기</div>
 
     <div class="tp-field-label">AI에게 질문하면서 새롭게 생각하게 된 것은?</div>
     <textarea id="reflect1" class="tp-textarea tp-short"></textarea>
@@ -345,7 +372,7 @@
     <textarea id="reflect3" class="tp-textarea tp-short"></textarea>
 
     <div class="tp-step-nav">
-      <button type="button" class="tp-nav-btn" onclick="tpGoStep(5)">← 이전</button>
+      <button type="button" class="tp-nav-btn" onclick="tpGoStep(6)">← 이전</button>
       <button type="button" class="tp-nav-btn" disabled></button>
     </div>
   </div>
@@ -513,7 +540,7 @@ function tpRenderPicker() {
 
 tpRenderPicker();
 
-const TOTAL_STEPS = 6;
+const TOTAL_STEPS = 7;
 let tpCurrentStep = 1;
 
 function tpRenderProgress() {
@@ -537,6 +564,7 @@ function tpGoStep(n) {
   tpRenderProgress();
   if (n === TOTAL_STEPS) tpRenderCompare();
   if (n === 5) tpPrepareUpgrade();
+  if (n === 6) tpShowText('finalQ', tpVal('tpMyTopic'), '5번에서 수정한 질문을 만들면 여기에 보여요.');
   if (n === 2) tpRefreshQuestionsPrompt();
   tpUpdateNext();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -583,16 +611,20 @@ function tpRefreshQuestionsPrompt() {
 }
 
 // 흥미로운 부분 3군데를 모두 채워야 이유를 적을 수 있다
+const TP_INTEREST_SETS = ['tpInterest', 'tpFinalInterest'];   // 3번(처음 질문)과 6번(수정한 질문)의 흥미로운 부분
+
 function tpSyncInterest() {
-  const full = [1, 2, 3].every(i => tpVal(`tpInterest${i}`));
-  const why = document.getElementById('tpInterestWhy');
-  why.disabled = !full;
-  why.placeholder = full ? '붙여넣은 3가지가 왜 흥미로웠는지 내 생각을 적어 보세요.' : '흥미로운 부분 3가지를 모두 채우면 적을 수 있어요.';
-  document.getElementById('tpInterestNote').textContent = full
-    ? '' : `흥미로운 부분을 ${[1, 2, 3].filter(i => !tpVal(`tpInterest${i}`)).length}군데 더 채우면 이유를 적을 수 있어요.`;
+  TP_INTEREST_SETS.forEach(prefix => {
+    const full = [1, 2, 3].every(i => tpVal(`${prefix}${i}`));
+    const why = document.getElementById(`${prefix}Why`);
+    why.disabled = !full;
+    why.placeholder = full ? '붙여넣은 3가지가 왜 흥미로웠는지 내 생각을 적어 보세요.' : '흥미로운 부분 3가지를 모두 채우면 적을 수 있어요.';
+    document.getElementById(`${prefix}Note`).textContent = full
+      ? '' : `흥미로운 부분을 ${[1, 2, 3].filter(i => !tpVal(`${prefix}${i}`)).length}군데 더 채우면 이유를 적을 수 있어요.`;
+  });
 }
 document.addEventListener('input', e => {
-  if (e.target.id?.startsWith('tpInterest')) tpSyncInterest();
+  if (TP_INTEREST_SETS.some(p => e.target.id?.startsWith(p))) tpSyncInterest();
   if (document.getElementById('viewSheet').contains(e.target)) tpRefreshQuestionsPrompt();
 });
 document.addEventListener('click', e => {
@@ -766,7 +798,13 @@ ${craftLines}
 - 내가 수정한 질문(프롬프트):
 ${tpVal('tpMyTopic')}
 
-5. 나의 프롬프트 돌아보기
+5. 수정한 질문으로 AI에게 물어보기
+- AI가 알려준 내용 중 흥미로웠던 점 ①: ${tpVal('tpFinalInterest1')}
+- AI가 알려준 내용 중 흥미로웠던 점 ②: ${tpVal('tpFinalInterest2')}
+- AI가 알려준 내용 중 흥미로웠던 점 ③: ${tpVal('tpFinalInterest3')}
+- 왜 흥미로웠나요?: ${tpVal('tpFinalInterestWhy')}
+
+6. 나의 프롬프트 돌아보기
 - AI에게 질문하면서 새롭게 생각하게 된 것: ${tpVal('reflect1')}
 - 처음 질문과 마지막 질문이 달라진 점: ${tpVal('reflect2')}
 - 다음에 더 구체적으로 입력하고 싶은 것: ${tpVal('reflect3')}`;
