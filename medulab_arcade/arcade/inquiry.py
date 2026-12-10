@@ -579,19 +579,19 @@ def course_status(request, pk):
 
 SHEET_SECTIONS = [
     ('1. 나의 관심 교과 찾기', [('선택한 이유', 'tpReason'), ('궁금했던 점', 'tpCuriosity')]),
-    ('2. 질문 만들기', [('내가 선택한 질문', 'tpQuestion')]),
-    ('3. STEP 1. 기본 질문', [('AI에게 입력한 질문', 'tpStep1Question'),
+    ('2. AI활용 질문 만들기', [('내가 선택한 질문', 'tpQuestion')]),
+    ('3. AI활용 답변받기', [('AI에게 입력한 질문', 'tpStep1Question'),
                           ('흥미로웠던 점 ①', 'tpInterest1'), ('흥미로웠던 점 ②', 'tpInterest2'),
                           ('흥미로웠던 점 ③', 'tpInterest3'), ('왜 흥미로웠나요?', 'tpInterestWhy')]),
-    ('STEP 2. 질문 구체화', [('맥락', 'craftContext'), ('역할', 'craftRole'), ('명령', 'craftAction'),
+    ('4. CRAFT 활용 질문구체화', [('맥락', 'craftContext'), ('역할', 'craftRole'), ('명령', 'craftAction'),
                           ('형식', 'craftFormat'), ('어조', 'craftTone'), ('내가 선택한 질문', 'tpQuestion2')]),
-    ('4. 나의 탐구질문으로 바꾸기', [('업그레이드 - 맥락', 'upContext'),
+    ('5. 탐구질문에 대한 답변 구체화', [('업그레이드 - 맥락', 'upContext'),
                           ('업그레이드 - 역할', 'upRole'), ('업그레이드 - 명령', 'upAction'),
                           ('업그레이드 - 형식', 'upFormat'), ('업그레이드 - 어조', 'upTone'),
                           ('내가 수정한 질문', 'tpMyTopic')]),
-    ('5. 수정한 질문으로 AI에게 물어보기', [('흥미로웠던 점 ①', 'tpFinalInterest1'), ('흥미로웠던 점 ②', 'tpFinalInterest2'),
+    ('6. 구체화 답변 체크하기', [('흥미로웠던 점 ①', 'tpFinalInterest1'), ('흥미로웠던 점 ②', 'tpFinalInterest2'),
                                   ('흥미로웠던 점 ③', 'tpFinalInterest3'), ('왜 흥미로웠나요?', 'tpFinalInterestWhy')]),
-    ('6. 나의 프롬프트 돌아보기', [('새롭게 생각하게 된 것', 'reflect1'), ('처음·마지막 질문의 차이', 'reflect2'),
+    ('7. 나의 프롬프트 돌아보기', [('새롭게 생각하게 된 것', 'reflect1'), ('처음·마지막 질문의 차이', 'reflect2'),
                             ('다음에 더 구체적으로 입력할 것', 'reflect3')]),
 ]
 # 보고서의 선택 항목. 화면(_inquiry_report_js.html)의 목록과 같아야 한다.
