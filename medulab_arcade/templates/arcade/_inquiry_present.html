@@ -27,6 +27,31 @@
   .pr-guide b { font-size:40px; font-weight:900; margin-right:10px; }
   .pr-guide span { font-size:30px; line-height:1.45; }
   .pr-hl { background:#E8E4F4; color:#d92d2d; font-weight:800; padding:0 6px; }
+  .pr-lead { font-size:28px; color:#4d5a73; margin:14px 0 0; }
+  .pr-cards { display:flex; gap:28px; margin-top:30px; }
+  .pr-card { flex:1; border-radius:18px; padding:20px 24px; border:3px solid #E3E9F5; background:#fff; text-align:center; }
+  .pr-card h4 { margin:0 0 10px; font-size:30px; font-weight:900; }
+  .pr-card .big { font-size:84px; line-height:1.1; }
+  .pr-bubble { display:inline-block; background:#F4F7FF; border:3px solid #9bb0d6; border-radius:22px; padding:10px 20px; font-size:28px; font-weight:700; margin:8px 0; }
+  .pr-card.bad { border-color:#f1b6b6; } .pr-card.bad h4 { color:#d92d2d; }
+  .pr-card.good { border-color:#a8d9b4; } .pr-card.good h4 { color:#2f8f4e; }
+  .pr-vis { display:flex; gap:40px; align-items:center; margin-top:34px; }
+  .pr-vis .art { flex:0 0 560px; height:220px; border-radius:16px; background:#F3F7FF; display:flex; align-items:center; justify-content:center; font-size:110px; gap:18px; }
+  .pr-table { width:100%; border-collapse:collapse; margin-top:26px; font-size:28px; }
+  .pr-table th { background:#14213d; color:#fff; text-align:left; padding:12px 18px; }
+  .pr-table td { padding:12px 18px; border-bottom:1px solid #dfe6f2; }
+  .pr-table tr:nth-child(even) td { background:#F3F7FD; }
+  .pr-craft-head { display:flex; align-items:center; gap:24px; margin:4px 0 6px; }
+  .pr-letter { width:76px; height:76px; border-radius:20px; color:#fff; font-size:50px; font-weight:900; display:flex; align-items:center; justify-content:center; }
+  .pr-craft-title { font-size:42px; font-weight:900; letter-spacing:-1px; }
+  .pr-craft-title small { font-size:28px; font-weight:700; color:#6a7690; margin-left:12px; }
+  .pr-def { font-size:26px; margin:4px 0 12px; }
+  .pr-box { border-radius:16px; padding:10px 22px; margin-bottom:12px; font-size:26px; line-height:1.45; }
+  .pr-box b { display:block; font-size:19px; letter-spacing:0; margin-bottom:2px; }
+  .pr-box.ex { background:#F1F6FF; border:3px solid #BFD3F2; }
+  .pr-box.bad { background:#FFF4F4; border:3px solid #f1c4c4; }
+  .pr-lines { margin-top:16px; font-size:27px; line-height:1.85; }
+  .pr-lines .pr-tag { display:inline-block; width:48px; height:48px; line-height:48px; border-radius:12px; color:#fff; text-align:center; font-weight:900; font-size:26px; margin-right:14px; vertical-align:middle; }
   .pr-ctrl { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); z-index:3001; display:flex; gap:8px; align-items:center; background:rgba(13,19,48,.78); padding:8px 12px; border-radius:999px; color:#fff; font-size:14px; }
   .pr-ctrl button { border:none; border-radius:999px; background:#fff; color:#16233f; font:inherit; font-weight:800; padding:8px 16px; cursor:pointer; }
   .pr-ctrl button:disabled { opacity:.4; cursor:default; }
@@ -36,7 +61,7 @@
 <div class="pr-overlay" id="prOverlay" role="dialog" aria-modal="true" aria-label="수업 프레젠테이션" onclick="if (event.target === this) tpPresentClose()">
   <div class="pr-stage" id="prStage">
     <!-- 1. 생성형 AI란 무엇일까? -->
-    <section class="pr-slide active">
+    <section class="pr-slide" data-deck="1">
       <div class="pr-bar-top"></div><div class="pr-brand">AI활용 교과연계탐구</div>
       <div class="pr-kicker">AI활용 교과연계탐구</div>
       <h2 class="pr-title">생성형 AI란 무엇일까?</h2>
@@ -50,7 +75,7 @@
     </section>
 
     <!-- 2. AI와 학생이 맡을 일 -->
-    <section class="pr-slide">
+    <section class="pr-slide" data-deck="1">
       <div class="pr-bar-top"></div><div class="pr-brand">AI활용 교과연계탐구</div>
       <div class="pr-kicker">AI활용 교과연계탐구</div>
       <h2 class="pr-title">AI와 학생이 맡을 일</h2>
@@ -86,7 +111,7 @@
     </section>
 
     <!-- 3. 교과연계탐구 AI 사용 가이드 -->
-    <section class="pr-slide">
+    <section class="pr-slide" data-deck="1">
       <div class="pr-bar-top"></div><div class="pr-brand">AI활용 교과연계탐구</div>
       <h2 class="pr-guide-title">교과연계탐구 AI 사용 가이드</h2>
       <div class="pr-guide"><div class="pr-icon">📝</div><div><b style="color:#1F77B8">프롬프트 기록:</b><span><span class="pr-hl">어떤 질문</span>을 통해 결과물을 얻었는지 활동지에 기록하기</span></div></div>
@@ -97,7 +122,7 @@
     </section>
 
     <!-- 4. 교과연계 탐구를 하는 이유 -->
-    <section class="pr-slide">
+    <section class="pr-slide" data-deck="1">
       <div class="pr-bar-top"></div><div class="pr-brand">AI활용 교과연계탐구</div>
       <div class="pr-kicker">AI활용 교과연계탐구</div>
       <h2 class="pr-title">교과연계 탐구를 하는 이유</h2>
@@ -127,16 +152,19 @@ function tpPresentFit() {
   const scale = Math.min(innerWidth / 1280, (innerHeight - 56) / 720);
   stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
 }
+let prDeck = 1;
 function tpPresentShow(i) {
-  const slides = document.querySelectorAll('#prStage .pr-slide');
+  const slides = [...document.querySelectorAll(`#prStage .pr-slide[data-deck="${prDeck}"]`)];
   prIndex = Math.max(0, Math.min(slides.length - 1, i));
-  slides.forEach((s, n) => s.classList.toggle('active', n === prIndex));
+  document.querySelectorAll('#prStage .pr-slide').forEach(s => s.classList.remove('active'));
+  slides[prIndex].classList.add('active');
   document.getElementById('prPos').textContent = `${prIndex + 1} / ${slides.length}`;
   document.getElementById('prPrev').disabled = prIndex === 0;
   document.getElementById('prNext').disabled = prIndex === slides.length - 1;
 }
 function tpPresentGo(d) { tpPresentShow(prIndex + d); }
-function tpPresentOpen() {
+function tpPresentOpen(deck) {
+  prDeck = deck || 1;
   document.getElementById('prOverlay').classList.add('open');
   document.body.style.overflow = 'hidden';
   tpPresentShow(0);
@@ -158,5 +186,111 @@ document.addEventListener('keydown', e => {
   else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); tpPresentGo(-1); }
   else if (e.key === 'Escape') tpPresentClose();
 });
+
+// ===== 2세트: 프롬프트와 CRAFT (활동지 4번 수업용) =====
+const PR_COLORS = { C: '#1F77B8', R: '#ED7D31', A: '#5a9e2f', F: '#7b4fc9', T: '#e052b8' };
+const hl = s => `<span class="pr-hl">${s}</span>`;
+const rowsSlide = (title, rows, note, warn) => `
+  <div class="pr-kicker">AI활용 교과연계탐구</div><h2 class="pr-title">${title}</h2>
+  <div class="pr-rows">${rows.map(([l, x]) => `<div class="pr-row"><div class="pr-label">${l}</div><div class="pr-text">${x}</div></div>`).join('')}</div>
+  ${note ? `<div class="pr-note${warn ? ' warn' : ''}">${note}</div>` : ''}`;
+const craftSlide = (L, ko, en, def, analogy, example, missing) => `
+  <div class="pr-kicker">CRAFT 한 글자씩 알아보기</div>
+  <div class="pr-craft-head"><div class="pr-letter" style="background:${PR_COLORS[L]}">${L}</div>
+    <div class="pr-craft-title" style="color:${PR_COLORS[L]}">${ko}<small>${en}</small></div></div>
+  <div class="pr-def">${def}</div>
+  <div class="pr-box ex"><b style="color:${PR_COLORS[L]}">💡 이렇게 비유할 수 있어요</b>${analogy}</div>
+  <div class="pr-box ex" style="background:#F4FBF5;border-color:#A8D9B4;"><b style="color:#2f8f4e">✅ 프롬프트 예시</b>${example}</div>
+  <div class="pr-box bad"><b style="color:#d92d2d">⚠️ 이 말이 빠지면?</b>${missing}</div>`;
+
+const PR_DECK2 = [
+  rowsSlide('프롬프트는 AI에게 보내는 요청', [
+    ['뜻', 'AI가 도와주기를 바라는 일을<br>질문이나 지시로 표현한 것입니다.'],
+    ['짧은 요청', '“탐구 주제를 추천해 줘.”'],
+    ['구체적인 요청', '“중학생이 비율을 활용해 가격을<br>비교할 수 있는 질문 3개를 제안해 줘.”']
+  ], '프롬프트를 구체화하면 원하는 도움을 더 분명하게 전달할 수 있습니다.'),
+
+  `<div class="pr-kicker">AI활용 교과연계탐구</div><h2 class="pr-title">AI에게 알려 줄 나의 상황</h2>
+   <div class="pr-vis"><div class="art">🤖❓</div>
+   <div class="pr-side"><h3>알려 줄 정보</h3><p>학년과 배운 개념<br>관심 분야와 가진 자료</p><h3>수업의 조건</h3><p>이번 시간에 할 수 있는 범위<br>원하는 결과물의 분량</p></div></div>
+   <div class="pr-note">AI가 모르는 배경을 내가 알려 주어야 합니다.</div>`,
+
+  `<div class="pr-kicker">AI활용 교과연계탐구</div><h2 class="pr-title">주문이 구체적이면 요청이 분명해집니다</h2>
+   <p class="pr-lead">“버거 하나”와 조건을 설명한 주문을 비교해 봅시다.</p>
+   <div class="pr-cards">
+     <div class="pr-card bad"><h4>😕 애매한 주문</h4><div class="pr-bubble">“버거 하나 주세요.”</div><div class="big">🍔🍔🍔❓</div><div style="font-size:24px;">치즈버거? 치킨버거? 어떤 버거지?</div></div>
+     <div class="pr-card good"><h4>😊 명확한 주문</h4><div class="pr-bubble">“토마토치즈버거 주세요.<br>피클은 빼 주세요.”</div><div class="big">🍔🚫🥒</div><div style="font-size:24px;">“토마토치즈버거 – 피클 빼기” 알겠습니다!</div></div>
+   </div>
+   <div class="pr-note">탐구 요청에도 대상, 조건, 원하는 결과를 함께 적습니다.</div>`,
+
+  rowsSlide('AI의 환각 현상', [
+    ['어떤 현상인가', '실제로 확인되지 않은 내용이나<br>출처를 그럴듯하게 제시할 수 있습니다.'],
+    ['의심할 부분', '자료 제목, 날짜, 숫자, 인용문이<br>실제 원문에 있는지 살핍니다.'],
+    ['내가 할 일', '원문을 열어 확인하고,<br>확인하지 못한 내용은 표시합니다.']
+  ], '자연스러운 문장만으로 사실이라고 판단하지 않습니다.'),
+
+  `<div class="pr-kicker">AI활용 교과연계탐구</div><h2 class="pr-title">AI가 내 생각에 동의할 때</h2>
+   <div class="pr-vis"><div class="art" style="font-size:90px;">🙂💬🤖👑</div>
+   <div class="pr-side"><h3>아첨 현상</h3><p>사용자의 생각에<br>과도하게 동의할 수 있습니다.</p><h3>검토 요청</h3><p>반대되는 근거와<br>확인할 조건도 물어봅니다.</p></div></div>
+   <div class="pr-note">“맞지?”라는 확인만 반복하면 놓치는 점이 생길 수 있습니다.</div>`,
+
+  rowsSlide('AI를 사용하기 전 세 가지 약속', [
+    ['개인정보 보호', '실명·전화번호·친구 사진을 입력하지 않고<br>필요한 학습 정보만 사용합니다.'],
+    ['과정 기록', '입력한 질문, AI의 도움,<br>내가 확인하거나 바꾼 내용을 남깁니다.'],
+    ['최종 확인', '이해하지 못한 내용은 다시 묻고<br>최종 문장과 판단은 내가 확인합니다.']
+  ], '학교가 안내한 AI 도구와 계정, 과제 기준을 따릅니다.'),
+
+  `<div class="pr-kicker">AI활용 교과연계탐구</div><h2 class="pr-title">CRAFT로 요청을 점검하기</h2>
+   <table class="pr-table"><thead><tr><th>요소</th><th>뜻</th><th>넣을 내용</th></tr></thead><tbody>
+   <tr><td><b style="color:${PR_COLORS.C}">C</b> Context</td><td>맥락</td><td>학년, 교과, 배운 내용, 과제 상황</td></tr>
+   <tr><td><b style="color:${PR_COLORS.R}">R</b> Role</td><td>역할</td><td>AI가 도와줄 역할</td></tr>
+   <tr><td><b style="color:${PR_COLORS.A}">A</b> Action</td><td>명령</td><td>할 일, 개수, 확인할 범위</td></tr>
+   <tr><td><b style="color:${PR_COLORS.F}">F</b> Format</td><td>형식</td><td>표, 목록, 짧은 문장</td></tr>
+   <tr><td><b style="color:${PR_COLORS.T}">T</b> Tone</td><td>어조</td><td>쉬운 말, 설명의 수준</td></tr></tbody></table>
+   <div class="pr-note">다섯 가지를 한 글자씩 예시와 함께 알아봅시다.</div>`,
+
+  craftSlide('C', '맥락', 'Context', 'AI에게 알려 주는 <b>“지금 내 상황”</b>이에요.',
+    '처음 만난 의사 선생님께 “어디가 아픈지” 먼저 말해야 알맞게 치료해 주는 것과 같아요.',
+    '“나는 중학생이고 수학 시간에 <b style="display:inline;font-size:inherit">비율</b>을 배웠어. 포장 용량이 다른 과자의 가격을 비교하고 싶어.”',
+    'AI는 내가 몇 학년인지, 무엇을 배웠는지 몰라서 너무 어렵거나 엉뚱한 답을 줄 수 있어요.'),
+  craftSlide('R', '역할', 'Role', 'AI가 맡을 <b>“직업이나 선생님 역할”</b>이에요.',
+    '연극에서 배역을 정해 주면 그 인물처럼 말하는 것과 같아요. “너는 의사야”라고 하면 의사처럼 답해요.',
+    '“너는 중학생의 수학 탐구를 도와주는 <b style="display:inline;font-size:inherit">탐구코치</b>야.”',
+    'AI가 누구의 입장에서 답할지 몰라 설명의 깊이와 말투가 들쭉날쭉해져요.'),
+  craftSlide('A', '명령', 'Action', 'AI가 해야 할 <b>“일”</b>이에요. 무엇을 몇 개 해 달라고 할지 정해요.',
+    '식당에서 “무엇을 몇 개 주세요”라고 주문하는 것과 같아요. 주문이 분명해야 알맞은 음식이 나와요.',
+    '“직접 확인할 수 있는 <b style="display:inline;font-size:inherit">탐구 질문 3개</b>를 제안해 줘.”',
+    '“알려 줘”만 쓰면 AI가 너무 많거나 너무 적게, 하고 싶지 않은 일을 답할 수 있어요.'),
+  craftSlide('F', '형식', 'Format', '답을 <b>“어떤 모양”</b>으로 받을지 정해요.',
+    '도시락을 칸칸이 나누어 담으면 한눈에 보기 쉬운 것처럼, 답도 표나 목록으로 받으면 비교하기 쉬워요.',
+    '“질문, 비교할 자료, 확인 방법을 <b style="display:inline;font-size:inherit">표로 정리</b>해 줘. 그림은 만들지 말고 글로만 답해 줘.”',
+    '긴 글로 줄줄 쓰여 있어서 어느 부분이 중요한지 찾기 어려워요.'),
+  craftSlide('T', '어조', 'Tone', 'AI가 답하는 <b>“말투와 난이도”</b>예요.',
+    '같은 이야기도 친구에게 말할 때와 선생님께 말할 때 다르게 말하죠. 듣는 사람에 맞춘 말투예요.',
+    '“<b style="display:inline;font-size:inherit">중학생이 이해할 수 있는 쉬운 말</b>로 설명해 줘. 확인하지 않은 숫자나 출처는 만들지 마.”',
+    '어른이 쓰는 어려운 낱말로 답해서 내가 이해하지 못할 수 있어요.'),
+
+  `<div class="pr-kicker">CRAFT로 만든 프롬프트</div><h2 class="pr-title">완성된 프롬프트 예시</h2>
+   <div class="pr-lines">
+     <div><span class="pr-tag" style="background:${PR_COLORS.C}">C</span>나는 중학생이고 수학에서 비율을 배웠어. 포장 용량이 다른 과자의 가격을 비교하고 싶어.</div>
+     <div><span class="pr-tag" style="background:${PR_COLORS.R}">R</span>너는 중학생의 수학 탐구를 도와주는 탐구코치야.</div>
+     <div><span class="pr-tag" style="background:${PR_COLORS.A}">A</span>직접 확인할 수 있는 탐구 질문 3개를 제안해 줘.</div>
+     <div><span class="pr-tag" style="background:${PR_COLORS.F}">F</span>질문, 비교할 자료, 확인 방법을 표로 정리해 줘.</div>
+     <div><span class="pr-tag" style="background:${PR_COLORS.T}">T</span>중학생이 이해할 수 있는 쉬운 말로 설명해 줘.</div>
+   </div>
+   <div class="pr-note">교과, 배운 개념, 알아보고 싶은 내용을 내 상황에 맞게 바꿉니다.</div>`
+];
+
+(function buildDeck2() {
+  const stage = document.getElementById('prStage');
+  PR_DECK2.forEach((html, i) => {
+    const s = document.createElement('section');
+    s.className = 'pr-slide';
+    s.dataset.deck = '2';
+    s.innerHTML = '<div class="pr-bar-top"></div><div class="pr-brand">AI활용 교과연계탐구</div>' + html +
+      `<div class="pr-foot-brand">MEDULAB</div><div class="pr-num">${String(i + 1).padStart(2, '0')}</div><div class="pr-bar-bottom"></div>`;
+    stage.appendChild(s);
+  });
+})();
 </script>
 

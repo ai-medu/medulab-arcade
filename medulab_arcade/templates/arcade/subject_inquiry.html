@@ -160,7 +160,7 @@
   <!-- 1. 나의 관심 교과 찾기 -->
   <div class="tp-section tp-step active" data-step="1">
     <div class="tp-step-label">1. 나의 관심 교과 찾기</div>
-    {% if show_example %}<button type="button" class="tp-nav-btn pr-open-btn" id="tpPresentBtn" onclick="tpPresentOpen()">🎞️ 수업 시작 프레젠테이션 (선생님)</button>{% endif %}
+    {% if show_example %}<button type="button" class="tp-nav-btn pr-open-btn" id="tpPresentBtn" onclick="tpPresentOpen(1)">🎞️ 수업 시작 프레젠테이션 (선생님)</button>{% endif %}
 
     <div class="tp-field-label">나의 학년</div>
     <div class="tp-btn-group" id="gradeBtns"></div>
@@ -254,6 +254,7 @@
   <!-- 4. STEP2 질문을 더 구체적으로 만들기 (CRAFT) -->
   <div class="tp-section tp-step" data-step="4">
     <div class="tp-step-label">4. CRAFT 활용 질문구체화</div>
+    {% if show_example %}<button type="button" class="tp-nav-btn pr-open-btn" id="tpPresentBtn2" onclick="tpPresentOpen(2)">🎞️ 프롬프트·CRAFT 프레젠테이션 (선생님)</button>{% endif %}
     <div class="tp-craft-box">
       좋은 프롬프트에는 다음 내용을 넣을 수 있습니다.<br>
       <b>맥락 + 역할 + 명령 + 형식 + 어조</b><br>
