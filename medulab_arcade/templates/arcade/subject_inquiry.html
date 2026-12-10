@@ -128,9 +128,9 @@
   <a href="{% url 'ai_prompts' %}" class="tp-back">← AI 프롬프트 생성기</a>
 
   <div class="tp-hero">
-    <div class="badge">📚 GAAT 교과연계탐구 (초안)</div>
+    <div class="badge">📚 교과연계탐구</div>
     <h1>AI활용 교과연계탐구</h1>
-    <p>GAAT 프롬프트 기록 활동지와 똑같은 순서로, 관심 교과 찾기부터 탐구주제 완성·돌아보기까지 한 번에 작성해 보세요!</p>
+    <p>활동지와 똑같은 순서로, 관심 교과 찾기부터 탐구주제 완성·돌아보기까지 한 번에 작성해 보세요!</p>
   </div>
 
   <div class="tp-tabs">
@@ -432,7 +432,7 @@
 
   <div id="tpPromptSection" class="tp-prompt-section hidden">
     <div class="tp-prompt-header">
-      <span>📄 내가 작성한 GAAT 활동지 전체 내용</span>
+      <span>📄 내가 작성한 활동지 전체 내용</span>
       <small>복사해서 보고서나 발표자료를 만드는 데 그대로 활용할 수 있어요.</small>
     </div>
     <div id="tpPromptBox" class="tp-prompt-box"></div>
@@ -941,7 +941,7 @@ function tpGenerateSummary() {
   const craftLines = tpCraftText();
 
   const summary =
-`[GAAT 프롬프트 기록 활동지]
+`[프롬프트 기록 활동지]
 
 1. 나의 관심 교과 찾기
 - 학년: ${tpGrade}
