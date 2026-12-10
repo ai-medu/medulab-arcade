@@ -604,6 +604,19 @@ function tpRenderProgress() {
   wrap.innerHTML = html;
 }
 
+// 글이 길어지면 입력칸이 늘어나 내용이 모두 보이게 한다
+function tpGrow(el) {
+  if (!el.offsetParent) return;   // 숨겨진 칸은 크기를 잴 수 없다
+  el.style.height = 'auto';
+  el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px';
+}
+function tpGrowAll() { document.querySelectorAll('.tp-wrap textarea').forEach(tpGrow); }
+document.addEventListener('input', e => { if (e.target.matches?.('.tp-wrap textarea')) tpGrow(e.target); });
+// 버튼으로 칸이 채워지거나 화면이 바뀐 뒤에도 맞춘다
+document.addEventListener('click', () => setTimeout(tpGrowAll, 0));
+window.addEventListener('resize', tpGrowAll);
+window.addEventListener('load', () => setTimeout(tpGrowAll, 300));
+
 function tpGoStep(n) {
   tpCurrentStep = n;
   document.querySelectorAll('.tp-step').forEach(el => {
@@ -617,6 +630,7 @@ function tpGoStep(n) {
   if (n === 6) tpShowText('finalQ', tpVal('tpMyTopic'), '5번에서 수정한 질문을 만들면 여기에 보여요.');
   if (n === 2) tpRefreshQuestionsPrompt();
   tpUpdateNext();
+  tpGrowAll();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

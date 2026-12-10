@@ -320,7 +320,7 @@ class InquiryTest(TestCase):
         self.assertNotContains(res, '<b>x</b>')
         self.assertContains(res, '과학 · 빛')
         # 보고서는 학생이 인쇄하는 양식 그대로 보인다
-        self.assertContains(res, 'GAAT 기반 교과연계 탐구보고서')
+        self.assertContains(res, '교과연계 탐구보고서')
         self.assertContains(res, '&lt;i&gt;빛과 식물&lt;/i&gt;')
         self.assertContains(res, '생성형 AI')
         self.assertContains(res, '두 질문의 답변은 어떻게 달랐나요?')

@@ -5,6 +5,9 @@
   .tp-clear-btn { text-decoration:none; border:1.5px solid #E8E4FF; background:#fff; color:#6a6486; border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:700; cursor:pointer; }
   .tp-clear-btn:hover { border-color:#e0647a; color:#c43d57; }
   .rp-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; }
+  .rp-row3 { display:grid; grid-template-columns:1fr 2fr 2fr; gap:8px; }
+  .rp-row3 > div { min-width:0; }
+  .rp-row3 .tp-field-label { margin-top:8px; }
   .rp-checks { display:flex; flex-wrap:wrap; gap:8px 18px; font-size:14px; }
   .rp-checks.column { flex-direction:column; }
   .rp-checks label { display:flex; align-items:center; gap:6px; cursor:pointer; }
@@ -37,16 +40,17 @@
 
   @media (max-width:600px) {
     .rp-source { grid-template-columns:1fr; }
+    .rp-row3 { grid-template-columns:1fr; }
   }
 </style>
 {% include 'arcade/_inquiry_sheet_css.html' %}
 
-<!-- 첨부2. GAAT 기반 교과연계 탐구보고서 -->
+<!-- 첨부2. 교과연계 탐구보고서 -->
 <div class="tp-view" id="viewReport" hidden>
   <div class="tp-section">
-    <div class="tp-step-label">GAAT 기반 교과연계 탐구보고서</div>
+    <div class="tp-step-label">교과연계 탐구보고서</div>
     <button type="button" class="tp-nav-btn" onclick="rpImport()">⬆️ 활동지에서 가져오기</button>
-    <p class="tp-section-note" style="margin:10px 0 0;">비어 있는 칸만 채워요. 연한 파란색 칸은 활동지에서 가져온 내용이에요(고치면 흰색으로 바뀌어요). {% if not inquiry_student %}아래에서 넣은 그림은 저장되지 않으니, 창을 닫기 전에 인쇄(PDF 저장)해 주세요.{% endif %}</p>
+    <p class="tp-section-note" style="margin:10px 0 0;">연한 파란색 칸은 활동지에서 가져온 내용이에요. 활동지를 고친 뒤 다시 누르면 파란색 칸은 새 내용으로 바뀌고, 내가 직접 쓰거나 고친 칸(흰색)은 그대로 둬요. {% if not inquiry_student %}아래에서 넣은 그림은 저장되지 않으니, 창을 닫기 전에 인쇄(PDF 저장)해 주세요.{% endif %}</p>
 
     <div class="tp-field-label">학년 · 반 · 번호 · 이름</div>
     <div class="rp-row">
@@ -64,12 +68,11 @@
 
     <div class="tp-step-sub">교과연계</div>
     <p class="tp-section-note" style="margin-top:0;">수업에서 배운 내용 중 탐구주제와 관련된 개념을 작성해보세요.</p>
-    <div class="tp-field-label">관련 교과</div>
-    <input type="text" id="rpSubject" class="tp-input">
-    <div class="tp-field-label">관련 단원</div>
-    <input type="text" id="rpUnit" class="tp-input">
-    <div class="tp-field-label">관련 개념</div>
-    <input type="text" id="rpConcept" class="tp-input">
+    <div class="rp-row3">
+      <div><div class="tp-field-label">관련 교과</div><input type="text" id="rpSubject" class="tp-input"></div>
+      <div><div class="tp-field-label">관련 단원</div><input type="text" id="rpUnit" class="tp-input"></div>
+      <div><div class="tp-field-label">관련 개념</div><input type="text" id="rpConcept" class="tp-input"></div>
+    </div>
 
     <div class="tp-step-sub">탐구방법</div>
     <p class="tp-section-note" style="margin-top:0;">나의 탐구 방법에 해당되는 방법에 표시해 봅시다.</p>
@@ -102,7 +105,7 @@
 
     <div class="tp-step-sub">탐구결과</div>
     <textarea id="rpResult" class="tp-textarea" placeholder="탐구한 내용을 표, 그래프, 사진, 그림, 개념도 등으로 표현해 봅시다."></textarea>
-    <div class="tp-field-label">사진·그래프 그림 넣기 (최대 4장, {% if inquiry_student %}저장되고 선생님이 볼 수 있어요{% else %}내 컴퓨터에서만 사용돼요{% endif %})</div>
+    <div class="tp-field-label">사진·그래프 그림 넣기 (1장, {% if inquiry_student %}저장되고 선생님이 볼 수 있어요{% else %}내 컴퓨터에서만 사용돼요{% endif %})</div>
     <input type="file" id="rpImages" accept="image/*" multiple>
     <div class="rp-thumbs" id="rpThumbs"></div>
 

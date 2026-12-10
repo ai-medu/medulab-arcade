@@ -11,7 +11,7 @@ const SL_SLIDES = [
   ['결과를 한눈에!', ['시각화 자료(표·그래프·사진·이미지)', '자료 해석']],
   ['나의 결론 & 다음 질문', ['탐구질문에 대한 나의 답', '새롭게 알게 된 점', '느낀 점', '후속 탐구질문', '다음에 AI에게 더 구체적으로 물어보고 싶은 것']]
 ];
-const RP_MAX_IMAGES = 4;
+const RP_MAX_IMAGES = 1;
 // 보고서의 '생성형 AI 활용 과정' 칸. inquiry.py 의 RP_AI_FIELDS 와 같아야 한다.
 const RP_AI_FIELDS = [
   ['rpAiFirst', '처음 AI에게 한 질문'],
@@ -117,7 +117,9 @@ function rpImport() {
   const s = rpSheetUnit();
   const set = (id, value) => {
     const el = document.getElementById(id);
-    if (el.value.trim() || !value) return;
+    if (!value) return;
+    // 직접 쓰거나 고친 칸은 건드리지 않는다. 비어 있거나 전에 가져온(파란) 칸은 새 활동지 내용으로 바꾼다.
+    if (el.value.trim() && !el.classList.contains('rp-imported')) return;
     el.value = value;
     el.classList.add('rp-imported');   // 가져온 칸은 연한 색으로 구별한다. 학생이 고치면 색이 없어진다.
   };
@@ -185,7 +187,7 @@ function rpRenderThumbs() {
 
 document.getElementById('rpImages').addEventListener('change', async e => {
   const files = [...e.target.files].filter(f => f.type.startsWith('image/'));
-  const room = RP_MAX_IMAGES - rpPhotos.length;
+  const room = Math.max(0, RP_MAX_IMAGES - rpPhotos.length);
   if (files.length > room) tpShowToast(`그림은 ${RP_MAX_IMAGES}장까지 넣을 수 있어요.`);
   e.target.value = '';
   for (const file of files.slice(0, room)) {
@@ -209,7 +211,7 @@ function rpBuildPrint() {
   const root = document.getElementById('rpPrint');
   document.body.appendChild(root);   // 인쇄할 때 다른 영역을 숨길 수 있게 body 바로 아래에 둔다.
   root.textContent = '';
-  rpEl('h1', 'GAAT 기반 교과연계 탐구보고서', root);
+  rpEl('h1', '교과연계 탐구보고서', root);
   const blank = id => tpVal(id) || '______';
   rpEl('div', `학년: ${blank('rpGrade')}   반: ${blank('rpClass')}   번호: ${blank('rpNumber')}   이름: ${blank('rpName')}`, root).className = 'info';
   const body = rpEl('tbody', '', rpEl('table', '', root));
@@ -225,7 +227,7 @@ function rpBuildPrint() {
 
   row('탐구주제\n(제목)', tpVal('rpTopic'));
   row('탐구동기 및\n목적', tpVal('rpMotive'));
-  row('교과연계', `관련 교과: ${tpVal('rpSubject')}\n관련 단원: ${tpVal('rpUnit')}\n관련 개념: ${tpVal('rpConcept')}`);
+  row('교과연계', `관련 교과: ${tpVal('rpSubject')}    관련 단원: ${tpVal('rpUnit')}    관련 개념: ${tpVal('rpConcept')}`);
   const etc = tpVal('rpMethodEtc');
   row('탐구방법', checks('rpMethods', RP_METHODS, '   ') + (etc ? `: ${etc}` : ''));
   row('생성형 AI\n활용 과정', RP_AI_FIELDS.map(([id, label]) => `${label}\n${tpVal(id)}`).join('\n\n'));
@@ -621,7 +623,7 @@ function slRefresh() {
   else all.classList.add('hidden');
 }
 
-document.getElementById('viewSlides').addEventListener('input', slRefresh);
+document.getElementById('viewSlides').addEventListener('input', e => { e.target.classList.remove('rp-imported'); slRefresh(); });
 
 function slImport() {
   const used = rpSheetUsed();
@@ -652,7 +654,11 @@ function slImport() {
   let filled = 0;
   values.forEach((fields, i) => fields.forEach((value, f) => {
     const el = document.getElementById(`sl${i}_${f}`);
-    if (value && !el.value.trim()) { el.value = value; filled++; }
+    if (!value) return;
+    if (el.value.trim() && !el.classList.contains('rp-imported')) return;   // 직접 쓴 칸은 그대로 둔다
+    if (el.value !== value) filled++;
+    el.value = value;
+    el.classList.add('rp-imported');
   }));
   slRefresh();
   tpShowToast(filled ? '작성한 내용을 가져왔어요!' : '새로 가져올 내용이 없어요.');
