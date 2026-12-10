@@ -608,6 +608,14 @@ QUESTION_CHECKS = ['내가 궁금한 질문이에요.', '수업에서 배운 내
                    '너무 크지 않아서 내가 직접 해 볼 수 있어요.']
 
 
+# 보고서의 '생성형 AI 활용 과정' 칸. 화면(_inquiry_report_js.html)의 RP_AI_FIELDS 와 같아야 한다.
+RP_AI_FIELDS = [('rpAiFirst', '처음 AI에게 한 질문'),
+                ('rpAiCraft', '맥락·역할·명령·형식·어조로 구체화한 질문'),
+                ('rpAiCompare', '두 질문의 답변은 어떻게 달랐나요?'),
+                ('rpAiHelp', '어느 답변이 더 도움이 되었나요? 그 이유는?'),
+                ('rpAiCheck', 'AI 답변 중 직접 확인하거나 고친 내용')]
+
+
 def _text(value):
     return value.strip() if isinstance(value, str) else ''
 
@@ -632,6 +640,7 @@ def _report_sheet(data):
         'verify': [(f'rpVerify|{v}' in checks, v) for v in RP_VERIFY],
         'sources': [(mark, fields.get(f'rpLearn{i}', ''), fields.get(f'rpFrom{i}', ''))
                     for i, mark in enumerate('①②③', 1)],
+        'ai': [(label, fields.get(key, '')) for key, label in RP_AI_FIELDS],
     }
 
 

@@ -10,7 +10,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .inquiry import QUESTION_CHECKS, RP_METHODS, RP_VERIFY
+from .inquiry import QUESTION_CHECKS, RP_AI_FIELDS, RP_METHODS, RP_VERIFY
 from .models import InquiryCourse, InquiryExternalTeacher, InquiryImage, InquiryStudent
 
 MEDIA = tempfile.mkdtemp(prefix='inquiry-test-')
@@ -309,7 +309,8 @@ class InquiryTest(TestCase):
     def test_teacher_view_escapes_and_labels(self):
         client, _ = self.enter(name='<b>x</b>')
         student = InquiryStudent.objects.get()
-        data = {'fields': {'tpReason': '<script>alert(1)</script>', 'rpTopic': '<i>빛과 식물</i>'},
+        data = {'fields': {'tpReason': '<script>alert(1)</script>', 'rpTopic': '<i>빛과 식물</i>',
+                           'rpAiCompare': '표로 정리돼서 비교하기 쉬웠다'},
                 'checks': ['rpMethods|인터넷 자료 조사', f'tpQCheck|{QUESTION_CHECKS[0]}'],
                 'summary': {'subject': '과학', 'unit': '빛'}}
         self.post_json(client, 'inquiry_save', {'student': student.pk, 'rev': 0, 'data': data})
@@ -321,11 +322,14 @@ class InquiryTest(TestCase):
         # 보고서는 학생이 인쇄하는 양식 그대로 보인다
         self.assertContains(res, 'GAAT 기반 교과연계 탐구보고서')
         self.assertContains(res, '&lt;i&gt;빛과 식물&lt;/i&gt;')
+        self.assertContains(res, '생성형 AI')
+        self.assertContains(res, '두 질문의 답변은 어떻게 달랐나요?')
+        self.assertContains(res, '표로 정리돼서 비교하기 쉬웠다')
         self.assertContains(res, '☑ 인터넷 자료 조사')
         self.assertContains(res, '☐ 관찰')
         # 서버의 선택 항목이 학생 화면의 목록과 같은지
         page = client.get(reverse('subject_inquiry'))
         self.assertContains(res, f'☑ {QUESTION_CHECKS[0]}')
         self.assertContains(res, f'☐ {QUESTION_CHECKS[1]}')
-        for label in RP_METHODS + RP_VERIFY + QUESTION_CHECKS:
+        for label in RP_METHODS + RP_VERIFY + QUESTION_CHECKS + [label for _, label in RP_AI_FIELDS]:
             self.assertContains(page, f"'{label}'")

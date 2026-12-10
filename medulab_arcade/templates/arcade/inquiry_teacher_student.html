@@ -61,6 +61,7 @@
           <tr><th>탐구동기 및<br>목적</th><td><div class="pre">{{ report.f.rpMotive }}</div></td></tr>
           <tr><th>교과연계</th><td><div class="pre">관련 교과: {{ report.f.rpSubject }}</div><div class="pre">관련 단원: {{ report.f.rpUnit }}</div><div class="pre">관련 개념: {{ report.f.rpConcept }}</div></td></tr>
           <tr><th>탐구방법</th><td>{% for on, label in report.methods %}{% if on %}☑{% else %}☐{% endif %} {{ label }}&emsp;{% endfor %}{% if report.f.rpMethodEtc %}: {{ report.f.rpMethodEtc }}{% endif %}</td></tr>
+          <tr><th>생성형 AI<br>활용 과정</th><td>{% for label, value in report.ai %}<div>{{ label }}</div><div class="pre">{{ value }}</div>{% endfor %}</td></tr>
           <tr><th>탐구내용</th><td><div class="pre">{{ report.f.rpContent }}</div></td></tr>
           <tr><th>자료분석</th><td>
             <table><tbody>

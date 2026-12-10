@@ -12,6 +12,14 @@ const SL_SLIDES = [
   ['나의 결론 & 다음 질문', ['탐구질문에 대한 나의 답', '새롭게 알게 된 점', '느낀 점', '후속 탐구질문']]
 ];
 const RP_MAX_IMAGES = 4;
+// 보고서의 '생성형 AI 활용 과정' 칸. inquiry.py 의 RP_AI_FIELDS 와 같아야 한다.
+const RP_AI_FIELDS = [
+  ['rpAiFirst', '처음 AI에게 한 질문'],
+  ['rpAiCraft', '맥락·역할·명령·형식·어조로 구체화한 질문'],
+  ['rpAiCompare', '두 질문의 답변은 어떻게 달랐나요?'],
+  ['rpAiHelp', '어느 답변이 더 도움이 되었나요? 그 이유는?'],
+  ['rpAiCheck', 'AI 답변 중 직접 확인하거나 고친 내용']
+];
 // 수업에 입장한 학생이면 서버가 넣어 준 정보, 연습 화면이면 null
 const TP_BOOT = document.getElementById('inquiryBoot') ? JSON.parse(document.getElementById('inquiryBoot').textContent) : null;
 let rpPhotos = [];   // { slot, url }
@@ -119,6 +127,28 @@ function rpImport() {
   set('rpSubject', s.course);
   set('rpUnit', s.unit);
   set('rpConcept', s.concept);
+  // 6번(수정한 질문의 답변)에서 고른 흥미로웠던 점을 탐구내용과 자료분석으로 가져온다
+  const found = [1, 2, 3].map(i => tpVal(`tpFinalInterest${i}`));
+  const foundWhy = tpVal('tpFinalInterestWhy');
+  set('rpContent', [found.filter(Boolean).map((t, i) => `${'①②③'[i]} ${t}`).join('\n'), foundWhy && `(흥미로웠던 이유) ${foundWhy}`]
+    .filter(Boolean).join('\n'));
+  found.forEach((text, i) => {
+    set(`rpLearn${i + 1}`, text);
+    if (text) set(`rpFrom${i + 1}`, '생성형 AI 답변 (다른 자료로 확인 필요)');
+  });
+  // 생성형 AI 활용 과정
+  set('rpAiFirst', tpVal('tpStep1Question'));
+  set('rpAiCraft', tpVal('tpMyTopic') || tpCraftText());
+  set('rpAiCompare', tpVal('reflect4'));
+  set('rpAiHelp', tpVal('reflect5'));
+  set('rpConclusion', tpVal('reflect1'));
+  set('rpNext', tpVal('reflect3'));
+  // 활동지에서 AI를 썼다면 탐구방법에 '생성형 AI 활용'을 미리 표시 (아무것도 고르지 않았을 때만)
+  const aiBox = [...document.querySelectorAll('#rpMethods input')].find(el => el.value === '생성형 AI 활용');
+  if (aiBox && !rpChecked('rpMethods').length && (tpVal('tpStep1Question') || tpVal('tpMyTopic'))) {
+    aiBox.checked = true;
+    aiBox.dispatchEvent(new Event('change', { bubbles: true }));
+  }
   tpShowToast('활동지 내용을 가져왔어요!');
 }
 
@@ -199,6 +229,7 @@ function rpBuildPrint() {
   row('교과연계', `관련 교과: ${tpVal('rpSubject')}\n관련 단원: ${tpVal('rpUnit')}\n관련 개념: ${tpVal('rpConcept')}`);
   const etc = tpVal('rpMethodEtc');
   row('탐구방법', checks('rpMethods', RP_METHODS, '   ') + (etc ? `: ${etc}` : ''));
+  row('생성형 AI\n활용 과정', RP_AI_FIELDS.map(([id, label]) => `${label}\n${tpVal(id)}`).join('\n\n'));
   row('탐구내용', tpVal('rpContent'));
 
   const analysis = row('자료분석', '');
@@ -549,8 +580,9 @@ function slImport() {
     [tpVal('rpTopic') || tpVal('tpQuestion2') || tpVal('tpQuestion'), tpVal('rpName'), [subject, unit].filter(Boolean).join(' · ')],
     [tpVal('rpConcept') || s.concept, tpVal('tpCuriosity'), tpVal('rpMotive') || tpVal('tpReason'), tpVal('tpQuestion')],
     [rpMethodList(), ''],
-    [tpCraftText() || tpVal('tpStep1Question'),
-      [1, 2, 3].map(i => tpVal(`tpInterest${i}`)).filter(Boolean).join('\n'), changed],
+    [tpVal('rpAiCraft') || tpVal('tpMyTopic') || tpCraftText() || tpVal('tpStep1Question'),
+      tpVal('rpAiHelp') || [1, 2, 3].map(i => tpVal(`tpInterest${i}`)).filter(Boolean).join('\n'),
+      tpVal('rpAiCheck') || changed],
     [tpVal('rpContent'), sources, ''],
     [tpVal('rpResult'), ''],
     ['', tpVal('rpConclusion'), '', tpVal('rpNewQ')]
