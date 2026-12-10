@@ -275,9 +275,14 @@
       <button type="button" class="tp-copy-btn" onclick="tpCopyBox('tpCraftBox')">📋 복사하기</button>
     </div>
 
-    <div class="tp-field-label" style="margin-top:18px;">완성된 프롬프트에 대한 AI의 응답 붙여넣기</div>
-    <p class="tp-section-note">완성된 프롬프트를 복사해서 AI에게 물어본 뒤, 받은 답변을 붙여넣어 주세요. 다음 단계에서 STEP 1 응답과 비교해요.</p>
-    <textarea id="tpStep2Answer" class="tp-textarea tp-answer-input" placeholder="AI가 답한 내용을 여기에 붙여넣기"></textarea>
+    <div class="tp-field-label" style="margin-top:18px;">내가 선택한 질문</div>
+    <p class="tp-section-note">완성된 프롬프트를 복사해서 AI에게 물어본 뒤, AI가 알려 준 질문 중 가장 탐구하고 싶은 질문을 골라 붙여넣고, 필요하면 내 말로 다듬어 적어 보세요.</p>
+    <textarea id="tpQuestion2" class="tp-textarea" placeholder="예: 전등과의 거리에 따라 검정말의 기포 수는 어떻게 달라질까?"></textarea>
+
+    <div class="tp-field-label">이 질문을 잘 골랐는지 확인해 볼까요?</div>
+    <p class="tp-section-note" style="margin-top:0;">내가 고른 질문에 해당하는 것에 체크해 보세요.</p>
+    <div class="rp-checks column" id="tpQCheck2"></div>
+    <p class="tp-section-note" id="tpQCheck2Note" style="margin-top:12px;"></p>
 
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(3)">← 이전</button>
@@ -292,7 +297,7 @@
 
     <div class="tp-compare">
       <div class="tp-compare-card"><b>STEP 1 응답 (기본 질문, 흥미로웠던 부분)</b><div class="tp-asked" id="ans1Q"></div><div class="tp-answer" id="ans1A" tabindex="0"></div></div>
-      <div class="tp-compare-card last"><b>STEP 2 응답 (완성된 프롬프트)</b><div class="tp-asked" id="ans2Q"></div><div class="tp-answer" id="ans2A" tabindex="0"></div></div>
+      <div class="tp-compare-card last"><b>STEP 2 (완성된 프롬프트, 선택한 질문)</b><div class="tp-asked" id="ans2Q"></div><div class="tp-answer" id="ans2A" tabindex="0"></div></div>
     </div>
 
     <div class="tp-field-label">두 응답에서 달라진 내용이나 형식을 찾아봅시다.</div>
@@ -668,7 +673,7 @@ function tpRenderAnswers() {
   tpShowText('ans1A', [1, 2, 3].map(i => tpVal(`tpInterest${i}`)).filter(Boolean).map((t, i) => `${'①②③'[i]} ${t}`).join('\n'),
     'STEP 1에서 흥미로웠던 부분을 붙여넣으면 여기에 보여요.');
   tpShowText('ans2Q', tpCraftText(), 'STEP 2에 적은 프롬프트가 없어요.');
-  tpShowText('ans2A', tpVal('tpStep2Answer'), 'STEP 2에서 AI의 응답을 붙여넣으면 여기에 보여요.');
+  tpShowText('ans2A', tpVal('tpQuestion2'), 'STEP 2에서 선택한 질문을 적으면 여기에 보여요.');
 }
 
 function tpRenderCompare() {
@@ -725,8 +730,8 @@ STEP 2. 질문을 더 구체적으로 만들어 보기
 - 어조(Tone): ${tpVal('craftTone')}
 - 완성된 프롬프트:
 ${craftLines}
-- AI의 응답:
-${tpVal('tpStep2Answer')}
+- 내가 선택한 질문: ${tpVal('tpQuestion2')}
+- 질문 점검(${rpChecked('tpQCheck2').length}/${TP_Q_CHECKS.length}): ${rpChecked('tpQCheck2').join(' / ') || '체크한 항목 없음'}
 
 STEP 3. 두 AI 응답 비교하기
 - 달라진 내용이나 형식: ${tpVal('ansDiff')}

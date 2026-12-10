@@ -18,7 +18,7 @@ function tpFields() {
 }
 
 function tpCheckKeys() {
-  return ['rpMethods', 'rpVerify', 'tpQCheck'].flatMap(id => rpChecked(id).map(v => `${id}|${v}`));
+  return ['rpMethods', 'rpVerify', 'tpQCheck', 'tpQCheck2'].flatMap(id => rpChecked(id).map(v => `${id}|${v}`));
 }
 
 function tpCollect() {
@@ -189,7 +189,7 @@ function tpRestore() {
   tpSyncInterest();
   tpUpdateNext();
   (data.imported || []).forEach(id => document.getElementById(id)?.classList.add('rp-imported'));
-  document.querySelectorAll('#rpMethods input, #rpVerify input, #tpQCheck input').forEach(el => {
+  document.querySelectorAll('#rpMethods input, #rpVerify input, #tpQCheck input, #tpQCheck2 input').forEach(el => {
     el.checked = (data.checks || []).includes(`${el.closest('.rp-checks').id}|${el.value}`);
   });
   tpQCheckNote();

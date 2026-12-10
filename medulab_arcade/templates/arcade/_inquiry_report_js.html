@@ -572,24 +572,27 @@ function slCopy() {
 
 // 내가 선택한 질문을 스스로 점검하는 항목. inquiry.py 의 QUESTION_CHECKS 와 같아야 한다.
 const TP_Q_CHECKS = [
-  '내가 정말 궁금한 질문이에요.',
-  '1번에서 고른 교과·단원과 관련이 있어요.',
-  '예·아니요로만 끝나지 않는 질문이에요. (왜? 어떻게?)',
-  '자료 조사, 관찰, 실험, 설문 등으로 알아볼 수 있어요.',
-  '지금 내가 할 수 있는 시간과 방법으로 해 볼 수 있어요.'
+  '내가 궁금한 질문이에요.',
+  '수업에서 배운 내용과 관련 있어요.',
+  '`왜?`나 `어떻게?`로 묻는 질문이에요.',
+  '찾아보거나 관찰해서 답을 알아볼 수 있어요.',
+  '너무 크지 않아서 내가 직접 해 볼 수 있어요.'
 ];
 
-function tpQCheckNote() {
-  const n = rpChecked('tpQCheck').length;
+function tpQCheckNote(id) {
+  if (typeof id !== 'string') { tpQCheckNote('tpQCheck'); tpQCheckNote('tpQCheck2'); return; }
+  const n = rpChecked(id).length;
   const total = TP_Q_CHECKS.length;
-  document.getElementById('tpQCheckNote').textContent = n === total
+  document.getElementById(id + 'Note').textContent = n === total
     ? `${total}개 모두 체크했어요. 탐구하기 좋은 질문이에요!`
     : n <= 2 ? `${total}개 중 ${n}개 체크했어요. 체크하지 못한 항목을 떠올리며 질문을 조금 더 다듬어 보세요.`
     : `${total}개 중 ${n}개 체크했어요.`;
 }
 
-rpBuildChecks('tpQCheck', TP_Q_CHECKS);
-document.getElementById('tpQCheck').addEventListener('change', tpQCheckNote);
+['tpQCheck', 'tpQCheck2'].forEach(id => {
+  rpBuildChecks(id, TP_Q_CHECKS);
+  document.getElementById(id).addEventListener('change', () => tpQCheckNote(id));
+});
 tpQCheckNote();
 rpBuildChecks('rpMethods', RP_METHODS);
 rpBuildChecks('rpVerify', RP_VERIFY);

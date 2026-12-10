@@ -14,7 +14,7 @@ const TP_EXAMPLE = {
   craftAction: '빛의 세기와 광합성의 관계에 대해 학교에서 직접 실험하거나 관찰할 수 있는 탐구 질문 5개를 제안해 줘.',
   craftFormat: '표로 정리해 줘.',
   craftTone: '중학생도 이해하기 쉬운 말로 설명해 줘.',
-  tpStep2Answer: '(예시 응답)\n번호\t탐구 질문\t방법\n1\t전등과의 거리에 따라 검정말의 기포 수는 어떻게 달라질까?\t실험\n2\t빛의 색에 따라 기포 수가 달라질까?\t실험\n3\t그늘과 창가의 식물은 자라는 속도가 다를까?\t관찰',
+  tpQuestion2: '전등과의 거리에 따라 검정말의 기포 수는 어떻게 달라질까?',
   ansDiff: '두 번째 응답은 표로 정리되었고, 바로 해 볼 수 있는 실험 방법이 함께 나왔다.',
   ansHelp: '전등과의 거리를 바꾸는 실험은 학교에서 해 볼 수 있어서 도움이 되었다.',
   ansUnclear: '기포 수만으로 광합성 양을 알 수 있는지 교과서에서 확인해야 한다.',
@@ -70,7 +70,7 @@ function tpFillExample() {
   if (typed && !confirm('지금 입력한 내용을 예시 내용으로 바꿀까요? 되돌릴 수 없어요.')) return;
 
   tpFields().forEach(el => { el.value = ''; el.classList.remove('rp-imported'); });
-  document.querySelectorAll('#rpMethods input, #rpVerify input, #tpQCheck input').forEach(el => { el.checked = false; });
+  document.querySelectorAll('#rpMethods input, #rpVerify input, #tpQCheck input, #tpQCheck2 input').forEach(el => { el.checked = false; });
   const put = values => Object.entries(values).forEach(([id, value]) => { document.getElementById(id).value = value; });
 
   tpPickExampleUnit();
@@ -81,7 +81,7 @@ function tpFillExample() {
   document.querySelectorAll('#rpMethods input').forEach(el => {
     if (['교과서 및 책 조사', '생성형 AI 활용', '관찰', '실험'].includes(el.value)) el.checked = true;
   });
-  document.querySelectorAll('#rpVerify input, #tpQCheck input').forEach(el => { el.checked = true; });
+  document.querySelectorAll('#rpVerify input, #tpQCheck input, #tpQCheck2 input').forEach(el => { el.checked = true; });
   tpQCheckNote();
   slImport();
   put(TP_EXAMPLE_SLIDES);

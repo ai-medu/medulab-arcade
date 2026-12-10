@@ -584,7 +584,7 @@ SHEET_SECTIONS = [
                           ('흥미로웠던 점 ①', 'tpInterest1'), ('흥미로웠던 점 ②', 'tpInterest2'),
                           ('흥미로웠던 점 ③', 'tpInterest3'), ('왜 흥미로웠나요?', 'tpInterestWhy')]),
     ('STEP 2. 질문 구체화', [('맥락', 'craftContext'), ('역할', 'craftRole'), ('명령', 'craftAction'),
-                          ('형식', 'craftFormat'), ('어조', 'craftTone'), ('AI의 응답', 'tpStep2Answer')]),
+                          ('형식', 'craftFormat'), ('어조', 'craftTone'), ('내가 선택한 질문', 'tpQuestion2')]),
     ('STEP 3. 두 응답 비교', [('달라진 내용이나 형식', 'ansDiff'), ('더 도움이 된 부분', 'ansHelp'),
                           ('불분명하거나 확인이 필요한 점', 'ansUnclear')]),
     ('4. 내가 선택한 탐구주제', [('탐구주제', 'tpTopic'), ('선택한 이유', 'tpTopicReason')]),
@@ -600,19 +600,18 @@ RP_VERIFY = ['누가 만든 자료인지 확인했다.', '자료가 언제 만�
 
 
 # 학생이 '내가 선택한 질문'을 스스로 점검하는 항목. 화면(_inquiry_report_js.html)의 TP_Q_CHECKS 와 같아야 한다.
-QUESTION_CHECKS = ['내가 정말 궁금한 질문이에요.', '1번에서 고른 교과·단원과 관련이 있어요.',
-                   '예·아니요로만 끝나지 않는 질문이에요. (왜? 어떻게?)',
-                   '자료 조사, 관찰, 실험, 설문 등으로 알아볼 수 있어요.',
-                   '지금 내가 할 수 있는 시간과 방법으로 해 볼 수 있어요.']
+QUESTION_CHECKS = ['내가 궁금한 질문이에요.', '수업에서 배운 내용과 관련 있어요.',
+                   '`왜?`나 `어떻게?`로 묻는 질문이에요.', '찾아보거나 관찰해서 답을 알아볼 수 있어요.',
+                   '너무 크지 않아서 내가 직접 해 볼 수 있어요.']
 
 
 def _text(value):
     return value.strip() if isinstance(value, str) else ''
 
 
-def _question_checks(data):
+def _question_checks(data, check_id='tpQCheck'):
     checks = {c for c in data.get('checks') or [] if isinstance(c, str)}
-    return [(f'tpQCheck|{label}' in checks, label) for label in QUESTION_CHECKS]
+    return [(f'{check_id}|{label}' in checks, label) for label in QUESTION_CHECKS]
 
 
 def _sections(layout, data):
@@ -644,7 +643,7 @@ def student_page(request, pk):
         'course': student.course, 'student': student,
         'subject': _text(summary.get('subject')), 'unit': _text(summary.get('unit')),
         'sheet': _sections(SHEET_SECTIONS, data), 'report': _report_sheet(data),
-        'qchecks': _question_checks(data),
+        'qchecks': _question_checks(data), 'qchecks2': _question_checks(data, 'tpQCheck2'),
         'slides': [(slot, url) for kind, slot, url in images if kind == 'slide'],
         'results': [(slot, url) for kind, slot, url in images if kind == 'result'],
     })
