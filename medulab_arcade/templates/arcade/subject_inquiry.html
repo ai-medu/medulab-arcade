@@ -406,7 +406,7 @@
     <div class="tp-field-label">AI의 답변도 비교해 봅시다. 3번과 6번에서 고른 가장 흥미로웠던 점은 어떻게 달라졌나요?</div>
     <div class="tp-compare">
       <div class="tp-compare-card"><b>처음 질문의 답변 (3번)</b><div id="cmpAnsFirst" style="white-space:pre-wrap;"></div></div>
-      <div class="tp-compare-card last"><b>수정한 질문의 답변 (6번)</b><div id="cmpAnsLast" style="white-space:pre-wrap;"></div></div>
+      <div class="tp-compare-card last"><b>구체화한 질문의 답변 (6번)</b><div id="cmpAnsLast" style="white-space:pre-wrap;"></div></div>
     </div>
 
     <div class="tp-field-label">두 답변을 비교해 보니 어떤 차이점이 있었나요?</div>
@@ -858,9 +858,7 @@ function tpRenderCompare() {
 
   // 답변 비교: 3번과 6번에서 고른 흥미로웠던 점
   const answers = prefix => [
-    `가장 흥미로웠던 점: ${tpVal(`${prefix}1`) || '(아직 적지 않았어요)'}`,
-    `왜 흥미로웠나요? ${tpVal(`${prefix}Why`) || '(아직 적지 않았어요)'}`,
-    `설명이 이해가 잘 되었나요? ${tpVal(`${prefix}Under`) || '(아직 적지 않았어요)'}`
+    `가장 흥미로웠던 점: ${tpVal(`${prefix}1`) || '(아직 적지 않았어요)'}`
   ].join('\n');
   tpShowText('cmpAnsFirst', answers('tpInterest'), '');
   tpShowText('cmpAnsLast', answers('tpFinalInterest'), '');
