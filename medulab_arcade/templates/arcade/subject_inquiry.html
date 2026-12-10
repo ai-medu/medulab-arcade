@@ -47,6 +47,11 @@
 
   .tp-craft-box { background:#FFF9EE; border:1px solid #F3E3B8; border-radius:12px; padding:14px 16px; font-size:13px; color:#8a7238; line-height:1.7; margin-bottom:16px; }
   .tp-craft-box b { color:#6a4f14; }
+  .tp-ref-box { background:#F1F8FF; border:1px solid #C5E0F7; border-radius:12px; padding:12px 16px; font-size:13.5px; line-height:1.7; color:#2f5877; margin-bottom:16px; }
+  .tp-ref-box b { color:#1d4666; }
+  .tp-ref-box dl { margin:6px 0 0; }
+  .tp-ref-box dt { font-weight:800; float:left; clear:left; width:84px; }
+  .tp-ref-box dd { margin:0 0 2px 84px; white-space:pre-wrap; overflow-wrap:anywhere; }
   .tp-craft-split { margin-top:12px; font-weight:700; color:#6a4f14; }
   .tp-craft-parts { list-style:none; margin:6px 0 0; padding:0; }
   .tp-craft-parts li { display:flex; gap:10px; padding:5px 0; border-top:1px dashed #F3E3B8; }
@@ -257,6 +262,8 @@
         <li><b>어조</b>중학생이 이해하기 쉬운 말로 설명해 줘.</li>
       </ul>
     </div>
+
+    <div class="tp-ref-box" id="tpRefBox" aria-live="polite"></div>
 
     <div class="tp-field-label">맥락(Context) - <span class="tp-craft-def">AI에게 알려 주는 '지금 내 상황'이에요.</span> 내가 배우고 있는 교과·단원·관심 내용을 설명해 봅시다.</div>
     <textarea id="craftContext" class="tp-textarea tp-short" placeholder="예: 나는 수학 시간에 비와 비율을 배우고 있어."></textarea>
@@ -597,6 +604,7 @@ function tpGoStep(n) {
   document.getElementById('tpGenerateWrap').style.display = (n === TOTAL_STEPS) ? 'block' : 'none';
   tpRenderProgress();
   if (n === TOTAL_STEPS) tpRenderCompare();
+  if (n === 4) tpRenderRef();
   if (n === 5) tpPrepareUpgrade();
   if (n === 6) tpShowText('finalQ', tpVal('tpMyTopic'), '5번에서 수정한 질문을 만들면 여기에 보여요.');
   if (n === 2) tpRefreshQuestionsPrompt();
@@ -621,6 +629,33 @@ function tpResolveUnit() {
 }
 
 function tpVal(id) { return document.getElementById(id).value.trim(); }
+
+// 4번 CRAFT를 쓸 때 참고하도록 1번(관심 교과 찾기)에서 적은 내용을 간단히 보여 준다
+function tpRenderRef() {
+  const box = document.getElementById('tpRefBox');
+  box.textContent = '';
+  const title = document.createElement('b');
+  title.textContent = '📌 1번에서 찾은 나의 관심 교과 (명령·맥락을 쓸 때 참고해 보세요)';
+  box.appendChild(title);
+  if (!rpSheetUsed()) {
+    box.appendChild(document.createElement('br'));
+    box.appendChild(document.createTextNode('1번에서 교과와 단원을 고르고 이유와 궁금했던 점을 적으면 여기에 보여요.'));
+    return;
+  }
+  const dl = document.createElement('dl');
+  [['학년·교과', [tpGrade, tpSubject].filter(Boolean).join(' ')],
+   ['단원', tpResolveUnit()],
+   ['관심 이유', tpVal('tpReason')],
+   ['궁금한 점', tpVal('tpCuriosity')]].forEach(([name, value]) => {
+    if (!value) return;
+    const dt = document.createElement('dt');
+    dt.textContent = name;
+    const dd = document.createElement('dd');
+    dd.textContent = value;
+    dl.append(dt, dd);
+  });
+  box.appendChild(dl);
+}
 
 // 1번에서 고르고 적은 내용을 모아 AI에게 질문 5가지를 뽑아 달라는 프롬프트
 function tpQuestionsPrompt() {
@@ -659,7 +694,7 @@ function tpSyncInterest() {
 }
 document.addEventListener('input', e => {
   if (TP_INTEREST_SETS.some(p => e.target.id?.startsWith(p))) tpSyncInterest();
-  if (document.getElementById('viewSheet').contains(e.target)) tpRefreshQuestionsPrompt();
+  if (document.getElementById('viewSheet').contains(e.target)) { tpRefreshQuestionsPrompt(); if (tpCurrentStep === 4) tpRenderRef(); }
 });
 document.addEventListener('click', e => {
   if (e.target.closest('#viewSheet .tp-btn-group, #viewSheet .tp-unit-grid, #viewSheet .tp-item-list')) tpRefreshQuestionsPrompt();
