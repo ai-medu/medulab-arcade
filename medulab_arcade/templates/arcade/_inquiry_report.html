@@ -25,6 +25,14 @@
   .rp-thumbs figure { margin:0; text-align:center; }
   .rp-thumbs img { width:130px; height:100px; object-fit:cover; border-radius:10px; border:1px solid #E8E4FF; display:block; margin-bottom:4px; }
   .rp-thumbs button { border:none; background:none; color:var(--c2); font-size:12.5px; font-weight:700; cursor:pointer; }
+  .sl-design-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:10px; }
+  .sl-design-grid.color { grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); }
+  .sl-design-card { border:2px solid #E8E4FF; background:#fff; border-radius:12px; padding:6px; cursor:pointer; font:inherit; font-size:12.5px; font-weight:700; color:#4a4468; text-align:center; min-width:0; }
+  .sl-design-card:hover { border-color:#B9AEF5; }
+  .sl-design-card.active { border-color:var(--c2); background:#F8F6FF; box-shadow:0 0 0 2px var(--c2) inset; }
+  .sl-design-card svg { display:block; width:100%; height:auto; border-radius:6px; margin-bottom:4px; }
+  .sl-swatch { display:flex; height:34px; border-radius:6px; overflow:hidden; margin-bottom:4px; border:1px solid #E8E4FF; }
+  .sl-swatch i { flex:1; }
   .rp-actions { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:24px 0; }
 
   @media (max-width:600px) {
@@ -126,17 +134,20 @@
 <!-- 첨부3. GAAT 기반 탐구 발표자료(ppt) -->
 <div class="tp-view" id="viewSlides" hidden>
   <div class="tp-section">
-    <div class="tp-step-label">GAAT 기반 탐구 발표자료(PPT)</div>
+    <div class="tp-step-label">AI활용 탐구 발표자료(PPT) 만들기</div>
     <button type="button" class="tp-nav-btn" onclick="slImport()">⬆️ 활동지·보고서에서 가져오기</button>
     <p class="tp-section-note" style="margin:10px 0 0;">① 디자인을 고르고 ② 슬라이드 7장의 내용을 적은 뒤 ③ 슬라이드별 이미지 프롬프트를 복사해 ChatGPT·Gemini 같은 이미지 생성 AI에 붙여넣어요.{% if inquiry_student or inquiry_teacher %} ④ 만든 이미지는 아래쪽 "완성한 슬라이드 이미지 올리기"에 올려요.{% endif %}</p>
   </div>
 
   <div class="tp-section">
     <div class="tp-step-label">발표자료 디자인 (모든 슬라이드에 똑같이 적용)</div>
-    <div class="tp-field-label">스타일</div>
-    <div class="tp-btn-group" id="slStyleBtns"></div>
-    <div class="tp-field-label">색상</div>
-    <div class="tp-btn-group" id="slColorBtns"></div>
+    <div class="tp-field-label">스타일 (그림을 눌러 고르세요)</div>
+    <div class="sl-design-grid" id="slStyleBtns"></div>
+    <input type="text" id="slStyleCustom" class="tp-input" style="margin-top:8px;" placeholder="직접 입력: 원하는 스타일이 없으면 적어 보세요 (예: 우주 탐험 만화 스타일)" aria-label="스타일 직접 입력">
+    <div class="tp-field-label">색상 (색을 눌러 고르세요)</div>
+    <div class="sl-design-grid color" id="slColorBtns"></div>
+    <input type="text" id="slColorCustom" class="tp-input" style="margin-top:8px;" placeholder="직접 입력: 원하는 색을 적어 보세요 (예: 연분홍과 민트색)" aria-label="색상 직접 입력">
+    <p class="tp-section-note" style="margin:6px 0 0;">직접 입력한 내용이 있으면 고른 그림·색보다 우선해요. 지우면 고른 것이 적용돼요.</p>
     <div class="tp-field-label">추가로 원하는 디자인 (선택)</div>
     <input type="text" id="slExtra" class="tp-input" placeholder="예: 식물 그림을 구석에 작게 넣어 줘">
     <p class="tp-section-note" style="margin:12px 0 0;">같은 대화창에서 1번부터 차례로 붙여넣으면 디자인이 비슷하게 유지돼요. AI 이미지는 한글이 틀릴 수 있으니 꼭 확인하고, 프롬프트에 이름이 들어가는 것이 싫으면 지우고 붙여넣으세요.</p>

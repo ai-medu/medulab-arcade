@@ -423,20 +423,57 @@ function slBuildGallery() {
   slRenderGallery();
 }
 
-// 발표자료 디자인. [버튼 이름, 프롬프트에 넣을 설명]
+// 발표자료 디자인. [버튼 이름, 프롬프트에 넣을 설명, 예시 그림(SVG 안쪽)]
+// 예시 그림은 160x90 크기의 작은 슬라이드 모양이다.
+const slMini = (bg, title, lines, deco) =>
+  `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="160" height="90" fill="${bg}"/>${deco || ''}<rect x="12" y="12" width="70" height="9" rx="3" fill="${title}"/>${[0, 1, 2].map(i => `<rect x="12" y="${32 + i * 11}" width="${[96, 80, 88][i]}" height="5" rx="2.5" fill="${lines}" opacity=".75"/>`).join('')}</svg>`;
 const SL_STYLES = [
-  ['깔끔한 학술형', '장식이 적고 깔끔한 학술 발표 스타일, 흰 배경, 단순한 선 아이콘'],
-  ['과학 탐구 노트', '모눈종이 탐구 노트 스타일, 손그림 느낌의 아이콘과 메모지, 테이프 장식'],
-  ['귀여운 일러스트', '둥근 도형과 귀여운 벡터 일러스트가 있는 밝고 친근한 스타일'],
-  ['미래형 테크', '어두운 배경에 빛나는 선과 도형을 쓴 미래 기술 스타일'],
-  ['자연·친환경', '나뭇잎과 부드러운 곡선을 쓴 자연 친화 스타일']
+  ['깔끔한 학술형', '장식이 적고 깔끔한 학술 발표 스타일, 흰 배경, 단순한 선 아이콘',
+    slMini('#fff', '#1F4E9A', '#9aa5b8', '<rect x="12" y="76" width="136" height="1.5" fill="#cfd6e4"/><circle cx="132" cy="30" r="14" fill="none" stroke="#1F4E9A" stroke-width="2"/>')],
+  ['과학 탐구 노트', '모눈종이 탐구 노트 스타일, 손그림 느낌의 아이콘과 메모지, 테이프 장식',
+    slMini('#FFFDF2', '#3a5a8c', '#8a8a8a', '<path d="M0 18H160M0 36H160M0 54H160M0 72H160M20 0V90M40 0V90M60 0V90M80 0V90M100 0V90M120 0V90M140 0V90" stroke="#dfe9f5" stroke-width=".7"/><rect x="112" y="48" width="36" height="30" fill="#FFE98A" transform="rotate(5 130 63)"/><rect x="118" y="44" width="24" height="7" fill="#f2b7b7" opacity=".8"/>')],
+  ['귀여운 일러스트', '둥근 도형과 귀여운 벡터 일러스트가 있는 밝고 친근한 스타일',
+    slMini('#FFF6E5', '#FF7A59', '#b99a7a', '<circle cx="136" cy="26" r="16" fill="#FFD25E"/><circle cx="131" cy="23" r="2" fill="#333"/><circle cx="141" cy="23" r="2" fill="#333"/><path d="M130 31q6 5 12 0" stroke="#333" stroke-width="1.6" fill="none"/><circle cx="20" cy="80" r="9" fill="#8ADBB5"/><circle cx="140" cy="76" r="7" fill="#FF9FB5"/>')],
+  ['미래형 테크', '어두운 배경에 빛나는 선과 도형을 쓴 미래 기술 스타일',
+    slMini('#0B1330', '#4FE3FF', '#6f86b8', '<path d="M0 80H50L62 68H160" stroke="#4FE3FF" stroke-width="1.2" fill="none"/><circle cx="130" cy="28" r="13" fill="none" stroke="#B26BFF" stroke-width="1.6"/><circle cx="130" cy="28" r="6" fill="#B26BFF" opacity=".5"/>')],
+  ['자연·친환경', '나뭇잎과 부드러운 곡선을 쓴 자연 친화 스타일',
+    slMini('#F1F8EC', '#2E7D4F', '#7fa58a', '<path d="M0 90Q40 60 80 82T160 70V90Z" fill="#BFE3B4"/><path d="M140 10c-16 2-24 14-20 28 14-2 22-12 20-28Z" fill="#6DBE7B"/>')],
+  ['만화·코믹', '굵은 외곽선과 말풍선, 만화책 같은 점무늬 배경의 코믹 스타일',
+    slMini('#FFF35C', '#E5233B', '#333', '<circle cx="140" cy="70" r="4" fill="#F7C600"/><circle cx="128" cy="70" r="4" fill="#F7C600"/><circle cx="116" cy="70" r="4" fill="#F7C600"/><ellipse cx="128" cy="30" rx="22" ry="14" fill="#fff" stroke="#222" stroke-width="2.5"/><path d="M114 40l-6 10 14-6Z" fill="#fff" stroke="#222" stroke-width="2.5"/>')],
+  ['수채화 감성', '번지는 물감 느낌의 부드러운 수채화 스타일, 종이 질감, 은은한 색 번짐',
+    slMini('#FBF8F3', '#7A8FD6', '#b3a8bf', '<ellipse cx="120" cy="62" rx="36" ry="22" fill="#F7B6C8" opacity=".55"/><ellipse cx="136" cy="32" rx="24" ry="16" fill="#A8D8EA" opacity=".6"/><ellipse cx="30" cy="80" rx="26" ry="12" fill="#CDE8B0" opacity=".6"/>')],
+  ['미니멀 흑백', '여백이 넓은 미니멀 스타일, 흰 배경에 검정 글씨와 얇은 선만 사용',
+    slMini('#fff', '#111', '#555', '<rect x="12" y="80" width="30" height="2" fill="#111"/>')],
+  ['레트로 80년대', '80년대 레트로 스타일, 굵은 도형과 줄무늬, 노을 그라데이션 느낌',
+    slMini('#2B1055', '#FF5FA2', '#B8A6E8', '<circle cx="124" cy="50" r="24" fill="#FF8A3D"/><rect x="100" y="52" width="48" height="3" fill="#2B1055"/><rect x="100" y="60" width="48" height="4" fill="#2B1055"/><rect x="0" y="78" width="160" height="12" fill="#7A2CC9"/>')],
+  ['픽셀 게임', '8비트 픽셀 아트 게임 화면 스타일, 네모난 픽셀 도형과 게임 UI',
+    slMini('#1E2A44', '#FFD93D', '#8ab4ff', '<rect x="116" y="20" width="8" height="8" fill="#6BCB77"/><rect x="124" y="28" width="8" height="8" fill="#6BCB77"/><rect x="132" y="20" width="8" height="8" fill="#6BCB77"/><rect x="116" y="36" width="24" height="8" fill="#FF6B6B"/><rect x="0" y="82" width="160" height="8" fill="#4D5E8F"/>')],
+  ['우주·과학', '별과 행성이 있는 우주 배경의 과학 탐험 스타일',
+    slMini('#0C1033', '#FFE29A', '#8e9bd6', '<circle cx="30" cy="70" r="1.2" fill="#fff"/><circle cx="70" cy="16" r="1.2" fill="#fff"/><circle cx="148" cy="12" r="1.2" fill="#fff"/><circle cx="104" cy="78" r="1.2" fill="#fff"/><circle cx="128" cy="44" r="15" fill="#6C63FF"/><ellipse cx="128" cy="44" rx="25" ry="5" fill="none" stroke="#FFC857" stroke-width="2"/>')],
+  ['신문·잡지', '신문이나 잡지 기사 같은 편집 디자인 스타일, 굵은 제목과 다단 글, 세리프체',
+    slMini('#F4EFE6', '#1c1c1c', '#777', '<rect x="12" y="6" width="136" height="2" fill="#1c1c1c"/><rect x="112" y="32" width="36" height="30" fill="#cfc6b4"/><rect x="112" y="66" width="36" height="4" fill="#999"/>')],
+  ['종이접기·페이퍼컷', '색종이를 오려 겹쳐 놓은 듯한 페이퍼컷 스타일, 겹겹의 그림자',
+    slMini('#FDEBD3', '#D9534F', '#a07e5c', '<path d="M0 90V68Q40 52 80 68T160 62V90Z" fill="#F4A261"/><path d="M0 90V78Q40 66 80 78T160 74V90Z" fill="#E76F51"/><circle cx="132" cy="28" r="13" fill="#F9C74F"/>')]
 ];
+
+// 색상. [버튼 이름, 프롬프트에 넣을 설명, 색 견본]
 const SL_COLORS = [
-  ['파랑', '파란색 계열(진한 파랑 #1F4E9A, 하늘색 #3FA9F5)'],
-  ['초록', '초록색 계열(진한 초록 #1F6B45, 연두색 #8CCB5E)'],
-  ['보라', '보라색 계열(진한 보라 #4B2E9A, 연보라 #8C6BFA)'],
-  ['주황', '주황색 계열(진한 주황 #C4561A, 살구색 #FFB36B)'],
-  ['흑백+노랑', '검정과 흰색 바탕에 노란색(#FFC93C) 강조']
+  ['파랑', '파란색 계열(진한 파랑 #1F4E9A, 하늘색 #3FA9F5)', ['#1F4E9A', '#3FA9F5', '#DCEBFF']],
+  ['하늘·민트', '하늘색과 민트색 계열(하늘색 #6EC6FF, 민트 #7FE5D0, 흰색)', ['#6EC6FF', '#7FE5D0', '#F2FFFC']],
+  ['남색+금색', '진한 남색(#14213D) 바탕에 금색(#FCA311) 강조', ['#14213D', '#FCA311', '#E5E5E5']],
+  ['초록', '초록색 계열(진한 초록 #1F6B45, 연두색 #8CCB5E)', ['#1F6B45', '#8CCB5E', '#EAF6E0']],
+  ['올리브·카키', '올리브와 카키 계열(올리브 #6B7A3A, 베이지 #E8E1C8)', ['#6B7A3A', '#B7B97A', '#E8E1C8']],
+  ['노랑', '밝은 노란색 계열(노랑 #FFD23F, 연노랑 #FFF3B0, 갈색 글씨 #5C4300)', ['#FFD23F', '#FFF3B0', '#5C4300']],
+  ['주황', '주황색 계열(진한 주황 #C4561A, 살구색 #FFB36B)', ['#C4561A', '#FFB36B', '#FFE8D1']],
+  ['빨강', '빨간색 계열(진한 빨강 #B3202A, 연한 분홍빛 #FFD6D6)', ['#B3202A', '#F26B6B', '#FFD6D6']],
+  ['분홍·핑크', '분홍색 계열(핫핑크 #F06292, 연분홍 #FFD1E3)', ['#F06292', '#FFD1E3', '#FFF0F6']],
+  ['보라', '보라색 계열(진한 보라 #4B2E9A, 연보라 #8C6BFA)', ['#4B2E9A', '#8C6BFA', '#E9E1FF']],
+  ['라벤더·파스텔', '부드러운 파스텔 계열(라벤더 #C9B8F5, 연분홍 #FAD2E1, 연하늘 #CDE7F7)', ['#C9B8F5', '#FAD2E1', '#CDE7F7']],
+  ['갈색·어스톤', '흙 느낌의 어스톤 계열(갈색 #8B5E3C, 베이지 #E9D8C0, 테라코타 #C26A4A)', ['#8B5E3C', '#C26A4A', '#E9D8C0']],
+  ['무지개', '빨주노초파남보 무지개색을 고르게 쓴 알록달록한 색', ['#F94144', '#F9C74F', '#43AA8B', '#277DA1', '#7B2CBF']],
+  ['흑백+노랑', '검정과 흰색 바탕에 노란색(#FFC93C) 강조', ['#111111', '#FFC93C', '#FFFFFF']],
+  ['회색 모노톤', '회색 계열 한 가지 색조(진회색 #333, 중간 회색 #888, 연회색 #E6E6E6)', ['#333333', '#888888', '#E6E6E6']],
+  ['네온', '어두운 배경에 선명한 네온색(핑크 #FF2E97, 라임 #C6FF00, 시안 #00E5FF)', ['#10002B', '#FF2E97', '#00E5FF']]
 ];
 const SL_LAYOUTS = [
   '표지. 탐구주제를 가장 크게 가운데에 두고, 아래에 이름과 교과·단원, 옆에 주제와 어울리는 그림',
@@ -450,14 +487,36 @@ const SL_LAYOUTS = [
 const slDesign = { style: 0, color: 0 };
 
 function slRenderDesign() {
-  [['slStyleBtns', SL_STYLES, 'style'], ['slColorBtns', SL_COLORS, 'color']].forEach(([id, list, key]) => {
-    tpButtons(id, list.map(([name], i) => [i, name]), slDesign[key], 'tp-choice-btn', i => {
-      slDesign[key] = i;
-      slRenderDesign();
-      slRefresh();
+  const grids = [['slStyleBtns', SL_STYLES, 'style'], ['slColorBtns', SL_COLORS, 'color']];
+  grids.forEach(([id, list, key]) => {
+    const wrap = document.getElementById(id);
+    wrap.textContent = '';
+    list.forEach((item, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sl-design-card' + (slDesign[key] === i ? ' active' : '');
+      btn.setAttribute('aria-pressed', slDesign[key] === i);
+      if (key === 'style') {
+        btn.insertAdjacentHTML('beforeend', item[2]);   // 코드 안에 있는 고정 그림만 넣는다
+      } else {
+        const sw = document.createElement('span');
+        sw.className = 'sl-swatch';
+        item[2].forEach(color => { const c = document.createElement('i'); c.style.background = color; sw.appendChild(c); });
+        btn.appendChild(sw);
+      }
+      btn.appendChild(document.createTextNode(item[0]));
+      btn.addEventListener('click', () => {
+        slDesign[key] = i;
+        slRenderDesign();
+        slRefresh();
+      });
+      wrap.appendChild(btn);
     });
   });
 }
+
+document.getElementById('slStyleCustom').addEventListener('input', () => slRefresh());
+document.getElementById('slColorCustom').addEventListener('input', () => slRefresh());
 
 function slFilled(s) {
   return SL_SLIDES[s][1].map((name, f) => [name, tpVal(`sl${s}_${f}`)]).filter(([, value]) => value);
@@ -470,8 +529,8 @@ function slDesignLines(pageNumber) {
   return [
     '[공통 디자인] 모든 슬라이드에 똑같이 적용',
     '- 크기: 16:9 가로',
-    `- 스타일: ${SL_STYLES[slDesign.style][1]}`,
-    `- 색상: ${SL_COLORS[slDesign.color][1]}`,
+    `- 스타일: ${tpVal('slStyleCustom') || SL_STYLES[slDesign.style][1]}`,
+    `- 색상: ${tpVal('slColorCustom') || SL_COLORS[slDesign.color][1]}`,
     '- 글꼴: 제목은 굵은 고딕체, 본문은 읽기 쉬운 고딕체',
     `- 배치: 왼쪽 위에 큰 제목, 오른쪽 위에 ${pageNumber}, 여백은 넉넉하게`,
     extra ? `- 추가 요청: ${extra}` : null,
