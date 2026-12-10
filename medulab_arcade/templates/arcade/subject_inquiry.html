@@ -223,15 +223,17 @@
       <button type="button" class="tp-mini-generate-btn" onclick="tpCopyStep1()">📋 이 질문 복사해서 AI에게 물어보기</button>
     </div>
 
-    <div class="tp-field-label">AI가 알려준 내용 중 흥미로웠던 점 (3군데)</div>
-    <p class="tp-section-note" style="margin-top:0;">ChatGPT·Gemini 같은 AI에게 위 질문을 물어본 뒤, 답변에서 흥미로웠거나 더 알아보고 싶어진 부분을 복사해서 아래 칸에 하나씩 붙여넣어 보세요.</p>
-    <textarea id="tpInterest1" class="tp-textarea tp-short" placeholder="흥미로운 부분 ① 붙여넣기" aria-label="흥미로운 부분 1"></textarea>
-    <textarea id="tpInterest2" class="tp-textarea tp-short" placeholder="흥미로운 부분 ② 붙여넣기" aria-label="흥미로운 부분 2" style="margin-top:8px;"></textarea>
-    <textarea id="tpInterest3" class="tp-textarea tp-short" placeholder="흥미로운 부분 ③ 붙여넣기" aria-label="흥미로운 부분 3" style="margin-top:8px;"></textarea>
+    <div class="tp-field-label">AI가 알려준 내용 중 가장 흥미로웠던 점 (1군데)</div>
+    <p class="tp-section-note" style="margin-top:0;">ChatGPT·Gemini 같은 AI에게 위 질문을 물어본 뒤, 답변에서 가장 흥미로웠거나 더 알아보고 싶어진 부분 한 군데를 복사해서 아래 칸에 붙여넣어 보세요.</p>
+    <textarea id="tpInterest1" class="tp-textarea tp-short" placeholder="가장 흥미로운 부분 붙여넣기" aria-label="가장 흥미로운 부분"></textarea>
 
     <div class="tp-field-label">왜 흥미로웠나요?</div>
     <p class="tp-section-note" id="tpInterestNote" style="margin-top:0;"></p>
     <textarea id="tpInterestWhy" class="tp-textarea" disabled></textarea>
+
+    <div class="tp-field-label">AI의 설명이 이해가 잘 되었나요?</div>
+    <p class="tp-section-note" style="margin-top:0;">쉽게 이해된 부분과 어렵거나 모르는 낱말이 나온 부분을 나누어 적어 보세요. 어려운 부분은 AI에게 "더 쉽게 설명해 줘"라고 다시 물어볼 수 있어요.</p>
+    <textarea id="tpInterestUnder" class="tp-textarea tp-short" placeholder="예: 연주시차 설명은 그림이 있어서 이해됐다. '공전 궤도'는 무슨 말인지 잘 몰랐다."></textarea>
 
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(2)">← 이전</button>
@@ -343,15 +345,17 @@
       <button type="button" class="tp-mini-generate-btn" onclick="tpCopyMyQuestion()">📋 이 질문 복사해서 AI에게 물어보기</button>
     </div>
 
-    <div class="tp-field-label">AI가 알려준 내용 중 흥미로웠던 점 (3군데)</div>
-    <p class="tp-section-note" style="margin-top:0;">ChatGPT·Gemini 같은 AI에게 위 질문을 물어본 뒤, 답변에서 흥미로웠거나 더 알아보고 싶어진 부분을 복사해서 아래 칸에 하나씩 붙여넣어 보세요.</p>
-    <textarea id="tpFinalInterest1" class="tp-textarea tp-short" placeholder="흥미로운 부분 ① 붙여넣기" aria-label="흥미로운 부분 1"></textarea>
-    <textarea id="tpFinalInterest2" class="tp-textarea tp-short" placeholder="흥미로운 부분 ② 붙여넣기" aria-label="흥미로운 부분 2" style="margin-top:8px;"></textarea>
-    <textarea id="tpFinalInterest3" class="tp-textarea tp-short" placeholder="흥미로운 부분 ③ 붙여넣기" aria-label="흥미로운 부분 3" style="margin-top:8px;"></textarea>
+    <div class="tp-field-label">AI가 알려준 내용 중 가장 흥미로웠던 점 (1군데)</div>
+    <p class="tp-section-note" style="margin-top:0;">ChatGPT·Gemini 같은 AI에게 위 질문을 물어본 뒤, 답변에서 가장 흥미로웠거나 더 알아보고 싶어진 부분 한 군데를 복사해서 아래 칸에 붙여넣어 보세요.</p>
+    <textarea id="tpFinalInterest1" class="tp-textarea tp-short" placeholder="가장 흥미로운 부분 붙여넣기" aria-label="가장 흥미로운 부분"></textarea>
 
     <div class="tp-field-label">왜 흥미로웠나요?</div>
     <p class="tp-section-note" id="tpFinalInterestNote" style="margin-top:0;"></p>
     <textarea id="tpFinalInterestWhy" class="tp-textarea" disabled></textarea>
+
+    <div class="tp-field-label">AI의 설명이 이해가 잘 되었나요?</div>
+    <p class="tp-section-note" style="margin-top:0;">쉽게 이해된 부분과 어렵거나 모르는 낱말이 나온 부분을 나누어 적어 보세요. 어려운 부분은 AI에게 "더 쉽게 설명해 줘"라고 다시 물어볼 수 있어요.</p>
+    <textarea id="tpFinalInterestUnder" class="tp-textarea tp-short" placeholder="예: 연주시차 설명은 그림이 있어서 이해됐다. '공전 궤도'는 무슨 말인지 잘 몰랐다."></textarea>
 
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(5)">← 이전</button>
@@ -376,7 +380,7 @@
     <div class="tp-field-label">다음에 AI에게 질문한다면 무엇을 더 구체적으로 입력하고 싶나요?</div>
     <textarea id="reflect3" class="tp-textarea tp-short"></textarea>
 
-    <div class="tp-field-label">AI의 답변도 비교해 봅시다. 3번과 6번에서 고른 흥미로웠던 점은 어떻게 달라졌나요?</div>
+    <div class="tp-field-label">AI의 답변도 비교해 봅시다. 3번과 6번에서 고른 가장 흥미로웠던 점은 어떻게 달라졌나요?</div>
     <div class="tp-compare">
       <div class="tp-compare-card"><b>처음 질문의 답변 (3번)</b><div id="cmpAnsFirst" style="white-space:pre-wrap;"></div></div>
       <div class="tp-compare-card last"><b>수정한 질문의 답변 (6번)</b><div id="cmpAnsLast" style="white-space:pre-wrap;"></div></div>
@@ -630,17 +634,17 @@ function tpRefreshQuestionsPrompt() {
   else section.classList.add('hidden');
 }
 
-// 흥미로운 부분 3군데를 모두 채워야 이유를 적을 수 있다
+// 흥미로운 부분을 채워야 이유를 적을 수 있다
 const TP_INTEREST_SETS = ['tpInterest', 'tpFinalInterest'];   // 3번(처음 질문)과 6번(수정한 질문)의 흥미로운 부분
 
 function tpSyncInterest() {
   TP_INTEREST_SETS.forEach(prefix => {
-    const full = [1, 2, 3].every(i => tpVal(`${prefix}${i}`));
+    const full = !!tpVal(`${prefix}1`);
     const why = document.getElementById(`${prefix}Why`);
     why.disabled = !full;
-    why.placeholder = full ? '붙여넣은 3가지가 왜 흥미로웠는지 내 생각을 적어 보세요.' : '흥미로운 부분 3가지를 모두 채우면 적을 수 있어요.';
+    why.placeholder = full ? '붙여넣은 부분이 왜 흥미로웠는지 내 생각을 적어 보세요.' : '흥미로운 부분을 먼저 붙여넣으면 적을 수 있어요.';
     document.getElementById(`${prefix}Note`).textContent = full
-      ? '' : `흥미로운 부분을 ${[1, 2, 3].filter(i => !tpVal(`${prefix}${i}`)).length}군데 더 채우면 이유를 적을 수 있어요.`;
+      ? '' : '위 칸에 흥미로운 부분을 붙여넣으면 이유를 적을 수 있어요.';
   });
 }
 document.addEventListener('input', e => {
@@ -758,8 +762,9 @@ function tpRenderCompare() {
 
   // 답변 비교: 3번과 6번에서 고른 흥미로웠던 점
   const answers = prefix => [
-    ...[1, 2, 3].map(i => `${'①②③'[i - 1]} ${tpVal(`${prefix}${i}`) || '(아직 적지 않았어요)'}`),
-    `왜 흥미로웠나요? ${tpVal(`${prefix}Why`) || '(아직 적지 않았어요)'}`
+    `가장 흥미로웠던 점: ${tpVal(`${prefix}1`) || '(아직 적지 않았어요)'}`,
+    `왜 흥미로웠나요? ${tpVal(`${prefix}Why`) || '(아직 적지 않았어요)'}`,
+    `설명이 이해가 잘 되었나요? ${tpVal(`${prefix}Under`) || '(아직 적지 않았어요)'}`
   ].join('\n');
   tpShowText('cmpAnsFirst', answers('tpInterest'), '');
   tpShowText('cmpAnsLast', answers('tpFinalInterest'), '');
@@ -799,10 +804,9 @@ function tpGenerateSummary() {
 
 3. AI활용 답변받기
 - 내가 AI에게 입력한 질문: ${tpVal('tpStep1Question')}
-- AI가 알려준 내용 중 흥미로웠던 점 ①: ${tpVal('tpInterest1')}
-- AI가 알려준 내용 중 흥미로웠던 점 ②: ${tpVal('tpInterest2')}
-- AI가 알려준 내용 중 흥미로웠던 점 ③: ${tpVal('tpInterest3')}
+- AI가 알려준 내용 중 가장 흥미로웠던 점: ${tpVal('tpInterest1')}
 - 왜 흥미로웠나요?: ${tpVal('tpInterestWhy')}
+- AI의 설명이 이해가 잘 되었나요?: ${tpVal('tpInterestUnder')}
 
 4. CRAFT 활용 질문구체화
 - 맥락(Context): ${tpVal('craftContext')}
@@ -826,10 +830,9 @@ ${craftLines}
 ${tpVal('tpMyTopic')}
 
 6. 구체화 답변 체크하기
-- AI가 알려준 내용 중 흥미로웠던 점 ①: ${tpVal('tpFinalInterest1')}
-- AI가 알려준 내용 중 흥미로웠던 점 ②: ${tpVal('tpFinalInterest2')}
-- AI가 알려준 내용 중 흥미로웠던 점 ③: ${tpVal('tpFinalInterest3')}
+- AI가 알려준 내용 중 가장 흥미로웠던 점: ${tpVal('tpFinalInterest1')}
 - 왜 흥미로웠나요?: ${tpVal('tpFinalInterestWhy')}
+- AI의 설명이 이해가 잘 되었나요?: ${tpVal('tpFinalInterestUnder')}
 
 7. 나의 프롬프트 돌아보기
 - AI에게 질문하면서 새롭게 생각하게 된 것: ${tpVal('reflect1')}
