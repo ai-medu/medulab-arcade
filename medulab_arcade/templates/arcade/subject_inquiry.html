@@ -185,7 +185,7 @@
   <!-- 2. 질문 만들기 -->
   <div class="tp-section tp-step" data-step="2">
     <div class="tp-step-label">2. 질문 만들기</div>
-    <p class="tp-section-note">1번에서 고른 교과·단원과 적은 이유, 궁금했던 점을 모아 AI에게 질문 5가지를 만들어 달라고 하는 프롬프트예요. 복사해서 ChatGPT·Gemini 같은 AI에 붙여넣어 보세요.</p>
+    <p class="tp-section-note">1번에서 고른 교과·단원과 적은 이유, 궁금했던 점을 모아 AI에게 질문 5가지를 물어보는 프롬프트예요. 일부러 짧고 간단하게 만든 기본 프롬프트이고, STEP 2에서 더 좋게 바꿔 볼 거예요. 복사해서 ChatGPT·Gemini 같은 AI에 붙여넣어 보세요.</p>
     <button type="button" class="tp-mini-generate-btn" onclick="tpShowQuestionsPrompt()">✨ 질문 5가지 프롬프트 만들기</button>
     <div id="tpQPromptSection" class="tp-prompt-section hidden">
       <div class="tp-prompt-box" id="tpQPromptBox"></div>
@@ -573,26 +573,9 @@ function tpVal(id) { return document.getElementById(id).value.trim(); }
 // 1번에서 고르고 적은 내용을 모아 AI에게 질문 5가지를 뽑아 달라는 프롬프트
 function tpQuestionsPrompt() {
   const unit = tpResolveUnit();
-  const lines = [
-    `- 학년: ${tpGrade}`,
-    `- 관심 있는 교과: ${tpSubject}`,
-    unit ? `- 관심 있는 단원·내용: ${unit}` : '',
-    tpVal('tpReason') ? `- 이 내용을 선택한 이유: ${tpVal('tpReason')}` : '',
-    tpVal('tpCuriosity') ? `- 수업을 들으며 궁금했던 점: ${tpVal('tpCuriosity')}` : ''
-  ].filter(Boolean);
-  return [
-    `나는 ${tpGrade} 학생이고, 학교 수업을 들으며 아래 내용에 관심이 생겼어.`,
-    '',
-    '[나의 관심]',
-    ...lines,
-    '',
-    '[부탁]',
-    '위 내용을 바탕으로 내가 더 알아보고 싶어 할 만한 질문을 서로 다른 관점에서 5가지 만들어 줘.',
-    '- 번호를 붙여 한 줄에 하나씩, 완전한 질문 문장으로 써 줘.',
-    `- ${tpGrade} 학생이 이해할 수 있는 쉬운 말로, 내가 수업에서 배운 내용과 이어지게 해 줘.`,
-    '- 정답이 하나로 정해진 퀴즈보다 자료 조사, 관찰, 실험, 비교로 탐구해 볼 수 있는 질문으로 만들어 줘.',
-    '- 위에 적지 않은 사실이나 출처는 지어내지 마.'
-  ].join('\n');
+  // 일부러 맥락·역할·명령·형식·어조를 갖추지 않은 짧은 기본 프롬프트. STEP 2에서 이것을 더 좋게 바꿔 본다.
+  return [tpGrade, tpSubject, unit, '관련해서', tpVal('tpReason'), tpVal('tpCuriosity'), '질문 5개 알려줘.']
+    .filter(Boolean).join(' ');
 }
 
 function tpShowQuestionsPrompt() {
