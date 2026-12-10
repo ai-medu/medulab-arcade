@@ -6,10 +6,10 @@ const SL_SLIDES = [
   ['나의 탐구주제', ['탐구주제', '이름', '관심 교과·단원']],
   ['왜 이 주제를 선택했을까?', ['수업에서 배운 내용', '궁금했던 점', '탐구동기', '핵심 탐구질문']],
   ['어떻게 탐구했을까?', ['탐구방법(자료조사·실험·관찰·설문·비교 등)', '진행과정']],
-  ['생성형 AI를 어떻게 활용했을까?', ['사용한 프롬프트', 'AI가 도움을 준 부분', 'AI 답변 중 검증·수정한 내용']],
-  ['탐구해서 무엇을 발견했을까?', ['핵심 탐구내용', '조사·실험 결과', '중요한 발견']],
+  ['생성형 AI를 어떻게 활용했을까?', ['처음 AI에게 한 질문', 'CRAFT(맥락·역할·명령·형식·어조)로 구체화한 질문', '두 질문의 답변은 어떻게 달랐나요?', '더 도움이 된 답변과 그 이유', 'AI 답변 중 직접 확인·수정한 내용']],
+  ['탐구해서 무엇을 발견했을까?', ['핵심 탐구내용', '조사·실험 결과', 'AI 답변에서 흥미로웠던 점 3가지', '왜 흥미로웠나요?', '중요한 발견']],
   ['결과를 한눈에!', ['시각화 자료(표·그래프·사진·이미지)', '자료 해석']],
-  ['나의 결론 & 다음 질문', ['탐구질문에 대한 나의 답', '새롭게 알게 된 점', '느낀 점', '후속 탐구질문']]
+  ['나의 결론 & 다음 질문', ['탐구질문에 대한 나의 답', '새롭게 알게 된 점', '느낀 점', '후속 탐구질문', '다음에 AI에게 더 구체적으로 물어보고 싶은 것']]
 ];
 const RP_MAX_IMAGES = 4;
 // 보고서의 '생성형 AI 활용 과정' 칸. inquiry.py 의 RP_AI_FIELDS 와 같아야 한다.
@@ -479,8 +479,8 @@ const SL_LAYOUTS = [
   '표지. 탐구주제를 가장 크게 가운데에 두고, 아래에 이름과 교과·단원, 옆에 주제와 어울리는 그림',
   '수업 내용 → 궁금했던 점 → 탐구동기가 화살표로 이어지고, 마지막의 핵심 탐구질문을 강조 상자로',
   '탐구 진행과정을 번호가 붙은 단계 흐름도로 보여 주고, 탐구방법은 아이콘과 함께',
-  '사용한 프롬프트는 말풍선으로, AI가 도움을 준 부분과 검증·수정한 내용은 좌우 두 칸으로',
-  '중요한 발견이 눈에 띄도록 내용별 카드로 나누어 배치',
+  '처음 질문과 CRAFT로 구체화한 질문을 말풍선 두 개로 나란히 놓고, 두 답변의 차이와 더 도움이 된 답변, 직접 확인·수정한 내용을 아래에 정리',
+  '핵심 탐구내용과 AI 답변에서 흥미로웠던 점 3가지를 번호 카드로 나누고, 왜 흥미로웠는지는 카드 아래에 한 줄씩, 중요한 발견은 강조',
   '적어 준 결과를 큰 표나 그래프로 시각화하고, 아래에 자료 해석을 한 줄로',
   '탐구질문에 대한 답을 크게 강조하고, 후속 탐구질문은 따로 상자에 넣어 마무리 느낌으로'
 ];
@@ -639,12 +639,16 @@ function slImport() {
     [tpVal('rpTopic') || tpVal('tpQuestion2') || tpVal('tpQuestion'), tpVal('rpName'), [subject, unit].filter(Boolean).join(' · ')],
     [tpVal('rpConcept') || s.concept, tpVal('tpCuriosity'), tpVal('rpMotive') || tpVal('tpReason'), tpVal('tpQuestion')],
     [rpMethodList(), ''],
-    [tpVal('rpAiCraft') || tpVal('tpMyTopic') || tpCraftText() || tpVal('tpStep1Question'),
-      tpVal('rpAiHelp') || [1, 2, 3].map(i => tpVal(`tpInterest${i}`)).filter(Boolean).join('\n'),
+    [tpVal('rpAiFirst') || tpVal('tpStep1Question'),
+      tpVal('rpAiCraft') || tpVal('tpMyTopic') || tpCraftText(),
+      tpVal('rpAiCompare') || tpVal('reflect4'),
+      tpVal('rpAiHelp') || tpVal('reflect5'),
       tpVal('rpAiCheck') || changed],
-    [tpVal('rpContent'), sources, ''],
+    [tpVal('rpContent'), sources,
+      [1, 2, 3].map(i => tpVal(`tpFinalInterest${i}`)).filter(Boolean).map((t, i) => `${'①②③'[i]} ${t}`).join('\n'),
+      tpVal('tpFinalInterestWhy'), ''],
     [tpVal('rpResult'), ''],
-    ['', tpVal('rpConclusion'), '', tpVal('rpNewQ')]
+    ['', tpVal('rpConclusion') || tpVal('reflect1'), '', tpVal('rpNewQ'), tpVal('rpNext') || tpVal('reflect3')]
   ];
   let filled = 0;
   values.forEach((fields, i) => fields.forEach((value, f) => {
