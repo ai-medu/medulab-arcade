@@ -215,9 +215,9 @@ class CreateForm(WindowForm):
     name = forms.CharField(label="코드 이름", max_length=40,
                            widget=forms.TextInput(attrs={"placeholder": "예: 메듀랩"}))
     count = forms.IntegerField(label="코드 개수", min_value=1, max_value=30, initial=1,
-                               help_text="2개 이상이면 '메듀랩 1조, 2조 …'처럼 만들어요.")
+                               help_text="2개 이상이면 '메듀랩1조, 메듀랩2조 …'처럼 만들어요.")
     unit = forms.ChoiceField(label="단위", choices=[("조", "조"), ("반", "반"), ("random", "임의 숫자 4자리")],
-                             help_text="'임의 숫자 4자리'는 '메듀랩 3817'처럼 번호를 맞히기 어렵게 만들어요.")
+                             help_text="'임의 숫자 4자리'는 '메듀랩3817'처럼 번호를 맞히기 어렵게 만들어요.")
     max_guests = forms.IntegerField(label="코드당 최대 인원", min_value=1, max_value=500, initial=25)
     duration = forms.FloatField(label="사용 시간 (시간)", min_value=0.1, initial=1, required=False,
                                 widget=forms.NumberInput(attrs={"step": "any", "min": "0.1", "list": "lcDurations"}),
@@ -248,12 +248,12 @@ class CreateForm(WindowForm):
     def codes(self):
         d = self.cleaned_data
         base = " ".join(d["name"].split())
-        if d["unit"] == "random":                       # '메듀랩 3817' 처럼 서로 다른 임의 번호
+        if d["unit"] == "random":                       # '메듀랩3817' 처럼 서로 다른 임의 번호
             numbers = set()
             while len(numbers) < d["count"]:
                 numbers.add(secrets.randbelow(9000) + 1000)
-            return [f"{base} {n}" for n in sorted(numbers)]
-        return [base] if d["count"] == 1 else [f"{base} {i}{d['unit']}" for i in range(1, d["count"] + 1)]
+            return [f"{base}{n}" for n in sorted(numbers)]
+        return [base] if d["count"] == 1 else [f"{base}{i}{d['unit']}" for i in range(1, d["count"] + 1)]
 
 
 class EditForm(WindowForm):

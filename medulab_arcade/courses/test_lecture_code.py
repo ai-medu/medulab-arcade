@@ -115,7 +115,7 @@ class LectureCodeTests(TestCase):
             'start_at': '2026-12-10T09:00', 'end_at': '2026-12-10T16:00', 'max_guests': 25})
         self.assertEqual(res.status_code, 302)
         made = LectureCode.objects.filter(code__startswith='새학교').order_by('id')
-        self.assertEqual([c.code for c in made], [f'새학교 {i}반' for i in range(1, 7)])
+        self.assertEqual([c.code for c in made], [f'새학교{i}반' for i in range(1, 7)])
         self.assertEqual(timezone.localtime(made[0].start_at).hour, 9)
         ids = [c.id for c in made]
         self.client.post(reverse('lecture_code_list'), {'action': 'off', 'ids': ids})
@@ -326,16 +326,16 @@ class LectureCodeManageTests(TestCase):
     def test_random_unit_makes_unique_four_digit_codes(self):
         self.post(action='create', program=self.program.id, name='메듀랩', count=5, unit='random', max_guests=30,
                   duration=1, start_at='2026-12-10T09:00', end_at='2026-12-10T10:00')
-        codes = list(LectureCode.objects.filter(code__startswith='메듀랩 ').values_list('code', flat=True))
+        codes = list(LectureCode.objects.filter(code__startswith='메듀랩').values_list('code', flat=True))
         self.assertEqual(len(codes), 5)
         self.assertEqual(len(set(codes)), 5)
         for c in codes:
-            self.assertRegex(c, r'^메듀랩 \d{4}$')
+            self.assertRegex(c, r'^메듀랩\d{4}$')
 
     def test_create_modal_has_new_labels_fields_and_script(self):
         page = self.client.get(self.url).content.decode()
         self.assertIn('placeholder="예: 메듀랩"', page)
-        self.assertIn('메듀랩 1조, 2조 …', page)
+        self.assertIn('메듀랩1조, 메듀랩2조 …', page)
         self.assertNotIn('이리공업고 1조, 2조', page)
         self.assertIn('임의 숫자 4자리', page)
         self.assertNotIn('add_random', page)
