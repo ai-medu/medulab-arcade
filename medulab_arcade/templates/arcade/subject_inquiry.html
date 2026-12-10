@@ -357,6 +357,16 @@
     <p class="tp-section-note" style="margin-top:0;">쉽게 이해된 부분과 어렵거나 모르는 낱말이 나온 부분을 나누어 적어 보세요. 어려운 부분은 AI에게 "더 쉽게 설명해 줘"라고 다시 물어볼 수 있어요.</p>
     <textarea id="tpFinalInterestUnder" class="tp-textarea tp-short" placeholder="예: 연주시차 설명은 그림이 있어서 이해됐다. '공전 궤도'는 무슨 말인지 잘 몰랐다."></textarea>
 
+    <div class="tp-field-label">AI가 말한 내용이 사실인지 어디서 확인할 수 있을까요?</div>
+    <p class="tp-section-note" style="margin-top:0;">책, 교과서, 학교·정부·박물관 같은 믿을 만한 기관의 누리집처럼 확인할 곳과 방법을 적어 보세요.</p>
+    <textarea id="tpFinalTrust" class="tp-textarea tp-short" placeholder="예: 과학 교과서 3단원, 국립과천과학관 누리집에서 같은 내용인지 확인해 본다."></textarea>
+
+    <div class="tp-field-label">답변을 읽고 새로 생긴 궁금증은 무엇인가요?</div>
+    <textarea id="tpFinalMore" class="tp-textarea tp-short" placeholder="예: 별이 아주 멀면 연주시차를 어떻게 재는지 궁금해졌다."></textarea>
+
+    <div class="tp-field-label">수업에서 배운 내용과 같은 점이나 다른 점이 있나요?</div>
+    <textarea id="tpFinalCompare" class="tp-textarea tp-short" placeholder="예: 수업에서 배운 '광년'과 같은 이야기였다. 수업에서는 나오지 않은 '시차'라는 말이 새로웠다."></textarea>
+
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(5)">← 이전</button>
       <button type="button" class="tp-nav-btn primary" onclick="tpGoStep(7)">다음 →</button>
@@ -833,6 +843,9 @@ ${tpVal('tpMyTopic')}
 - AI가 알려준 내용 중 가장 흥미로웠던 점: ${tpVal('tpFinalInterest1')}
 - 왜 흥미로웠나요?: ${tpVal('tpFinalInterestWhy')}
 - AI의 설명이 이해가 잘 되었나요?: ${tpVal('tpFinalInterestUnder')}
+- 사실인지 확인할 곳: ${tpVal('tpFinalTrust')}
+- 새로 생긴 궁금증: ${tpVal('tpFinalMore')}
+- 수업 내용과 같은 점·다른 점: ${tpVal('tpFinalCompare')}
 
 7. 나의 프롬프트 돌아보기
 - AI에게 질문하면서 새롭게 생각하게 된 것: ${tpVal('reflect1')}

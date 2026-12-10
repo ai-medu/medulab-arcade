@@ -138,6 +138,8 @@ function rpImport() {
   set('rpAiCraft', tpVal('tpMyTopic') || tpCraftText());
   set('rpAiCompare', tpVal('reflect4'));
   set('rpAiHelp', tpVal('reflect5'));
+  set('rpAiCheck', tpVal('tpFinalTrust'));
+  set('rpNewQ', tpVal('tpFinalMore'));
   set('rpConclusion', tpVal('reflect1'));
   set('rpNext', tpVal('reflect3'));
   // 활동지에서 AI를 썼다면 탐구방법에 '생성형 AI 활용'을 미리 표시 (아무것도 고르지 않았을 때만)
@@ -640,12 +642,12 @@ function slImport() {
       tpVal('rpAiCraft') || tpVal('tpMyTopic') || tpCraftText(),
       tpVal('rpAiCompare') || tpVal('reflect4'),
       tpVal('rpAiHelp') || tpVal('reflect5'),
-      tpVal('rpAiCheck') || changed],
+      tpVal('rpAiCheck') || tpVal('tpFinalTrust') || changed],
     [tpVal('rpContent'), sources,
       tpVal('tpFinalInterest1'),
-      tpVal('tpFinalInterestWhy'), tpVal('tpFinalInterestUnder'), ''],
+      tpVal('tpFinalInterestWhy'), tpVal('tpFinalInterestUnder'), tpVal('tpFinalCompare')],
     [tpVal('rpResult'), ''],
-    ['', tpVal('rpConclusion') || tpVal('reflect1'), '', tpVal('rpNewQ'), tpVal('rpNext') || tpVal('reflect3')]
+    ['', tpVal('rpConclusion') || tpVal('reflect1'), '', tpVal('rpNewQ') || tpVal('tpFinalMore'), tpVal('rpNext') || tpVal('reflect3')]
   ];
   let filled = 0;
   values.forEach((fields, i) => fields.forEach((value, f) => {
