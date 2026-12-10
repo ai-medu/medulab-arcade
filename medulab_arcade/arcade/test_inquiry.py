@@ -284,7 +284,7 @@ class InquiryTest(TestCase):
 
         def check(client, is_teacher):
             res = client.get(solo)
-            for needle in (teacher_home, 'tpExampleBtn', 'const TP_EXAMPLE', 'id="slGallery"'):
+            for needle in (teacher_home, 'tpExampleBtn', 'tpPresentBtn', 'const TP_EXAMPLE', 'id="slGallery"'):
                 (self.assertContains if is_teacher else self.assertNotContains)(res, needle)
             (self.assertContains if is_teacher else self.assertNotContains)(client.get(home), '발표자료 보기')
 

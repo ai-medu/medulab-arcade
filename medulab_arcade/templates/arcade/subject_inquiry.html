@@ -160,6 +160,7 @@
   <!-- 1. 나의 관심 교과 찾기 -->
   <div class="tp-section tp-step active" data-step="1">
     <div class="tp-step-label">1. 나의 관심 교과 찾기</div>
+    {% if show_example %}<button type="button" class="tp-nav-btn pr-open-btn" id="tpPresentBtn" onclick="tpPresentOpen()">🎞️ 수업 시작 프레젠테이션 (선생님)</button>{% endif %}
 
     <div class="tp-field-label">나의 학년</div>
     <div class="tp-btn-group" id="gradeBtns"></div>
@@ -1026,5 +1027,5 @@ function tpShowToast(msg) {
 </script>
 {% include 'arcade/_inquiry_report_js.html' %}
 {% include 'arcade/_inquiry_autosave_js.html' %}
-{% if show_example %}{% include 'arcade/_inquiry_example_js.html' %}{% endif %}
+{% if show_example %}{% include 'arcade/_inquiry_example_js.html' %}{% include 'arcade/_inquiry_present.html' %}{% endif %}
 {% endblock %}

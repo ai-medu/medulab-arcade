@@ -1,0 +1,162 @@
+<style>
+  .pr-overlay { position:fixed; inset:0; z-index:3000; background:#0d1330; display:none; align-items:center; justify-content:center; overflow:hidden; }
+  .pr-overlay.open { display:flex; }
+  .pr-stage { width:1280px; height:720px; position:absolute; left:50%; top:50%; transform-origin:center center; background:#FBFCFF; font-family:'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif; color:#16233f; overflow:hidden; }
+  .pr-slide { position:absolute; inset:0; display:none; padding:64px 90px 70px; }
+  .pr-slide.active { display:block; }
+  .pr-bar-top { position:absolute; left:0; top:0; width:73%; height:9px; background:#1F77B8; }
+  .pr-bar-bottom { position:absolute; right:0; bottom:0; width:73%; height:9px; background:#1F77B8; }
+  .pr-brand { position:absolute; right:20px; top:14px; font-size:15px; font-weight:800; color:#5b2d9e; }
+  .pr-foot-brand { position:absolute; left:26px; bottom:14px; font-size:15px; font-weight:800; color:#1F77B8; }
+  .pr-num { position:absolute; right:74px; bottom:34px; font-size:17px; color:#456; }
+  .pr-kicker { font-size:21px; font-weight:800; color:#1F77B8; }
+  .pr-title { font-size:56px; font-weight:900; margin:12px 0 0; letter-spacing:-1px; }
+  .pr-rows { margin-top:34px; }
+  .pr-row { display:flex; gap:48px; align-items:flex-start; margin-bottom:26px; }
+  .pr-label { flex:0 0 280px; font-size:32px; font-weight:900; color:#1F77B8; }
+  .pr-text { font-size:32px; line-height:1.42; font-weight:500; }
+  .pr-note { position:absolute; left:90px; bottom:50px; font-size:24px; color:#4d5a73; }
+  .pr-note.warn { color:#d92d2d; }
+  .pr-split { display:flex; gap:48px; margin-top:44px; align-items:center; }
+  .pr-split svg { flex:0 0 620px; width:620px; height:auto; border-radius:14px; background:#FFF3DC; }
+  .pr-side h3 { font-size:36px; font-weight:900; color:#1F77B8; margin:0 0 10px; }
+  .pr-side p { font-size:36px; line-height:1.45; margin:0 0 40px; }
+  .pr-guide-title { font-size:60px; font-weight:900; margin:0 0 30px; letter-spacing:-1px; }
+  .pr-guide { display:flex; align-items:center; gap:28px; margin-bottom:26px; }
+  .pr-icon { flex:0 0 96px; height:96px; border-radius:22px; display:flex; align-items:center; justify-content:center; font-size:52px; background:#EEF3FB; }
+  .pr-guide b { font-size:40px; font-weight:900; margin-right:10px; }
+  .pr-guide span { font-size:30px; line-height:1.45; }
+  .pr-hl { background:#E8E4F4; color:#d92d2d; font-weight:800; padding:0 6px; }
+  .pr-ctrl { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); z-index:3001; display:flex; gap:8px; align-items:center; background:rgba(13,19,48,.78); padding:8px 12px; border-radius:999px; color:#fff; font-size:14px; }
+  .pr-ctrl button { border:none; border-radius:999px; background:#fff; color:#16233f; font:inherit; font-weight:800; padding:8px 16px; cursor:pointer; }
+  .pr-ctrl button:disabled { opacity:.4; cursor:default; }
+  .pr-open-btn { display:inline-flex; align-items:center; gap:6px; margin:6px 0 4px; }
+</style>
+
+<div class="pr-overlay" id="prOverlay" role="dialog" aria-modal="true" aria-label="수업 프레젠테이션" onclick="if (event.target === this) tpPresentClose()">
+  <div class="pr-stage" id="prStage">
+    <!-- 1. 생성형 AI란 무엇일까? -->
+    <section class="pr-slide active">
+      <div class="pr-bar-top"></div><div class="pr-brand">AI활용 교과연계탐구</div>
+      <div class="pr-kicker">AI활용 교과연계탐구</div>
+      <h2 class="pr-title">생성형 AI란 무엇일까?</h2>
+      <div class="pr-rows">
+        <div class="pr-row"><div class="pr-label">하는 일</div><div class="pr-text">내가 입력한 질문(프롬프트)을 바탕으로<br>글·그림 같은 새로운 내용을 만들어 줍니다.</div></div>
+        <div class="pr-row"><div class="pr-label">이번 수업의 활용</div><div class="pr-text">탐구 질문 후보 제안, 어려운 개념 설명,<br>내 질문을 더 구체적으로 다듬는 일을 도와줍니다.</div></div>
+        <div class="pr-row"><div class="pr-label">확인할 점</div><div class="pr-text">자연스럽게 말해도 내용이 틀리거나<br>근거가 부족할 수 있습니다.</div></div>
+      </div>
+      <div class="pr-note">AI가 준 답변을 이해하고 확인하는 과정이 필요합니다.</div>
+      <div class="pr-foot-brand">MEDULAB</div><div class="pr-num">01</div><div class="pr-bar-bottom"></div>
+    </section>
+
+    <!-- 2. AI와 학생이 맡을 일 -->
+    <section class="pr-slide">
+      <div class="pr-bar-top"></div><div class="pr-brand">AI활용 교과연계탐구</div>
+      <div class="pr-kicker">AI활용 교과연계탐구</div>
+      <h2 class="pr-title">AI와 학생이 맡을 일</h2>
+      <div class="pr-split">
+        <svg viewBox="0 0 620 340" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="0" y="250" width="620" height="90" fill="#F3D9A8"/>
+          <rect x="190" y="205" width="240" height="22" rx="6" fill="#A9743B"/>
+          <rect x="215" y="140" width="190" height="66" rx="6" fill="#fff" stroke="#8a6a3a" stroke-width="3"/>
+          <path d="M310 140v66" stroke="#8a6a3a" stroke-width="3"/>
+          <rect x="228" y="156" width="68" height="6" rx="3" fill="#9bb0d6"/><rect x="228" y="172" width="54" height="6" rx="3" fill="#9bb0d6"/>
+          <rect x="324" y="156" width="68" height="6" rx="3" fill="#f0a6a6"/><rect x="324" y="172" width="54" height="6" rx="3" fill="#f0a6a6"/>
+          <!-- 학생 -->
+          <circle cx="110" cy="130" r="48" fill="#FFD9B3"/><path d="M62 118q8-52 56-46q38 4 40 46q-26-24-96 0z" fill="#5a3a22"/>
+          <circle cx="94" cy="132" r="5" fill="#222"/><circle cx="126" cy="132" r="5" fill="#222"/><path d="M96 152q14 12 28 0" stroke="#222" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <rect x="62" y="180" width="96" height="90" rx="22" fill="#F4A261"/>
+          <path d="M150 215l50-18" stroke="#FFD9B3" stroke-width="16" stroke-linecap="round"/>
+          <circle cx="70" cy="62" r="26" fill="#fff" stroke="#1F77B8" stroke-width="4"/><text x="70" y="73" text-anchor="middle" font-size="34" font-weight="900" fill="#1F77B8">?</text>
+          <!-- 로봇 -->
+          <rect x="470" y="100" width="100" height="84" rx="22" fill="#4DB6E8"/><rect x="486" y="120" width="68" height="40" rx="14" fill="#10253f"/>
+          <circle cx="508" cy="140" r="8" fill="#7ff0ff"/><circle cx="534" cy="140" r="8" fill="#7ff0ff"/>
+          <path d="M520 100V76" stroke="#4DB6E8" stroke-width="6"/><circle cx="520" cy="70" r="9" fill="#FFC93C"/>
+          <rect x="478" y="190" width="84" height="80" rx="20" fill="#7ac7ee"/>
+          <path d="M478 215l-56-6" stroke="#4DB6E8" stroke-width="16" stroke-linecap="round"/>
+          <circle cx="560" cy="62" r="26" fill="#fff" stroke="#e0a21a" stroke-width="4"/><text x="560" y="74" text-anchor="middle" font-size="32" font-weight="900" fill="#e0a21a">!</text>
+        </svg>
+        <div class="pr-side">
+          <h3>AI의 도움</h3><p>아이디어 제안<br>설명·정리·비교 지원</p>
+          <h3>나의 역할</h3><p>질문 선택과 자료 확인<br>판단과 최종 설명</p>
+        </div>
+      </div>
+      <div class="pr-note warn">AI가 설명했다는 사실과 내가 확인한 사실을 구분합니다.</div>
+      <div class="pr-foot-brand">MEDULAB</div><div class="pr-num">02</div><div class="pr-bar-bottom"></div>
+    </section>
+
+    <!-- 3. 교과연계탐구 AI 사용 가이드 -->
+    <section class="pr-slide">
+      <div class="pr-bar-top"></div><div class="pr-brand">AI활용 교과연계탐구</div>
+      <h2 class="pr-guide-title">교과연계탐구 AI 사용 가이드</h2>
+      <div class="pr-guide"><div class="pr-icon">📝</div><div><b style="color:#1F77B8">프롬프트 기록:</b><span><span class="pr-hl">어떤 질문</span>을 통해 결과물을 얻었는지 활동지에 기록하기</span></div></div>
+      <div class="pr-guide"><div class="pr-icon" style="background:#FFF1E0">💬</div><div><b style="color:#ED7D31">활용범위 명시:</b><span>“질문 만들기”, “설명 듣기”, “문장 다듬기” 등 <span class="pr-hl">구체적 활용 용도</span>를 밝히기</span></div></div>
+      <div class="pr-guide"><div class="pr-icon" style="background:#EAF6E4">🔍</div><div><b style="color:#5a9e2f">비판적 수용:</b><span>AI의 답변을 <span class="pr-hl">그대로 복사해 붙여넣는 행위는 ‘표절’</span>이 될 수 있음!</span></div></div>
+      <div class="pr-guide"><div class="pr-icon" style="background:#FCE8F6">🙋</div><div><b style="color:#e052b8">최종 책임:</b><span>AI가 알려준 내용의 오류와 책임은 <span class="pr-hl">‘나’</span>에게 있음!</span></div></div>
+      <div class="pr-foot-brand">MEDULAB</div><div class="pr-num">03</div><div class="pr-bar-bottom"></div>
+    </section>
+
+    <!-- 4. 교과연계 탐구를 하는 이유 -->
+    <section class="pr-slide">
+      <div class="pr-bar-top"></div><div class="pr-brand">AI활용 교과연계탐구</div>
+      <div class="pr-kicker">AI활용 교과연계탐구</div>
+      <h2 class="pr-title">교과연계 탐구를 하는 이유</h2>
+      <div class="pr-rows">
+        <div class="pr-row"><div class="pr-label">개념을 사용하기</div><div class="pr-text">수업에서 배운 개념을 내 질문에 적용하며<br>개념이 쓰이는 상황을 이해합니다.</div></div>
+        <div class="pr-row"><div class="pr-label">이유를 설명하기</div><div class="pr-text">답을 고른 뒤 어떤 자료와 근거로<br>판단했는지 말합니다.</div></div>
+        <div class="pr-row"><div class="pr-label">다음 질문 찾기</div><div class="pr-text">처음 생각과 다른 결과를 만나면<br>조건을 바꾸어 다시 살펴봅니다.</div></div>
+      </div>
+      <div class="pr-note warn">이번 수업에서는 내가 왜, 어떻게 판단했는지 기록합니다.</div>
+      <div class="pr-foot-brand">MEDULAB</div><div class="pr-num">04</div><div class="pr-bar-bottom"></div>
+    </section>
+  </div>
+  <div class="pr-ctrl">
+    <button type="button" id="prPrev" onclick="tpPresentGo(-1)">◀ 이전</button>
+    <span id="prPos">1 / 4</span>
+    <button type="button" id="prNext" onclick="tpPresentGo(1)">다음 ▶</button>
+    <button type="button" onclick="tpPresentFull()">⛶ 전체화면</button>
+    <button type="button" onclick="tpPresentClose()">✕ 닫기</button>
+  </div>
+</div>
+
+<script>
+// 선생님용 수업 시작 프레젠테이션 (1280x720 화면을 창 크기에 맞춰 키워 보여 준다)
+let prIndex = 0;
+function tpPresentFit() {
+  const stage = document.getElementById('prStage');
+  const scale = Math.min(innerWidth / 1280, (innerHeight - 56) / 720);
+  stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+}
+function tpPresentShow(i) {
+  const slides = document.querySelectorAll('#prStage .pr-slide');
+  prIndex = Math.max(0, Math.min(slides.length - 1, i));
+  slides.forEach((s, n) => s.classList.toggle('active', n === prIndex));
+  document.getElementById('prPos').textContent = `${prIndex + 1} / ${slides.length}`;
+  document.getElementById('prPrev').disabled = prIndex === 0;
+  document.getElementById('prNext').disabled = prIndex === slides.length - 1;
+}
+function tpPresentGo(d) { tpPresentShow(prIndex + d); }
+function tpPresentOpen() {
+  document.getElementById('prOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  tpPresentShow(0);
+  tpPresentFit();
+}
+function tpPresentClose() {
+  document.getElementById('prOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+  if (document.fullscreenElement) document.exitFullscreen();
+}
+function tpPresentFull() {
+  const el = document.getElementById('prOverlay');
+  if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen();
+}
+window.addEventListener('resize', () => { if (document.getElementById('prOverlay').classList.contains('open')) tpPresentFit(); });
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('prOverlay').classList.contains('open')) return;
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); tpPresentGo(1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); tpPresentGo(-1); }
+  else if (e.key === 'Escape') tpPresentClose();
+});
+</script>
+
