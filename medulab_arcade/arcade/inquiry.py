@@ -580,7 +580,7 @@ def course_status(request, pk):
 SHEET_SECTIONS = [
     ('1. 나의 관심 교과 찾기', [('선택한 이유', 'tpReason'), ('궁금했던 점', 'tpCuriosity')]),
     ('2. 질문 만들기', [('내가 선택한 질문', 'tpQuestion')]),
-    ('3. STEP 1. 기본 질문', [('AI에게 입력한 질문', 'tpStep1Question'), ('AI의 응답', 'tpStep1Answer'),
+    ('3. STEP 1. 기본 질문', [('AI에게 입력한 질문', 'tpStep1Question'),
                           ('흥미로웠던 점 ①', 'tpInterest1'), ('흥미로웠던 점 ②', 'tpInterest2'),
                           ('흥미로웠던 점 ③', 'tpInterest3'), ('왜 흥미로웠나요?', 'tpInterestWhy')]),
     ('STEP 2. 질문 구체화', [('맥락', 'craftContext'), ('역할', 'craftRole'), ('명령', 'craftAction'),

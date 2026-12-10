@@ -47,6 +47,13 @@
 
   .tp-craft-box { background:#FFF9EE; border:1px solid #F3E3B8; border-radius:12px; padding:14px 16px; font-size:13px; color:#8a7238; line-height:1.7; margin-bottom:16px; }
   .tp-craft-box b { color:#6a4f14; }
+  .tp-craft-split { margin-top:12px; font-weight:700; color:#6a4f14; }
+  .tp-craft-parts { list-style:none; margin:6px 0 0; padding:0; }
+  .tp-craft-parts li { display:flex; gap:10px; padding:5px 0; border-top:1px dashed #F3E3B8; }
+  .tp-craft-parts b { flex:0 0 40px; }
+  .tp-craft-def { color:#6a4f14; font-weight:600; }
+  .tp-next-hint { text-align:center; font-size:12.5px; color:#a8a2c4; margin:8px 0 0; }
+  .tp-nav-btn.primary:disabled { opacity:.5; pointer-events:auto; cursor:not-allowed; background:#cfcbe6; }
 
   .tp-generate-wrap { text-align:center; margin:28px 0; }
   .tp-generate-btn, .tp-mini-generate-btn { font-weight:900; background:linear-gradient(120deg,var(--c),var(--c2)); color:#fff; border:none; border-radius:999px; cursor:pointer; box-shadow:0 6px 28px rgba(63,169,245,.35); transition:transform .2s, box-shadow .2s; letter-spacing:.5px; }
@@ -206,12 +213,8 @@
       <button type="button" class="tp-mini-generate-btn" onclick="tpCopyStep1()">📋 이 질문 복사해서 AI에게 물어보기</button>
     </div>
 
-    <div class="tp-field-label">AI의 응답 붙여넣기</div>
-    <p class="tp-section-note">ChatGPT/Gemini 등에게 위 질문을 물어본 뒤, 받은 답변을 복사해서 붙여넣어 주세요.</p>
-    <textarea id="tpStep1Answer" class="tp-textarea tp-answer-input" placeholder="AI가 답한 내용을 여기에 붙여넣기"></textarea>
-
     <div class="tp-field-label">AI가 알려준 내용 중 흥미로웠던 점 (3군데)</div>
-    <p class="tp-section-note" style="margin-top:0;">AI의 응답에서 흥미로웠거나 더 알아보고 싶어진 부분을 복사해서 아래 칸에 하나씩 붙여넣어 보세요.</p>
+    <p class="tp-section-note" style="margin-top:0;">ChatGPT·Gemini 같은 AI에게 위 질문을 물어본 뒤, 답변에서 흥미로웠거나 더 알아보고 싶어진 부분을 복사해서 아래 칸에 하나씩 붙여넣어 보세요.</p>
     <textarea id="tpInterest1" class="tp-textarea tp-short" placeholder="흥미로운 부분 ① 붙여넣기" aria-label="흥미로운 부분 1"></textarea>
     <textarea id="tpInterest2" class="tp-textarea tp-short" placeholder="흥미로운 부분 ② 붙여넣기" aria-label="흥미로운 부분 2" style="margin-top:8px;"></textarea>
     <textarea id="tpInterest3" class="tp-textarea tp-short" placeholder="흥미로운 부분 ③ 붙여넣기" aria-label="흥미로운 부분 3" style="margin-top:8px;"></textarea>
@@ -233,21 +236,29 @@
       좋은 프롬프트에는 다음 내용을 넣을 수 있습니다.<br>
       <b>맥락 + 역할 + 명령 + 형식 + 어조</b><br>
       예시: 나는 과학 시간에 식물의 광합성을 배우고 있어. 너는 중학생의 과학 탐구를 도와주는 탐구코치야. 광합성과 관련해 직접 관찰하거나 자료를 조사할 수 있는 탐구 질문 5개를 제안해 줘. 표로 정리해 줘. 중학생이 이해하기 쉬운 말로 설명해 줘.
+      <div class="tp-craft-split">위 예시를 다섯 가지로 나눠 보면?</div>
+      <ul class="tp-craft-parts">
+        <li><b>맥락</b>나는 과학 시간에 식물의 광합성을 배우고 있어.</li>
+        <li><b>역할</b>너는 중학생의 과학 탐구를 도와주는 탐구코치야.</li>
+        <li><b>명령</b>광합성과 관련해 직접 관찰하거나 자료를 조사할 수 있는 탐구 질문 5개를 제안해 줘.</li>
+        <li><b>형식</b>표로 정리해 줘.</li>
+        <li><b>어조</b>중학생이 이해하기 쉬운 말로 설명해 줘.</li>
+      </ul>
     </div>
 
-    <div class="tp-field-label">맥락(Context) - 내가 배우고 있는 교과·단원·관심 내용을 설명해 봅시다.</div>
+    <div class="tp-field-label">맥락(Context) - <span class="tp-craft-def">AI에게 알려 주는 '지금 내 상황'이에요.</span> 내가 배우고 있는 교과·단원·관심 내용을 설명해 봅시다.</div>
     <textarea id="craftContext" class="tp-textarea tp-short" placeholder="예: 나는 수학 시간에 비와 비율을 배우고 있어."></textarea>
 
-    <div class="tp-field-label">역할(Role) - AI에게 어떤 역할을 줄까요?</div>
+    <div class="tp-field-label">역할(Role) - <span class="tp-craft-def">AI가 맡을 '직업이나 선생님 역할'이에요.</span> AI에게 어떤 역할을 줄까요?</div>
     <textarea id="craftRole" class="tp-textarea tp-short" placeholder="예: 너는 중학생의 수학 탐구를 도와주는 탐구코치야."></textarea>
 
-    <div class="tp-field-label">명령(Action) - AI에게 무엇을 해달라고 요청할까요?</div>
+    <div class="tp-field-label">명령(Action) - <span class="tp-craft-def">AI가 해야 할 '일'이에요.</span> AI에게 무엇을 해달라고 요청할까요?</div>
     <textarea id="craftAction" class="tp-textarea tp-short" placeholder="예: 비와 비율을 활용해 탐구할 수 있는 질문 5개를 제안해줘."></textarea>
 
-    <div class="tp-field-label">형식(Format) - 표, 목록, 설명문 등 원하는 결과 형태를 정해 봅시다.</div>
+    <div class="tp-field-label">형식(Format) - <span class="tp-craft-def">답을 '어떤 모양'으로 받을지 정해요.</span> 표, 목록, 설명문 등 원하는 결과 형태를 정해 봅시다.</div>
     <textarea id="craftFormat" class="tp-textarea tp-short" placeholder="예: 표로 정리해줘."></textarea>
 
-    <div class="tp-field-label">어조(Tone) - 어떤 말투·수준으로 답해주면 좋을까요?</div>
+    <div class="tp-field-label">어조(Tone) - <span class="tp-craft-def">AI가 답하는 '말투와 난이도'예요.</span> 어떤 말투·수준으로 답해주면 좋을까요?</div>
     <textarea id="craftTone" class="tp-textarea tp-short" placeholder="예: 중학생도 바로 이해할 수 있는 쉬운 말로 설명해줘."></textarea>
 
     <div class="tp-generate-wrap" style="margin:16px 0 0;">
@@ -275,7 +286,7 @@
     <p class="tp-section-note">STEP 1의 기본 질문과 STEP 2의 완성된 프롬프트에 AI가 어떻게 다르게 답했는지 살펴봅시다.</p>
 
     <div class="tp-compare">
-      <div class="tp-compare-card"><b>STEP 1 응답 (기본 질문)</b><div class="tp-asked" id="ans1Q"></div><div class="tp-answer" id="ans1A" tabindex="0"></div></div>
+      <div class="tp-compare-card"><b>STEP 1 응답 (기본 질문, 흥미로웠던 부분)</b><div class="tp-asked" id="ans1Q"></div><div class="tp-answer" id="ans1A" tabindex="0"></div></div>
       <div class="tp-compare-card last"><b>STEP 2 응답 (완성된 프롬프트)</b><div class="tp-asked" id="ans2Q"></div><div class="tp-answer" id="ans2A" tabindex="0"></div></div>
     </div>
 
@@ -537,6 +548,7 @@ function tpGoStep(n) {
   if (n === TOTAL_STEPS) tpRenderCompare();
   if (n === COMPARE_STEP) tpRenderAnswers();
   if (n === 2) tpRefreshQuestionsPrompt();
+  tpUpdateNext();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -614,12 +626,38 @@ document.addEventListener('click', e => {
   if (e.target.closest('#viewSheet .tp-btn-group, #viewSheet .tp-unit-grid, #viewSheet .tp-item-list')) tpRefreshQuestionsPrompt();
 });
 tpSyncInterest();
+tpUpdateNext();
 
 function tpFillFromQuestion() {
   const q = tpVal('tpQuestion');
   if (!q) { tpShowToast('2번에서 질문을 먼저 만들어 주세요!'); return; }
   document.getElementById('tpStep1Question').value = q;
+  tpUpdateNext();
 }
+
+// 이 페이지의 칸을 모두 채워야 "다음"이 켜진다
+function tpStepComplete(step) {
+  return [...step.querySelectorAll('textarea, input[type="text"]')].every(el =>
+    (el.id === 'unitCustom' && tpUnit !== '__custom__') || el.value.trim() !== '');
+}
+
+function tpUpdateNext() {
+  document.querySelectorAll('.tp-step').forEach(step => {
+    const next = step.querySelector('.tp-step-nav .tp-nav-btn.primary');
+    if (!next) return;
+    const done = tpStepComplete(step);
+    next.disabled = !done;
+    let hint = step.querySelector('.tp-next-hint');
+    if (!hint) {
+      hint = document.createElement('p');
+      hint.className = 'tp-next-hint';
+      hint.textContent = '이 페이지의 칸을 모두 채우면 "다음"이 켜져요.';
+      step.querySelector('.tp-step-nav').after(hint);
+    }
+    hint.hidden = done;
+  });
+}
+['input', 'change', 'click'].forEach(type => document.addEventListener(type, tpUpdateNext));
 
 function tpCopyStep1() {
   const q = tpVal('tpStep1Question');
@@ -639,7 +677,8 @@ function tpShowText(id, text, emptyText) {
 
 function tpRenderAnswers() {
   tpShowText('ans1Q', tpVal('tpStep1Question'), 'STEP 1에 적은 질문이 없어요.');
-  tpShowText('ans1A', tpVal('tpStep1Answer'), 'STEP 1에서 AI의 응답을 붙여넣으면 여기에 보여요.');
+  tpShowText('ans1A', [1, 2, 3].map(i => tpVal(`tpInterest${i}`)).filter(Boolean).map((t, i) => `${'①②③'[i]} ${t}`).join('\n'),
+    'STEP 1에서 흥미로웠던 부분을 붙여넣으면 여기에 보여요.');
   tpShowText('ans2Q', tpCraftText(), 'STEP 2에 적은 프롬프트가 없어요.');
   tpShowText('ans2A', tpVal('tpStep2Answer'), 'STEP 2에서 AI의 응답을 붙여넣으면 여기에 보여요.');
 }
@@ -684,8 +723,6 @@ function tpGenerateSummary() {
 3. 생성형 AI에게 질문하기
 STEP 1. 기본 질문
 - 내가 AI에게 입력한 질문: ${tpVal('tpStep1Question')}
-- AI의 응답:
-${tpVal('tpStep1Answer')}
 - AI가 알려준 내용 중 흥미로웠던 점 ①: ${tpVal('tpInterest1')}
 - AI가 알려준 내용 중 흥미로웠던 점 ②: ${tpVal('tpInterest2')}
 - AI가 알려준 내용 중 흥미로웠던 점 ③: ${tpVal('tpInterest3')}

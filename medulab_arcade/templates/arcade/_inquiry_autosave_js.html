@@ -187,6 +187,7 @@ function tpRestore() {
     if (el) el.value = value;
   });
   tpSyncInterest();
+  tpUpdateNext();
   (data.imported || []).forEach(id => document.getElementById(id)?.classList.add('rp-imported'));
   document.querySelectorAll('#rpMethods input, #rpVerify input').forEach(el => {
     el.checked = (data.checks || []).includes(`${el.closest('.rp-checks').id}|${el.value}`);
