@@ -6,14 +6,16 @@
 import html
 import json
 import re
+from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import Chapter, Item, LectureGuest, MockExamResult
+from .models import Chapter, Item, LectureGuest, MockExamClose, MockExamResult
 
 CARD = re.compile(r'<div class="jz-card"([^>]*\bdata-qid="[^"]+"[^>]*)>')
 ATTR = re.compile(r'data-([\w-]+)="([^"]*)"')
@@ -95,11 +97,28 @@ def grade(explain_html, answers):
     return score, correct, len(questions), detail
 
 
+RESUME_SECONDS = 60   # 새로고침·창을 바로 다시 연 경우는 같은 시험으로 이어 간다
+
+
 @login_required
 @require_POST
 def mock_submit(request):
-    """모의고사 답안을 받아 서버에서 채점하고 점수를 저장한다."""
+    """모의고사 답안을 받아 서버에서 채점하고 점수를 저장한다.
+
+    특강 입장 학생은 '처음 실행한 때'만 기록한다. 답안을 낼 때마다 남기다가, [종료]를 누르거나 창이 닫히면
+    (end=1) 더 이상 남기지 않는다. 새로고침 직후(resume=1)에는 닫힘을 취소해 같은 시험으로 이어 간다.
+    """
     item = get_object_or_404(Item, id=request.POST.get('item_id') or 0)
+    is_guest = LectureGuest.objects.filter(user=request.user).exists()
+    if request.POST.get('end') == '1' or request.POST.get('final') == '1':    # final : 예전 화면과의 호환
+        if is_guest:
+            MockExamClose.objects.update_or_create(user=request.user, item=item)
+        return JsonResponse({'ok': True, 'recorded': False})
+    if request.POST.get('resume') == '1':
+        if is_guest:
+            MockExamClose.objects.filter(user=request.user, item=item,
+                                         closed_at__gte=timezone.now() - timedelta(seconds=RESUME_SECONDS)).delete()
+        return JsonResponse({'ok': True, 'recorded': False})
     questions = parse_questions(item.explain_html)
     if not questions:
         return JsonResponse({'ok': False, 'error': '채점할 문항이 없는 항목이에요.'}, status=400)
@@ -111,14 +130,7 @@ def mock_submit(request):
         return JsonResponse({'ok': False, 'error': '답안 형식이 올바르지 않아요.'}, status=400)
     answers = {str(k): v if isinstance(v, str) else str(v) for k, v in answers.items()}
     score, correct, total, detail = grade(item.explain_html, answers)
-    # 특강 입장 코드 학생은 [종료]를 눌렀을 때(final=1)만 점수를 남기고, 정회원은 제출할 때마다 남긴다.
-    is_guest = LectureGuest.objects.filter(user=request.user).exists()
-    is_final = request.POST.get('final') == '1'
-    recorded = is_guest == is_final
-    if recorded and is_guest:   # 창을 닫을 때·종료할 때 같은 답안이 두 번 와도 한 번만 남긴다
-        last = MockExamResult.objects.filter(user=request.user, item=item).first()
-        if last and [d.get('given') for d in last.detail] == [d['given'] for d in detail]:
-            recorded = False
+    recorded = not (is_guest and MockExamClose.objects.filter(user=request.user, item=item).exists())
     if recorded:
         MockExamResult.objects.create(user=request.user, item=item, score=score, correct=correct,
                                       total=total, detail=detail)

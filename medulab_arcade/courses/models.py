@@ -569,6 +569,18 @@ class CourseAccessSetting(models.Model):
         return None if ids is None else {int(i) for i in ids}
 
 
+class MockExamClose(models.Model):
+    """특강 입장 학생이 모의고사 답안창을 종료했거나 닫은 기록. 이 뒤로는 점수를 더 남기지 않는다(처음 실행한 때만 기록)."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='mock_closes')
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name='mock_closes')
+    closed_at = models.DateTimeField('종료·닫힘 시각', auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'item'], name='unique_mock_close')]
+        verbose_name = '모의고사 종료 기록'
+        verbose_name_plural = '모의고사 종료 기록'
+
+
 class MockExamResult(models.Model):
     """모의고사 제출 결과. 서버가 답을 다시 채점한 점수를 제출할 때마다 한 줄씩 남긴다."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='mock_results')

@@ -69,6 +69,15 @@
     .sh-box kbd { border: 1px solid #cbd5e1; border-radius: 5px; padding: 0 5px; background: #f8fafc; font-size: 12px; }
     .sh-btns { display: flex; gap: 8px; }
     .sh-btns .sh-btn { flex: 1; }
+    .sh-modes { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .sh-mode { border: 2px solid #bfdbfe; background: #eff6ff; border-radius: 12px; padding: 12px 14px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+    .sh-mode b { font-size: 15px; color: #1e3a8a; }
+    .sh-mode span { font-size: 12.5px; color: #475569; }
+    .sh-mode:hover { border-color: #2563eb; background: #dbeafe; }
+    .sh-mode.exam { border-color: #fecaca; background: #fef2f2; }
+    .sh-mode.exam b { color: #991b1b; }
+    .sh-mode.exam:hover { border-color: #dc2626; background: #fee2e2; }
+    .sh-note { font-size: 12px !important; color: #64748b !important; margin: 0 !important; }
 </style>
 </head>
 <body>
@@ -101,8 +110,12 @@
             <li>가운데 경계선을 끌어 너비를 맞추기</li>
             <li>문제 데이터를 내려받아 AIDU에서 가져오기</li>
         </ol>
-        <p>시작하면 <b>{{ exam_minutes|default:60 }}분</b> 타이머가 켜지고, 시간이 끝나면 자동으로 제출돼요.</p>
-        <div class="sh-btns"><button type="button" class="sh-btn" id="shStart">시험 시작</button></div>
+        <p style="margin-bottom:10px;"><b>모드를 골라서 시작하세요.</b></p>
+        <div class="sh-modes">
+            <button type="button" class="sh-mode" id="shStartPractice"><b>🌱 연습 모드</b><span>시간 제한 없음 · 재도전 2회 가능</span></button>
+            <button type="button" class="sh-mode exam" id="shStartExam"><b>⏱ 시험 모드</b><span>{{ exam_minutes|default:60 }}분 타이머 · 답안 제출 1번 · 제출하면 결과와 해설</span></button>
+        </div>
+        <p class="sh-note">특강 입장 코드로 들어온 경우 점수는 <b>처음 실행했을 때만</b> 기록돼요. 종료하거나 창을 닫으면 그 뒤로는 기록되지 않아요.</p>
     </div>
 </div>
 <div class="sh-modal" id="shConfirmModal">
@@ -192,12 +205,23 @@
     document.getElementById('shConfirmYes').addEventListener('click', function () { modal.classList.remove('show'); if (onYes) onYes(); });
 
     // ---- 제출 · 결과 · 재도전 ----
-    var MAX_TRIES = 3;   // 처음 제출 1번 + 재도전 2번
     var submitBtn = document.getElementById('shSubmit');
     var timer = document.getElementById('shTimer');
     var tick = null;
     state.tries = state.tries || 0;
-    function triesLeft() { return Math.max(0, MAX_TRIES - state.tries); }
+    // 연습 모드 : 처음 제출 1번 + 재도전 2번 / 시험 모드 : 제출 1번
+    function mode() { return state.mode || (state.endAt ? 'exam' : 'practice'); }
+    function maxTries() { return mode() === 'exam' ? 1 : 3; }
+    function inProgress() { return !!(state.started || state.endAt || state.submitted || state.retrying); }
+    function triesLeft() { return Math.max(0, maxTries() - state.tries); }
+    function post(body, keep) {
+        var csrf = document.querySelector('#aiceCsrfForm [name=csrfmiddlewaretoken]');
+        return fetch('/courses/api/mock-submit/', {
+            method: 'POST', keepalive: !!keep,
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrf ? csrf.value : '' },
+            body: body + '&item_id=' + encodeURIComponent(panel.dataset.itemId)
+        });
+    }
     function isFinal() { return !!state.finished || triesLeft() === 0; }
 
     function paintFooter() {
@@ -246,7 +270,9 @@
         paintFooter();
         timer.textContent = isFinal() ? '종료' : '제출 완료';
         timer.classList.remove('warn');
-        document.getElementById('shSave').textContent = isFinal() ? '모든 시도가 끝났어요.' : '점수를 확인하고 재도전할 수 있어요.';
+        document.getElementById('shSave').textContent = isFinal()
+            ? (mode() === 'exam' ? '제출했어요. 결과와 해설을 확인하세요.' : '모든 시도가 끝났어요.')
+            : '점수를 확인하고 재도전할 수 있어요.';
     }
     // 재도전 : 이전에 쓴 답은 남겨 두고, 채점 표시와 해설만 지운다
     function retry() {
@@ -281,50 +307,36 @@
     // (X 버튼·강제 종료까지 막을 수는 없고, 실수로 닫는 것을 줄여 준다)
     var leaving = false;
     window.addEventListener('beforeunload', function (e) {
-        if (leaving || !(state.endAt || state.submitted || state.retrying)) return;
+        if (leaving || !inProgress()) return;
         e.preventDefault();
         e.returnValue = '';
     });
-    // 종료 버튼 없이 창이 닫히거나 새로고침돼도 마지막 답안의 점수를 남긴다 (서버가 같은 답안은 중복으로 저장하지 않는다)
+    // 창이 닫히면 서버에 알려 더 이상 점수를 남기지 않는다 (새로고침이면 다시 열릴 때 취소된다)
     window.addEventListener('pagehide', function () {
-        if (leaving || !(state.endAt || state.submitted || state.retrying)) return;
-        var answers = state.answers || {};
-        if (!Object.keys(answers).some(function (k) { return String(answers[k] || '').trim() !== ''; })) return;
-        var csrf = document.querySelector('#aiceCsrfForm [name=csrfmiddlewaretoken]');
-        try {
-            fetch('/courses/api/mock-submit/', {
-                method: 'POST', keepalive: true,
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrf ? csrf.value : '' },
-                body: 'final=1&item_id=' + encodeURIComponent(panel.dataset.itemId) + '&answers=' + encodeURIComponent(JSON.stringify(answers))
-            });
-        } catch (e) {}
+        if (leaving || !inProgress()) return;
+        try { post('end=1', true); } catch (e) {}
     });
-    // 종료 : 최종 답안을 서버에 보내 점수를 남기고(특강 입장 학생은 이때만 기록), 저장된 답과 횟수를 지운 뒤 창을 닫는다
+    // 종료 : 서버에 알려 점수 기록을 끝내고, 저장된 답과 횟수를 지운 뒤 창을 닫는다
     function finish() {
         modal.classList.remove('show');
-        var csrf = document.querySelector('#aiceCsrfForm [name=csrfmiddlewaretoken]');
         var msg = document.getElementById('shSave');
-        msg.textContent = '점수를 저장하는 중이에요…';
+        msg.textContent = '종료하는 중이에요…';
         submitBtn.disabled = true;
-        fetch('/courses/api/mock-submit/', {
-            method: 'POST', keepalive: true,
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrf ? csrf.value : '' },
-            body: 'final=1&item_id=' + encodeURIComponent(panel.dataset.itemId) + '&answers=' + encodeURIComponent(JSON.stringify(state.answers))
-        }).then(function (res) {
-            if (!res.ok) throw new Error('save');
+        post('end=1', true).then(function (res) {
+            if (!res.ok) throw new Error('end');
             try { localStorage.removeItem(KEY); } catch (e) {}
             leaving = true;
             msg.textContent = '종료됐어요. 이 창을 닫아 주세요.';
             window.close();
         }).catch(function () {
             submitBtn.disabled = false;
-            msg.textContent = '⚠ 점수를 저장하지 못했어요. 인터넷을 확인하고 종료를 다시 눌러 주세요.';
+            msg.textContent = '⚠ 종료하지 못했어요. 인터넷을 확인하고 종료를 다시 눌러 주세요.';
         });
     }
     submitBtn.addEventListener('click', function () {
         if (state.submitted) {
             if (isFinal()) {
-                ask('시험을 종료할까요?', '점수가 기록되고 답안창이 닫혀요. 다시 열면 처음부터 시작해요.', finish);
+                ask('시험을 종료할까요?', '답안창이 닫히고, 이 시험의 점수 기록은 끝나요. 다시 열면 처음부터 시작해요.', finish);
             } else {
                 ask('재도전할까요?', '재도전 ' + triesLeft() + '회 중 1회를 써요. 지금까지 쓴 답은 그대로 남아 있어요.', retry);
             }
@@ -332,7 +344,8 @@
         }
         var left = cards.length - refreshCount();
         ask('답안을 제출할까요?', (left ? '아직 안 푼 문항이 ' + left + '개 있어요. ' : '') +
-            '제출하면 점수와 맞은 문항의 해설을 볼 수 있어요.', function () { submit(true); });
+            (mode() === 'exam' ? '시험 모드에서는 한 번만 제출할 수 있고, 제출하면 결과와 해설이 나와요.'
+                               : '제출하면 점수와 맞은 문항의 해설을 볼 수 있어요.'), function () { submit(true); });
     });
 
     // ---- 타이머 ----
@@ -341,19 +354,27 @@
         var sec = Math.ceil(left / 1000);
         timer.textContent = '남은 시간 ' + ('0' + Math.floor(sec / 60)).slice(-2) + ':' + ('0' + (sec % 60)).slice(-2);
         timer.classList.toggle('warn', left <= 5 * 60000);
-        if (left <= 0) submit(true);
+        if (left <= 0 && !state.submitted) submit(true);
     }
     function run() { tick = setInterval(showTime, 1000); showTime(); }
     var startModal = document.getElementById('shStartModal');
-    document.getElementById('shStart').addEventListener('click', function () {
+    var logo = document.querySelector('.sh-logo');
+    function paintMode() { logo.textContent = 'MEDULAB 모의시험 · ' + (mode() === 'exam' ? '시험 모드' : '연습 모드'); }
+    function start(m) {
         startModal.classList.remove('show');
-        state.endAt = Date.now() + DURATION;
-        save();
-        run();
-    });
-    if (state.submitted) { startModal.classList.remove('show'); window.__mockNoReport = true; submit(false); window.__mockNoReport = false; }
-    else if (state.retrying) { startModal.classList.remove('show'); timer.textContent = '재도전 중'; paintFooter(); }
-    else if (state.endAt) { startModal.classList.remove('show'); run(); }
+        state.mode = m; state.started = true;
+        if (m === 'exam') { state.endAt = Date.now() + DURATION; save(); run(); }
+        else { save(); timer.textContent = '연습 모드'; }
+        paintMode(); paintFooter();
+    }
+    document.getElementById('shStartPractice').addEventListener('click', function () { start('practice'); });
+    document.getElementById('shStartExam').addEventListener('click', function () { start('exam'); });
+    if (state.submitted) { startModal.classList.remove('show'); window.__mockNoReport = true; submit(false); window.__mockNoReport = false; paintMode(); }
+    else if (state.retrying) { startModal.classList.remove('show'); timer.textContent = '재도전 중'; paintFooter(); paintMode(); }
+    else if (state.endAt) { startModal.classList.remove('show'); run(); paintMode(); }
+    else if (state.started) { startModal.classList.remove('show'); timer.textContent = '연습 모드'; paintMode(); }
+    // 새로고침이나 바로 다시 연 경우에는 같은 시험으로 이어 간다 (서버가 닫힘 기록을 취소)
+    if (inProgress()) { try { post('resume=1'); } catch (e) {} }
 
     // ---- 문제 상황 접기 / 크기 조절 ----
     document.getElementById('shIntroBar').addEventListener('click', function () {

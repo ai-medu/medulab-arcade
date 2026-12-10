@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from courses import mock_exam
 from courses.lecture import normalize
-from courses.models import Chapter, Item, LearningProgram, LectureCode, LectureGuest, MockExamResult
+from courses.models import Chapter, Item, LearningProgram, LectureCode, LectureGuest, MockExamClose, MockExamResult
 
 
 def card(qid, qtype, title, **attrs):
@@ -119,10 +119,12 @@ class MockViewTests(TestCase):
         res = self.client.post(reverse('mock_submit'), {'item_id': item.id, 'answers': json.dumps(answers)})
         self.assertEqual(res.json(), {'ok': True, 'score': 70, 'correct': 4, 'total': 6, 'recorded': True})
         self.assertEqual(MockExamResult.objects.get().detail[3]['ok'], False)
-        # 정회원은 [종료] 때 한 번 더 보내도 중복으로 남기지 않는다
-        again = self.client.post(reverse('mock_submit'), {'item_id': item.id, 'answers': json.dumps(answers), 'final': '1'})
-        self.assertFalse(again.json()['recorded'])
-        self.assertEqual(MockExamResult.objects.count(), 1)
+        # 정회원은 종료·닫힘과 상관없이 제출할 때마다 남는다
+        self.client.post(reverse('mock_submit'), {'item_id': item.id, 'end': '1'})
+        again = self.client.post(reverse('mock_submit'), {'item_id': item.id, 'answers': json.dumps(answers)})
+        self.assertTrue(again.json()['recorded'])
+        self.assertEqual(MockExamResult.objects.count(), 2)
+        MockExamResult.objects.exclude(pk=MockExamResult.objects.first().pk).delete()
         bad = self.client.post(reverse('mock_submit'), {'item_id': item.id, 'answers': 'not json'})
         self.assertEqual(bad.status_code, 400)
 
@@ -138,15 +140,25 @@ class MockViewTests(TestCase):
         self.assertEqual(self.client.get(reverse('item_page', args=[self.items[0].id])).status_code, 200)
         self.assertEqual(self.client.get(reverse('item_page', args=[self.items[1].id])).status_code, 404)
         answers = json.dumps({'q1': '1', 'q2': '41.68'})
-        # 특강 학생은 제출만으로는 점수가 남지 않고, [종료](final=1)를 눌러야 남는다
-        first = self.client.post(reverse('mock_submit'), {'item_id': self.items[0].id, 'answers': answers})
-        self.assertFalse(first.json()['recorded'])
-        self.assertEqual(MockExamResult.objects.count(), 0)
-        last = self.client.post(reverse('mock_submit'), {'item_id': self.items[0].id, 'answers': answers, 'final': '1'})
-        self.assertTrue(last.json()['recorded'])
-        again = self.client.post(reverse('mock_submit'), {'item_id': self.items[0].id, 'answers': answers, 'final': '1'})
-        self.assertFalse(again.json()['recorded'])      # 창 닫힘 + 종료로 같은 답안이 두 번 와도 한 번만
-        self.assertEqual(MockExamResult.objects.count(), 1)
+        url = reverse('mock_submit')
+        item_id = self.items[0].id
+        # 특강 학생은 답안을 낼 때마다 점수가 남는다
+        self.assertTrue(self.client.post(url, {'item_id': item_id, 'answers': answers}).json()['recorded'])
+        self.assertTrue(self.client.post(url, {'item_id': item_id, 'answers': answers}).json()['recorded'])
+        self.assertEqual(MockExamResult.objects.count(), 2)
+        # [종료]를 누르거나 창이 닫히면(end=1) 그 뒤로는 남기지 않는다 (처음 실행한 때만 기록)
+        self.client.post(url, {'item_id': item_id, 'end': '1'})
+        self.assertFalse(self.client.post(url, {'item_id': item_id, 'answers': answers}).json()['recorded'])
+        self.assertEqual(MockExamResult.objects.count(), 2)
+        # 새로고침처럼 바로 다시 열면(resume) 같은 시험으로 이어 가고, 한참 뒤에는 이어 가지 않는다
+        self.client.post(url, {'item_id': item_id, 'resume': '1'})
+        self.assertTrue(self.client.post(url, {'item_id': item_id, 'answers': answers}).json()['recorded'])
+        self.assertEqual(MockExamResult.objects.count(), 3)
+        self.client.post(url, {'item_id': item_id, 'end': '1'})
+        MockExamClose.objects.update(closed_at=timezone.now() - timedelta(minutes=5))
+        self.client.post(url, {'item_id': item_id, 'resume': '1'})
+        self.assertFalse(self.client.post(url, {'item_id': item_id, 'answers': answers}).json()['recorded'])
+        MockExamResult.objects.exclude(pk=MockExamResult.objects.first().pk).delete()   # 아래 점수표 확인용으로 1건만 남긴다
         self.assertEqual(self.client.post(reverse('mock_submit'), {
             'item_id': self.items[1].id, 'answers': '{}'}).status_code, 404)   # 공개되지 않은 항목
         self.client.logout()
