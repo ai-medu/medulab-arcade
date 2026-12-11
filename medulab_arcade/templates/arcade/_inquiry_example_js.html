@@ -63,6 +63,36 @@ const TP_EXAMPLE_SLIDES = {
   sl6_2: '조건을 같게 맞추는 것이 중요하다.'
 };
 
+// 선생님 화면: 입력칸이 비어 있을 때 회색 글씨로 예시를 보여 준다. 학생 화면에는 이 파일이 들어가지 않는다.
+// (예시 내용은 위 TP_EXAMPLE 과 같고, 칸을 누르고 쓰기 시작하면 사라진다.)
+function tpApplyExamplePlaceholders() {
+  const T = TP_EXAMPLE;
+  const extra = {
+    rpTopic: T.tpQuestion2,
+    rpMotive: T.tpReason + '\n' + T.tpCuriosity,
+    rpSubject: '과학',
+    rpUnit: '식물과 에너지',
+    rpConcept: '광합성',
+    rpMethodEtc: '예) 식물원 견학',
+    sl0_0: T.tpQuestion2, sl0_1: T.rpName, sl0_2: '과학 · 식물과 에너지',
+    sl1_0: '식물이 빛을 이용해 양분을 만든다고 배웠다.', sl1_1: T.tpCuriosity, sl1_2: T.tpReason, sl1_3: T.tpQuestion,
+    sl2_0: '교과서 및 책 조사, 생성형 AI 활용, 관찰, 실험', sl2_1: TP_EXAMPLE_SLIDES.sl2_1,
+    sl3_0: T.rpAiFirst, sl3_1: T.rpAiCraft, sl3_2: T.rpAiCompare, sl3_3: T.rpAiHelp, sl3_4: T.rpAiCheck,
+    sl4_0: T.rpContent, sl4_1: T.rpLearn2, sl4_2: T.tpFinalInterest1, sl4_3: T.tpFinalInterestWhy,
+    sl4_4: T.tpFinalInterestUnder, sl4_5: TP_EXAMPLE_SLIDES.sl4_2,
+    sl5_0: '거리별 기포 수를 막대그래프로 그린 사진', sl5_1: TP_EXAMPLE_SLIDES.sl5_1,
+    sl6_0: TP_EXAMPLE_SLIDES.sl6_0, sl6_1: T.reflect1, sl6_2: TP_EXAMPLE_SLIDES.sl6_2,
+    sl6_3: T.rpNewQ, sl6_4: T.rpNext
+  };
+  Object.entries({ ...T, ...extra }).forEach(([id, value]) => {
+    const el = document.getElementById(id);
+    if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') && el.type !== 'checkbox' && !el.placeholder.startsWith('예)')) {
+      el.placeholder = '예) ' + value;
+    }
+  });
+}
+tpApplyExamplePlaceholders();
+
 function tpPickExampleUnit() {
   tpGrade = '중2';
   tpSubject = '과학';

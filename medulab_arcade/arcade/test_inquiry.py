@@ -125,6 +125,46 @@ class InquiryTest(TestCase):
         self.assertEqual(res.json(), {'ok': True})
         self.assertEqual(InquiryStudent.objects.count(), 1)
 
+    def test_today_lessons_on_home(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from courses.models import LearningProgram, LectureCode
+        from .models import SchoolClass
+
+        today_code = str((timezone.localdate().weekday() + 1) % 7)   # SchoolClass 요일 코드(0=일)
+        other_code = str((int(today_code) + 3) % 7)
+        teacher, client = self.user('daily', 'teacher')
+        _, other_client = self.user('daily2', 'teacher')
+        SchoolClass.objects.create(name='오늘반', teacher=teacher, days_of_week=today_code)
+        SchoolClass.objects.create(name='다른요일반', teacher=teacher, days_of_week=other_code)
+        SchoolClass.objects.create(name='남의반', teacher=User.objects.get(username='daily2'), days_of_week=today_code)
+        program = LearningProgram.objects.create(name='AI 특강 과정')
+        now = timezone.now()
+        code = LectureCode.objects.create(code='특강A', program=program, start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=1))
+        code.teachers.add(teacher)
+        self.course.instructors.add(teacher)
+
+        html = client.get(reverse('home')).content.decode()
+        self.assertIn('오늘의 수업', html)
+        self.assertIn('오늘반', html)
+        self.assertNotIn('다른요일반', html)
+        self.assertNotIn('남의반', html)
+        self.assertIn('AI 특강 과정', html)
+        self.assertIn(reverse('lecture_code_detail', args=[code.pk]), html)
+        self.assertIn(reverse('inquiry_course', args=[self.course.pk]), html)
+
+        other_html = other_client.get(reverse('home')).content.decode()
+        self.assertIn('남의반', other_html)
+        self.assertNotIn('오늘반', other_html)
+        self.assertNotIn('AI 특강 과정', other_html)
+        self.assertNotIn('오늘의 수업', Client().get(reverse('home')).content.decode())
+        _, boss = self.user('boss3', staff=True)
+        staff_html = boss.get(reverse('home')).content.decode()
+        self.assertIn('오늘반', staff_html)
+        self.assertIn('남의반', staff_html)
+
     def test_bad_entry_and_closed_course(self):
         self.assertContains(self.enter(class_no='5')[1], '들어갈 수 없어요')
         self.assertContains(self.enter(grade='중1')[1], '들어갈 수 없어요')
