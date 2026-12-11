@@ -8,6 +8,17 @@
   .ls-overlay.open { display:flex; }
   .ls-modal { background:var(--bg-card, #fff); color:var(--text-primary, #1f2430); border-radius:20px; width:100%; max-width:520px; max-height:92vh; overflow:auto; padding:24px; box-shadow:0 20px 60px rgba(0,0,0,.3); }
   .ls-modal h2 { margin:0 0 4px; font-size:19px; }
+  .ls-row.off td { opacity:.55; }
+  .ls-row.off td:last-child, .ls-row.off td:nth-last-child(2) { opacity:1; }
+  .ls-toggle { display:inline-flex; align-items:center; gap:8px; border:0; background:none; cursor:pointer; font:inherit; font-size:13px; font-weight:800; color:#9ca3af; padding:2px 0; }
+  .ls-toggle .ls-knob { position:relative; width:38px; height:22px; border-radius:999px; background:#d1d5db; transition:background .15s; flex:none; }
+  .ls-toggle .ls-knob::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left .15s; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .ls-toggle .ls-label { color:#9ca3af !important; }
+  .ls-toggle.on .ls-label { color:#16a34a !important; }
+  .ls-toggle.on { color:#16a34a; }
+  .ls-toggle.on .ls-knob { background:#16a34a; }
+  .ls-toggle.on .ls-knob::after { left:19px; }
+  .ls-toggle.busy { opacity:.5; pointer-events:none; }
   .ls-close { float:right; border:0; background:none; font-size:22px; cursor:pointer; color:var(--text-muted); line-height:1; }
 </style>
 {% endblock %}
@@ -30,12 +41,14 @@
             <thead><tr><th style="padding-left:20px;">제목</th><th>보여 줄 날짜</th><th>상태</th><th>이동할 페이지</th><th>사용</th><th></th></tr></thead>
             <tbody>
             {% for item in items %}
-            <tr{% if not item.is_active %} style="opacity:.55;"{% endif %}>
+            <tr class="ls-row{% if not item.is_active %} off{% endif %}">
                 <td style="padding-left:20px;"><b>{{ item.title }}</b>{% if item.note %}<div class="sp-meta">{{ item.note }}</div>{% endif %}</td>
                 <td style="white-space:nowrap;">{{ item.start_date|date:"Y.m.d (D)" }}{% if item.end_date %}<br>~ {{ item.end_date|date:"Y.m.d (D)" }}{% endif %}</td>
                 <td style="white-space:nowrap;"><b style="color:{% if item.state == '진행 중' %}#16a34a{% elif item.state == '예정' %}#2563eb{% else %}#9ca3af{% endif %};">{{ item.state }}</b></td>
                 <td style="word-break:break-all; font-size:12.5px;">{{ item.url }}</td>
-                <td style="white-space:nowrap;">{% if item.is_active %}<b style="color:#16a34a;">✅ 사용</b>{% else %}<span style="color:#9ca3af;">⏸ 사용 안 함</span>{% endif %}</td>
+                <td style="white-space:nowrap;">
+                    <button type="button" class="ls-toggle{% if item.is_active %} on{% endif %}" data-url="{% url 'lesson_shortcut_toggle' item.pk %}" title="누르면 사용을 켜고 꺼요" aria-pressed="{% if item.is_active %}true{% else %}false{% endif %}"><span class="ls-knob"></span><span class="ls-label">{% if item.is_active %}사용{% else %}사용 안 함{% endif %}</span></button>
+                </td>
                 <td style="white-space:nowrap; text-align:right; padding-right:16px;">
                     <div style="display:flex; gap:6px; justify-content:flex-end;">
                         <button type="button" class="sp-btn ghost ls-edit" style="padding:7px 12px; font-size:12.5px;"
@@ -124,6 +137,28 @@
     $('lsClose').addEventListener('click', closeModal);
     $('lsCancel').addEventListener('click', closeModal);
     overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) closeModal(); });
+    var csrf = function () { var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : '{{ csrf_token }}'; };
+    document.querySelectorAll('.ls-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            btn.classList.add('busy');
+            fetch(btn.dataset.url, {method: 'POST', headers: {'X-CSRFToken': csrf()}, credentials: 'same-origin'})
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    btn.classList.remove('busy');
+                    if (!d.ok) throw new Error();
+                    btn.classList.toggle('on', d.active);
+                    btn.setAttribute('aria-pressed', d.active ? 'true' : 'false');
+                    var lab = btn.querySelector('.ls-label');
+                    lab.removeAttribute('style');            // 밝은 화면용 글자색 보정 스크립트가 남긴 색을 지운다
+                    lab.textContent = d.active ? '사용' : '사용 안 함';
+                    var row = btn.closest('tr');
+                    row.classList.toggle('off', !d.active);
+                    var edit = row.querySelector('.ls-edit');
+                    if (edit) edit.dataset.active = d.active ? '1' : '';
+                })
+                .catch(function () { btn.classList.remove('busy'); alert('바꾸지 못했어요. 다시 시도해 주세요.'); });
+        });
+    });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
 })();
 </script>

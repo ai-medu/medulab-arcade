@@ -445,6 +445,18 @@ class LessonShortcutTests(TestCase):
         self.boss.post(reverse('lesson_shortcut_delete', args=[item.pk]))
         self.assertFalse(LessonShortcut.objects.exists())
 
+    def test_toggle_active(self):
+        from .models import LessonShortcut
+        self.save()
+        item = LessonShortcut.objects.get()
+        url = reverse('lesson_shortcut_toggle', args=[item.pk])
+        self.assertEqual(Client().post(url).status_code, 302)               # 로그인 필요
+        self.assertEqual(self.boss.get(url).status_code, 405)               # POST 만
+        self.assertEqual(self.boss.post(url).json(), {'ok': True, 'active': False})
+        self.assertNotContains(Client().get(reverse('home')), '금호중앙중')
+        self.assertEqual(self.boss.post(url).json(), {'ok': True, 'active': True})
+        self.assertContains(Client().get(reverse('home')), '금호중앙중')
+
 
 class NotificationAllPageTests(TestCase):
     def test_staff_sees_all_notifications_page_and_link_in_bell(self):

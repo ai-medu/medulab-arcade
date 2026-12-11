@@ -169,6 +169,7 @@ urlpatterns = [
     path('admin-services/special/', special_lecture.special_admin_list, name='special_admin_list'),
     path('admin-services/lesson-shortcuts/', lesson_shortcuts.lesson_shortcut_admin, name='lesson_shortcut_admin'),
     path('admin-services/lesson-shortcuts/save/', lesson_shortcuts.lesson_shortcut_save, name='lesson_shortcut_save'),
+    path('admin-services/lesson-shortcuts/<int:pk>/toggle/', lesson_shortcuts.lesson_shortcut_toggle, name='lesson_shortcut_toggle'),
     path('admin-services/lesson-shortcuts/<int:pk>/delete/', lesson_shortcuts.lesson_shortcut_delete, name='lesson_shortcut_delete'),
     path('admin-services/special/new/', special_lecture.special_admin_form, name='special_admin_create'),
     path('admin-services/special/<int:pk>/edit/', special_lecture.special_admin_form, name='special_admin_edit'),

@@ -89,6 +89,18 @@ def lesson_shortcut_save(request):
 @login_required
 @user_passes_test(lambda u: u.is_staff)
 @require_POST
+def lesson_shortcut_toggle(request, pk):
+    """사용 여부를 켜고 끈다."""
+    from django.http import JsonResponse
+    shortcut = get_object_or_404(LessonShortcut, pk=pk)
+    shortcut.is_active = not shortcut.is_active
+    shortcut.save(update_fields=['is_active'])
+    return JsonResponse({'ok': True, 'active': shortcut.is_active})
+
+
+@login_required
+@user_passes_test(lambda u: u.is_staff)
+@require_POST
 def lesson_shortcut_delete(request, pk):
     get_object_or_404(LessonShortcut, pk=pk).delete()
     messages.success(request, '삭제했어요.')
