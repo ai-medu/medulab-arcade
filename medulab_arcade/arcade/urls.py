@@ -44,6 +44,7 @@ urlpatterns = [
     path('api/login-helper/lock/', views.api_login_helper_lock, name='api_login_helper_lock'),
     path('api/login-helper/links/', views.api_login_helper_links_save, name='api_login_helper_links_save'),
     path('api/login-helper/groups/', views.api_login_helper_groups_save, name='api_login_helper_groups_save'),
+    path('api/login-helper/count/', views.api_login_helper_count_save, name='api_login_helper_count_save'),
     path('tools/my-avatar/', views.my_avatar, name='my_avatar'),
     path('tools/self-exploration/', views.self_exploration, name='self_exploration'),
     path('tools/gwangju-view/', views.gwangju_view, name='gwangju_view'),

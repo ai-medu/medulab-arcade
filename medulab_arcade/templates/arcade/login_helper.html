@@ -327,10 +327,11 @@
   </div>
 
   <div class="lh-tabs">
-    <button class="lh-tab active" data-platform="microsoft">Microsoft 계정 (1~100)</button>
+    <button class="lh-tab active" data-platform="microsoft">Microsoft 계정 (1~{{ ms_count }})</button>
     <button class="lh-tab" data-platform="google">Google 계정 (1~49)</button>
     <button class="lh-tab" data-platform="canva">이동사이트</button>
-    {% if is_admin %}<button type="button" class="lh-mailbtn" id="lhMailBtn">📧 인증메일함</button>{% endif %}
+    {% if is_admin %}<button type="button" class="lh-mailbtn" id="lhMailBtn">📧 인증메일함</button>
+    <button type="button" class="lh-mailbtn" id="lhCountBtn" title="Microsoft 계정 수 바꾸기">➕ 계정 수</button>{% endif %}
   </div>
 
   <div id="lhGroupBar" class="lh-groups hidden"></div>
@@ -490,15 +491,15 @@
     </div>
     <div id="lhFwdHelp" class="lh-fwd" style="display:none">
       <h3>웹 아웃룩에서 자동 전달(Forwarding) 일괄 설정</h3>
-      <p class="lh-fwd-lead">100개 계정의 수신 메일을 <b>admin@makinglab.onmicrosoft.com</b> 받은 편지함 한 곳으로 자동 전달시켜, 폴더 100개를 오가지 않고 한 번에 볼 수 있어요. 원본 사서함에도 복사본은 그대로 남아요.</p>
+      <p class="lh-fwd-lead">{{ ms_count }}개 계정의 수신 메일을 <b>admin@makinglab.onmicrosoft.com</b> 받은 편지함 한 곳으로 자동 전달시켜, 폴더 {{ ms_count }}개를 오가지 않고 한 번에 볼 수 있어요. 원본 사서함에도 복사본은 그대로 남아요.</p>
       <div class="lh-fwd-step"><b>1.</b> Windows PowerShell을 열고 아래 명령으로 접속해요.</div>
       <div class="lh-code"><pre id="lhFwdCode1">Connect-ExchangeOnline -UserPrincipalName admin@makinglab.onmicrosoft.com</pre><button type="button" data-copy="lhFwdCode1">복사</button></div>
-      <div class="lh-fwd-step"><b>2.</b> 아래 명령을 붙여넣어 <code>medu0001</code>~<code>medu0100</code>으로 오는 모든 메일이 <code>admin@makinglab.onmicrosoft.com</code>으로 바로 들어오게 설정해요.</div>
-      <div class="lh-code"><pre id="lhFwdCode2">1..100 | ForEach-Object {
+      <div class="lh-fwd-step"><b>2.</b> 아래 명령을 붙여넣어 <code>medu0001</code>~<code>medu{{ ms_count_padded }}</code>으로 오는 모든 메일이 <code>admin@makinglab.onmicrosoft.com</code>으로 바로 들어오게 설정해요.</div>
+      <div class="lh-code"><pre id="lhFwdCode2">1..{{ ms_count }} | ForEach-Object {
     $mbx = "medu{0:D4}@steam-making.com" -f $_
     Set-Mailbox -Identity $mbx -ForwardingSmtpAddress "admin@makinglab.onmicrosoft.com" -DeliverToMailboxAndForward $true
 }</pre><button type="button" data-copy="lhFwdCode2">복사</button></div>
-      <div class="lh-fwd-step"><b>확인 방법</b> 빨간 오류 없이 끝나면, 이후 <code>medu0001</code>~<code>medu0100</code> 중 어디로 메일이 오든 웹 아웃룩 받은 편지함에 바로 도착해요. 웹 아웃룩의 <b>규칙</b> 기능으로 받는 사람 주소에 따라 폴더를 하나 만들어 모아 두면 100개를 한 폴더에서 관리할 수 있어요.</div>
+      <div class="lh-fwd-step"><b>확인 방법</b> 빨간 오류 없이 끝나면, 이후 <code>medu0001</code>~<code>medu{{ ms_count_padded }}</code> 중 어디로 메일이 오든 웹 아웃룩 받은 편지함에 바로 도착해요. 웹 아웃룩의 <b>규칙</b> 기능으로 받는 사람 주소에 따라 폴더를 하나 만들어 모아 두면 {{ ms_count }}개를 한 폴더에서 관리할 수 있어요.</div>
     </div>
     <div id="lhMailList" class="lh-mail-list"></div>
   </div>
@@ -662,7 +663,7 @@
 
   /* ── 도구 기능 (잠금 해제 시만 동작) ── */
   const LH_DOMAINS    = { google: 'medu.p-e.kr', microsoft: 'steam-making.com' };
-  const LH_RANGES     = { google: 49, microsoft: 100 };
+  const LH_RANGES     = { google: 49, microsoft: {{ ms_count }} };
   const LH_PASSWORD   = 'md12345*';
   const LH_LOGIN_URLS = {
     google:    'https://accounts.google.com/signin/v2/identifier?hl=ko',
@@ -805,7 +806,8 @@
   function lhGroupRow(g) {
     const row = document.createElement('div');
     row.className = 'lh-group-row';
-    row.innerHTML = '<input class="g-name" maxlength="20" placeholder="강사 이름"><input class="g-start" type="number" min="1" max="100" placeholder="시작"><span style="text-align:center">~</span><input class="g-end" type="number" min="1" max="100" placeholder="끝"><button type="button" title="삭제">✕</button>';
+    const mx = LH_RANGES.microsoft;
+    row.innerHTML = '<input class="g-name" maxlength="20" placeholder="강사 이름"><input class="g-start" type="number" min="1" max="' + mx + '" placeholder="시작"><span style="text-align:center">~</span><input class="g-end" type="number" min="1" max="' + mx + '" placeholder="끝"><button type="button" title="삭제">✕</button>';
     row.querySelector('.g-name').value = g.name || '';
     row.querySelector('.g-start').value = g.start || '';
     row.querySelector('.g-end').value = g.end || '';
@@ -1137,6 +1139,21 @@
       lhMailLoad();
     });
     document.getElementById('lhMailRefresh').addEventListener('click', lhMailLoad);
+    document.getElementById('lhCountBtn').addEventListener('click', async () => {
+      const cur = LH_RANGES.microsoft;
+      const v = prompt('Microsoft 계정을 몇 번까지 보여 줄까요?\n(Microsoft 365에서 계정을 먼저 만든 뒤 늘려 주세요. 현재 ' + cur + '개)', cur);
+      if (v === null) return;
+      const n = parseInt(v, 10);
+      if (!n || n < 1) { alert('숫자로 적어 주세요.'); return; }
+      const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
+      try {
+        const res = await fetch("{% url 'api_login_helper_count_save' %}", { method: 'POST', credentials: 'same-origin',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: JSON.stringify({count: n}) });
+        const d = await res.json();
+        if (!d.ok) { alert(d.error || '저장하지 못했어요.'); return; }
+        location.reload();
+      } catch (e) { alert('저장하지 못했어요.'); }
+    });
     document.getElementById('lhFwdToggle').addEventListener('click', () => {
       const p = document.getElementById('lhFwdHelp');
       const open = p.style.display === 'none';

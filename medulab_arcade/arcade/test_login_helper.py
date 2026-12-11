@@ -52,3 +52,33 @@ class LoginHelperForwardHelpTest(TestCase):
         self.assertContains(page, 'Connect-ExchangeOnline -UserPrincipalName admin@makinglab.onmicrosoft.com')
         self.assertContains(page, 'Set-Mailbox -Identity $mbx')
         self.assertNotContains(Client().get(reverse('login_helper')), 'Set-Mailbox')
+
+
+class LoginHelperCountTest(TestCase):
+    def setUp(self):
+        self.boss = Client()
+        self.boss.force_login(User.objects.create_user('boss3', password='x', is_staff=True))
+        self.url = reverse('api_login_helper_count_save')
+
+    def post(self, client, count):
+        return client.post(self.url, json.dumps({'count': count}), content_type='application/json')
+
+    def test_default_is_100_and_admin_can_raise(self):
+        self.assertContains(Client().get(reverse('login_helper')), 'microsoft: 100 }')
+        self.assertEqual(self.post(self.boss, 200).status_code, 200)
+        page = Client().get(reverse('login_helper'))
+        self.assertContains(page, 'microsoft: 200 }')
+        self.assertContains(page, '1~200')
+
+    def test_only_staff_and_bounds(self):
+        self.assertEqual(self.post(Client(), 200).status_code, 403)
+        for bad in (0, 1001, 'abc'):
+            self.assertEqual(self.post(self.boss, bad).status_code, 400)
+
+    def test_cannot_shrink_below_existing_group_and_groups_use_new_limit(self):
+        self.post(self.boss, 200)
+        groups = reverse('api_login_helper_groups_save')
+        ok = self.boss.post(groups, json.dumps({'groups': [{'name': '김', 'start': 101, 'end': 200}]}),
+                            content_type='application/json')
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(self.post(self.boss, 150).status_code, 400)

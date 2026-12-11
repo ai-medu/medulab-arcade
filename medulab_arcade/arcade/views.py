@@ -633,6 +633,19 @@ def ai_favorites(request):
     return render(request, 'arcade/ai_favorites.html')
 
 
+LH_MS_DEFAULT, LH_MS_MAX = 100, 1000
+
+
+def _lh_ms_count():
+    """로그인 도우미에 보여 줄 Microsoft 계정 수 (관리자가 늘릴 수 있다)"""
+    from .models import SiteConfig
+    try:
+        n = int(SiteConfig.get_value('lh_ms_count', '') or LH_MS_DEFAULT)
+    except (TypeError, ValueError):
+        n = LH_MS_DEFAULT
+    return min(max(n, 1), LH_MS_MAX)
+
+
 def login_helper(request):
     from .models import SiteConfig
     val = SiteConfig.get_value('lh_unlock_expiry')
@@ -650,11 +663,13 @@ def login_helper(request):
         'links_json': links_json,
         'groups_json': groups_json,
         'services_json': services_json,
+        'ms_count': _lh_ms_count(),
+        'ms_count_padded': f'{_lh_ms_count():04d}',
     })
 
 
-def _clean_lh_groups(raw):
-    """강사별 계정 그룹: [{name, start, end}]. 번호는 1~100, 서로 겹치지 않아야 한다. 잘못되면 (None, 이유)."""
+def _clean_lh_groups(raw, limit=100):
+    """강사별 계정 그룹: [{name, start, end}]. 번호는 1~limit(Microsoft 계정 수), 서로 겹치지 않아야 한다. 잘못되면 (None, 이유)."""
     if not isinstance(raw, list) or len(raw) > 20:
         return None, '그룹은 20개까지 만들 수 있어요.'
     groups, used = [], set()
@@ -668,8 +683,8 @@ def _clean_lh_groups(raw):
             return None, f'"{name or "이름 없음"}" 그룹의 번호를 숫자로 적어 주세요.'
         if not name:
             return None, '강사 이름을 적어 주세요.'
-        if not 1 <= start <= end <= 100:
-            return None, f'"{name}" 그룹은 1~100 사이에서 시작 번호가 끝 번호보다 작거나 같아야 해요.'
+        if not 1 <= start <= end <= limit:
+            return None, f'"{name}" 그룹은 1~{limit} 사이에서 시작 번호가 끝 번호보다 작거나 같아야 해요.'
         numbers = set(range(start, end + 1))
         if numbers & used:
             return None, f'"{name}" 그룹의 번호가 다른 그룹과 겹쳐요.'
@@ -687,7 +702,7 @@ def api_login_helper_groups_save(request):
         data = json.loads(request.body)
     except Exception:
         return JsonResponse({'ok': False, 'error': 'invalid json'}, status=400)
-    groups, error = _clean_lh_groups(data.get('groups', []))
+    groups, error = _clean_lh_groups(data.get('groups', []), _lh_ms_count())
     if groups is None:
         return JsonResponse({'ok': False, 'error': error}, status=400)
     SiteConfig.set_value('lh_groups', json.dumps(groups, ensure_ascii=False))
@@ -713,6 +728,29 @@ LH_SERVICES = ('copilot', 'gpt', 'gemini', 'claude')
 
 
 @require_POST
+def api_login_helper_count_save(request):
+    """관리자만: 로그인 도우미에 보여 줄 Microsoft 계정 수를 바꾼다."""
+    from .models import SiteConfig
+    if not request.user.is_staff:
+        return JsonResponse({'ok': False, 'error': '권한 없음'}, status=403)
+    try:
+        count = int(json.loads(request.body).get('count'))
+    except (json.JSONDecodeError, ValueError, TypeError, AttributeError):
+        return JsonResponse({'ok': False, 'error': '숫자로 적어 주세요.'}, status=400)
+    if not 1 <= count <= LH_MS_MAX:
+        return JsonResponse({'ok': False, 'error': f'1~{LH_MS_MAX} 사이로 적어 주세요.'}, status=400)
+    try:
+        groups = json.loads(SiteConfig.get_value('lh_groups', '[]') or '[]')
+    except ValueError:
+        groups = []
+    last = max([g.get('end', 0) for g in groups] or [0])
+    if count < last:
+        return JsonResponse({'ok': False, 'error': f'강사별 그룹이 {last}번까지 잡혀 있어요. 그룹을 먼저 줄여 주세요.'}, status=400)
+    SiteConfig.set_value('lh_ms_count', str(count))
+    return JsonResponse({'ok': True, 'count': count})
+
+
+@require_POST
 def api_login_helper_services_save(request):
     """관리자만: 계정(플랫폼:번호)별 AI 서비스 사용 가능 여부를 켜고 끈다."""
     from .models import SiteConfig
@@ -724,7 +762,7 @@ def api_login_helper_services_save(request):
         service, on = str(data.get('service', '')), bool(data.get('on'))
     except (json.JSONDecodeError, ValueError, TypeError):
         return JsonResponse({'ok': False, 'error': '잘못된 요청'}, status=400)
-    limit = {'microsoft': 100, 'google': 49}.get(platform)
+    limit = {'microsoft': _lh_ms_count(), 'google': 49}.get(platform)
     if not limit or not 1 <= num <= limit or service not in LH_SERVICES:
         return JsonResponse({'ok': False, 'error': '잘못된 요청'}, status=400)
     try:
