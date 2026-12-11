@@ -716,7 +716,7 @@ def api_login_helper_mail(request):
     if not (unlocked or request.user.is_staff):
         return JsonResponse({'ok': False, 'error': '도우미 접속이 허용된 시간에만 볼 수 있어요.'}, status=403)
     try:
-        items = mail_reader.fetch_inbox()
+        items = mail_reader.fetch_inbox(to=request.GET.get('to', '')[:100])
     except mail_reader.MailNotConfigured as e:
         return JsonResponse({'ok': False, 'not_configured': True, 'error': str(e)})
     except mail_reader.MailError as e:

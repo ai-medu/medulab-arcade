@@ -51,14 +51,14 @@ def extract_code(text):
     return m.group(1) if m else ''
 
 
-def fetch_inbox(limit=20):
+def fetch_inbox(limit=20, to=''):
     token = _get_token()
     mailbox = settings.MS_MAIL_MAILBOX
     try:
         r = requests.get(
             f'https://graph.microsoft.com/v1.0/users/{mailbox}/mailFolders/inbox/messages',
-            params={'$top': limit, '$orderby': 'receivedDateTime desc',
-                    '$select': 'subject,from,receivedDateTime,bodyPreview'},
+            params={'$top': 60 if to else limit, '$orderby': 'receivedDateTime desc',
+                    '$select': 'subject,from,receivedDateTime,bodyPreview,toRecipients'},
             headers={'Authorization': f'Bearer {token}'}, timeout=10)
     except requests.RequestException:
         raise MailError('메일을 가져오지 못했어요.')
@@ -68,15 +68,20 @@ def fetch_inbox(limit=20):
     if r.status_code != 200:
         raise MailError('메일을 가져오지 못했어요.')
     items = []
+    want = to.strip().lower()
     for m in r.json().get('value', []):
+        to_list = [((x.get('emailAddress') or {}).get('address') or '') for x in (m.get('toRecipients') or [])]
+        if want and want not in [a.lower() for a in to_list]:
+            continue
         addr = (m.get('from') or {}).get('emailAddress') or {}
         subject = m.get('subject') or ''
         preview = m.get('bodyPreview') or ''
         items.append({
             'subject': subject,
             'from': addr.get('name') or addr.get('address') or '',
+            'to': ', '.join(a for a in to_list if a),
             'received': m.get('receivedDateTime') or '',
             'preview': preview[:160],
             'code': extract_code(subject) or extract_code(preview),
         })
-    return items
+    return items[:limit]

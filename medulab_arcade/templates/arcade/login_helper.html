@@ -267,6 +267,14 @@
   .lh-mail-item .lh-mi-meta { font-size:12px; color:#6b7280; margin-top:2px; }
   .lh-mail-item .lh-mi-prev { font-size:13px; color:#374151; margin-top:4px; word-break:break-word; }
   .lh-mail-item button { border:none; background:#0F6CBD; color:#fff; border-radius:8px; padding:8px 12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .lip-mail-box { margin:4px 0 14px; padding:12px 14px; border-radius:12px; background:#f1f7fd; border:1px solid #cfe4f7; font-size:13px; color:#374151; }
+  .lip-mail-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .lip-mail-head button { border:none; background:#e5e9f2; border-radius:8px; padding:4px 10px; cursor:pointer; font-weight:600; }
+  .lip-mail-row { display:flex; gap:10px; align-items:center; padding:6px 0; border-top:1px solid #dcebf8; }
+  .lip-mail-info { flex:1; min-width:0; }
+  .lip-mail-from { font-weight:700; word-break:break-word; }
+  .lip-mail-sub { color:#6b7280; font-size:12px; word-break:break-word; }
+  .lip-mail-code { border:none; background:#0F6CBD; color:#fff; border-radius:10px; padding:10px 14px; font-size:16px; font-weight:800; cursor:pointer; white-space:nowrap; }
   .lh-mail-empty { padding:24px 0; text-align:center; color:#6b7280; }
 
   @media(max-width:480px){
@@ -892,6 +900,7 @@
           <button class="lip-copy-pw">복사</button>
         </div>
       </div>
+      <div class="lip-mail"></div>
       <button class="lh-open-btn lip-open ${lhPlatform}">① 로그인 탭 열기 (아이디 자동 복사됨)</button>
       <p class="lh-hint">① 누르면 새 탭으로 로그인 페이지가 열리고 아이디가 자동 복사돼요 → 아이디 칸에 Ctrl+V<br>② 위에서 비밀번호 "복사"를 누른 뒤 → 비밀번호 칸에 Ctrl+V</p>
     `;
@@ -912,10 +921,50 @@
       window.open(LH_LOGIN_URLS[lhPlatform], '_blank', 'noopener,noreferrer');
     };
 
+    lhLoadAccountMail(lhInlinePanel.querySelector('.lip-mail'), email);
+
     // 해당 행의 마지막 버튼 뒤에 삽입
     const insertAfterBtn = allBtns[rowEnd - 1] || allBtns[allBtns.length - 1];
     insertAfterBtn.after(lhInlinePanel);
     lhInlinePanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // 이 계정(email)으로 온 최근 인증메일을 로그인 탭 열기 버튼 위에 보여 준다.
+  function lhLoadAccountMail(box, email) {
+    box.className = 'lip-mail lip-mail-box';
+    const head = document.createElement('div'); head.className = 'lip-mail-head';
+    const title = document.createElement('b'); title.textContent = '📧 인증번호';
+    const re = document.createElement('button'); re.type = 'button'; re.textContent = '새로고침';
+    head.append(title, re);
+    const body = document.createElement('div');
+    box.append(head, body);
+    function load() {
+      body.textContent = '확인 중…';
+      fetch(LH_MAIL_URL + '?to=' + encodeURIComponent(email), { credentials: 'same-origin' })
+        .then(r => r.json())
+        .then(d => {
+          body.textContent = '';
+          if (!d.ok) { body.textContent = d.not_configured ? '메일 연동이 설정되지 않았어요.' : (d.error || '메일을 가져오지 못했어요.'); return; }
+          if (!d.items.length) { body.textContent = '이 계정으로 온 메일이 아직 없어요. 인증번호를 요청한 뒤 새로고침하세요.'; return; }
+          d.items.slice(0, 3).forEach(m => {
+            const row = document.createElement('div'); row.className = 'lip-mail-row';
+            const info = document.createElement('div'); info.className = 'lip-mail-info';
+            const dt = m.received ? new Date(m.received).toLocaleString('ko-KR') : '';
+            const from = document.createElement('div'); from.className = 'lip-mail-from'; from.textContent = (m.from || '') + (dt ? ' · ' + dt : '');
+            const sub = document.createElement('div'); sub.className = 'lip-mail-sub'; sub.textContent = m.subject || '';
+            info.append(from, sub); row.appendChild(info);
+            if (m.code) {
+              const c = document.createElement('button'); c.type = 'button'; c.className = 'lip-mail-code'; c.textContent = m.code + ' 복사';
+              c.addEventListener('click', () => { lhCopyText(m.code); lhShowToast('인증번호가 복사되었습니다!'); });
+              row.appendChild(c);
+            }
+            body.appendChild(row);
+          });
+        })
+        .catch(() => { body.textContent = '메일을 가져오지 못했어요.'; });
+    }
+    re.addEventListener('click', load);
+    load();
   }
 
   function lhCopyText(text) {
@@ -975,7 +1024,7 @@
           const s = document.createElement('div'); s.className = 'lh-mi-subj'; s.textContent = m.subject || '(제목 없음)';
           const meta = document.createElement('div'); meta.className = 'lh-mi-meta';
           const dt = m.received ? new Date(m.received).toLocaleString('ko-KR') : '';
-          meta.textContent = (m.from || '') + (dt ? ' · ' + dt : '');
+          meta.textContent = (m.from || '') + (m.to ? ' → ' + m.to : '') + (dt ? ' · ' + dt : '');
           const p = document.createElement('div'); p.className = 'lh-mi-prev'; p.textContent = m.preview || '';
           main.append(s, meta, p); row.appendChild(main);
           if (m.code) {
