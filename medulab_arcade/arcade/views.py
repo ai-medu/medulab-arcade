@@ -707,6 +707,23 @@ def api_login_helper_links_save(request):
     return JsonResponse({'ok': True})
 
 
+def api_login_helper_mail(request):
+    """인증메일함: 도우미가 잠금 해제된 동안(또는 관리자)만 최근 메일을 돌려준다."""
+    from .models import SiteConfig
+    from . import mail_reader
+    val = SiteConfig.get_value('lh_unlock_expiry')
+    unlocked = bool(val and float(val) > timezone.now().timestamp())
+    if not (unlocked or request.user.is_staff):
+        return JsonResponse({'ok': False, 'error': '도우미 접속이 허용된 시간에만 볼 수 있어요.'}, status=403)
+    try:
+        items = mail_reader.fetch_inbox()
+    except mail_reader.MailNotConfigured as e:
+        return JsonResponse({'ok': False, 'not_configured': True, 'error': str(e)})
+    except mail_reader.MailError as e:
+        return JsonResponse({'ok': False, 'error': str(e)})
+    return JsonResponse({'ok': True, 'items': items})
+
+
 @require_POST
 def api_login_helper_lock(request):
     from .models import SiteConfig

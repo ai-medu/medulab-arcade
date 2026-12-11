@@ -39,6 +39,7 @@ urlpatterns = [
     path('tools/ai-favorites/', views.ai_favorites, name='ai_favorites'),
     path('tools/login-helper/', views.login_helper, name='login_helper'),
     path('api/login-helper/unlock/', views.api_login_helper_unlock, name='api_login_helper_unlock'),
+    path('api/login-helper/mail/', views.api_login_helper_mail, name='api_login_helper_mail'),
     path('api/login-helper/lock/', views.api_login_helper_lock, name='api_login_helper_lock'),
     path('api/login-helper/links/', views.api_login_helper_links_save, name='api_login_helper_links_save'),
     path('api/login-helper/groups/', views.api_login_helper_groups_save, name='api_login_helper_groups_save'),

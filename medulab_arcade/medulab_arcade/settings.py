@@ -14,6 +14,12 @@ SECRET_KEY = 'django-insecure-change-this-in-production-medulab-2026'
 
 ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY', '')
 
+# 캠프 로그인 도우미 인증메일함 (Microsoft Graph, 앱 전용 읽기). 비면 모달이 'Outlook에서 열기'만 안내한다.
+MS_MAIL_TENANT_ID = os.environ.get('MS_MAIL_TENANT_ID', '')
+MS_MAIL_CLIENT_ID = os.environ.get('MS_MAIL_CLIENT_ID', '')
+MS_MAIL_CLIENT_SECRET = os.environ.get('MS_MAIL_CLIENT_SECRET', '')
+MS_MAIL_MAILBOX = os.environ.get('MS_MAIL_MAILBOX', 'admin@makinglab.onmicrosoft.com')
+
 # 상담 문의 / 사업자 정보 (.env에서 재정의)
 ACADEMY_PHONE = os.environ.get('ACADEMY_PHONE', '')
 ACADEMY_PHONE_MOBILE = os.environ.get('ACADEMY_PHONE_MOBILE', '')

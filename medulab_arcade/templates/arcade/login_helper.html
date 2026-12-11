@@ -44,6 +44,12 @@
     background:#e5e9f2; color:#6b7280; font-size:15px; font-weight:700; cursor:pointer;
     transition:all .15s;
   }
+  .lh-mailbtn {
+    border:none; cursor:pointer; font-family:inherit;
+    flex:1; padding:14px; border-radius:14px; text-align:center; text-decoration:none;
+    background:#0F6CBD; color:#fff; font-size:15px; font-weight:700; transition:all .15s;
+  }
+  .lh-mailbtn:hover { background:#0b5a9f; color:#fff; }
   .lh-tab.active[data-platform="microsoft"]{ background:#00A4EF; color:#fff; }
   .lh-tab.active[data-platform="google"]   { background:#4285F4; color:#fff; }
   .lh-tab.active[data-platform="canva"]    { background:#7D2AE8; color:#fff; }
@@ -248,9 +254,24 @@
   }
   .lh-toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
 
+  .lh-mail-modal { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:2000; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .lh-mail-box { background:#fff; border-radius:16px; width:100%; max-width:640px; max-height:85vh; display:flex; flex-direction:column; }
+  .lh-mail-head { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:14px 18px; border-bottom:1px solid #e5e9f2; flex-wrap:wrap; }
+  .lh-mail-head span { display:flex; gap:8px; align-items:center; }
+  .lh-mail-head button { border:none; background:#e5e9f2; border-radius:8px; padding:6px 10px; cursor:pointer; font-weight:600; }
+  .lh-mail-head a { font-size:13px; color:#0F6CBD; }
+  .lh-mail-list { overflow:auto; padding:8px 18px 16px; }
+  .lh-mail-item { padding:10px 0; border-bottom:1px solid #f0f2f7; display:flex; gap:10px; align-items:flex-start; }
+  .lh-mail-item .lh-mi-main { flex:1; min-width:0; }
+  .lh-mail-item .lh-mi-subj { font-weight:700; word-break:break-word; }
+  .lh-mail-item .lh-mi-meta { font-size:12px; color:#6b7280; margin-top:2px; }
+  .lh-mail-item .lh-mi-prev { font-size:13px; color:#374151; margin-top:4px; word-break:break-word; }
+  .lh-mail-item button { border:none; background:#0F6CBD; color:#fff; border-radius:8px; padding:8px 12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .lh-mail-empty { padding:24px 0; text-align:center; color:#6b7280; }
+
   @media(max-width:480px){
     .lh-lock-box, .lh-unlock-box { padding:24px 18px; }
-    .lh-tabs .lh-tab { font-size:13px; padding:11px 6px; }
+    .lh-tabs .lh-tab, .lh-tabs .lh-mailbtn { font-size:13px; padding:11px 6px; }
   }
 </style>
 {% endblock %}
@@ -283,6 +304,7 @@
     <button class="lh-tab active" data-platform="microsoft">Microsoft 계정 (1~100)</button>
     <button class="lh-tab" data-platform="google">Google 계정 (1~49)</button>
     <button class="lh-tab" data-platform="canva">이동사이트</button>
+    <button type="button" class="lh-mailbtn" id="lhMailBtn">📧 인증메일함</button>
   </div>
 
   <div id="lhGroupBar" class="lh-groups hidden"></div>
@@ -429,6 +451,19 @@
   </div>
 </div>
 
+<div id="lhMailModal" class="lh-mail-modal" style="display:none">
+  <div class="lh-mail-box">
+    <div class="lh-mail-head">
+      <b>📧 인증메일함</b>
+      <span>
+        <button type="button" id="lhMailRefresh">새로고침</button>
+        <a href="https://outlook.office.com/mail/?login_hint=admin@makinglab.onmicrosoft.com" target="_blank" rel="noopener">Outlook에서 열기</a>
+        <button type="button" id="lhMailClose">닫기</button>
+      </span>
+    </div>
+    <div id="lhMailList" class="lh-mail-list"></div>
+  </div>
+</div>
 <div id="lhToast" class="lh-toast"></div>
 {% endblock %}
 
@@ -912,6 +947,53 @@
       lhRenderGrid();
     });
   });
+
+  /* ── 인증메일함 ── */
+  const LH_MAIL_URL = "{% url 'api_login_helper_mail' %}";
+  function lhMailMsg(text) {
+    const box = document.getElementById('lhMailList');
+    box.innerHTML = '';
+    const d = document.createElement('div');
+    d.className = 'lh-mail-empty'; d.textContent = text;
+    box.appendChild(d);
+  }
+  function lhMailLoad() {
+    lhMailMsg('불러오는 중…');
+    fetch(LH_MAIL_URL, { credentials: 'same-origin' })
+      .then(r => r.json())
+      .then(d => {
+        if (!d.ok) {
+          lhMailMsg(d.not_configured ? '아직 메일 연동이 설정되지 않았어요. 위의 "Outlook에서 열기"를 써 주세요.' : (d.error || '메일을 가져오지 못했어요.'));
+          return;
+        }
+        if (!d.items.length) { lhMailMsg('받은 메일이 없어요.'); return; }
+        const box = document.getElementById('lhMailList');
+        box.innerHTML = '';
+        d.items.forEach(m => {
+          const row = document.createElement('div'); row.className = 'lh-mail-item';
+          const main = document.createElement('div'); main.className = 'lh-mi-main';
+          const s = document.createElement('div'); s.className = 'lh-mi-subj'; s.textContent = m.subject || '(제목 없음)';
+          const meta = document.createElement('div'); meta.className = 'lh-mi-meta';
+          const dt = m.received ? new Date(m.received).toLocaleString('ko-KR') : '';
+          meta.textContent = (m.from || '') + (dt ? ' · ' + dt : '');
+          const p = document.createElement('div'); p.className = 'lh-mi-prev'; p.textContent = m.preview || '';
+          main.append(s, meta, p); row.appendChild(main);
+          if (m.code) {
+            const b = document.createElement('button'); b.type = 'button'; b.textContent = m.code + ' 복사';
+            b.addEventListener('click', () => { lhCopyText(m.code); lhShowToast('인증코드가 복사되었습니다!'); });
+            row.appendChild(b);
+          }
+          box.appendChild(row);
+        });
+      })
+      .catch(() => lhMailMsg('메일을 가져오지 못했어요.'));
+  }
+  document.getElementById('lhMailBtn').addEventListener('click', () => {
+    document.getElementById('lhMailModal').style.display = 'flex';
+    lhMailLoad();
+  });
+  document.getElementById('lhMailRefresh').addEventListener('click', lhMailLoad);
+  document.getElementById('lhMailClose').addEventListener('click', () => { document.getElementById('lhMailModal').style.display = 'none'; });
 
   lhRenderGroupBar();
   lhRenderGrid();
