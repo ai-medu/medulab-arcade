@@ -483,10 +483,10 @@
 <!-- ── 링크 편집 모달 (관리자 전용) ── -->
 <div class="lh-link-edit-overlay hidden" id="lhGroupEditOverlay">
   <div class="lh-link-edit-box" style="max-width:480px;">
-    <h3>👥 강사별 계정 그룹 설정</h3>
-    <p style="margin:0 0 8px;font-size:13px;color:#6b7280;line-height:1.5;">강사마다 쓸 계정 번호 범위를 정해 두면, 강사는 자기 이름을 눌러 자기 계정만 볼 수 있어요. 번호는 Microsoft·Google에 똑같이 적용돼요.</p>
+    <h3>👥 계정 그룹 설정</h3>
+    <p style="margin:0 0 8px;font-size:13px;color:#6b7280;line-height:1.5;">그룹마다 쓸 계정 번호 범위를 정해 두면, 자기 그룹 이름을 눌러 자기 계정만 볼 수 있어요. 번호는 Microsoft·Google에 똑같이 적용돼요.</p>
     <div class="lh-group-rows" id="lhGroupRows"></div>
-    <button type="button" class="lh-group-add" id="lhGroupAddBtn">+ 강사 추가</button>
+    <button type="button" class="lh-group-add" id="lhGroupAddBtn">+ 그룹 추가</button>
     <div class="lh-group-err" id="lhGroupErr" role="alert"></div>
     <div class="lh-link-edit-btns">
       <button class="lh-unlock-cancel" id="lhGroupCancelBtn">취소</button>
@@ -892,7 +892,7 @@
     const row = document.createElement('div');
     row.className = 'lh-group-row';
     const mx = Math.max(LH_RANGES.microsoft, LH_RANGES.google);
-    row.innerHTML = '<input class="g-name" maxlength="20" placeholder="강사 이름"><input class="g-start" type="number" min="1" max="' + mx + '" placeholder="시작"><span style="text-align:center">~</span><input class="g-end" type="number" min="1" max="' + mx + '" placeholder="끝"><button type="button" title="삭제">✕</button>';
+    row.innerHTML = '<input class="g-name" maxlength="20" placeholder="그룹 이름"><input class="g-start" type="number" min="1" max="' + mx + '" placeholder="시작"><span style="text-align:center">~</span><input class="g-end" type="number" min="1" max="' + mx + '" placeholder="끝"><button type="button" title="삭제">✕</button>';
     row.querySelector('.g-name').value = g.name || '';
     row.querySelector('.g-start').value = g.start || '';
     row.querySelector('.g-end').value = g.end || '';

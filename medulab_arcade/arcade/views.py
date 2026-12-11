@@ -695,7 +695,7 @@ def _clean_lh_groups(raw, limit=100):
         except (TypeError, ValueError):
             return None, f'"{name or "이름 없음"}" 그룹의 번호를 숫자로 적어 주세요.'
         if not name:
-            return None, '강사 이름을 적어 주세요.'
+            return None, '그룹 이름을 적어 주세요.'
         if not 1 <= start <= end <= limit:
             return None, f'"{name}" 그룹은 1~{limit} 사이에서 시작 번호가 끝 번호보다 작거나 같아야 해요.'
         numbers = set(range(start, end + 1))
