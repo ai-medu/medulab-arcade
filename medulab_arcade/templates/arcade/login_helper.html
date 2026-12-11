@@ -260,6 +260,14 @@
   .lh-mail-head span { display:flex; gap:8px; align-items:center; }
   .lh-mail-head button { border:none; background:#e5e9f2; border-radius:8px; padding:6px 10px; cursor:pointer; font-weight:600; }
   .lh-mail-head a { font-size:13px; color:#0F6CBD; }
+  .lh-fwd { overflow:auto; padding:14px 18px; border-bottom:1px solid #e5e9f2; background:#f8fafc; font-size:13.5px; line-height:1.65; color:#1f2937; max-height:60vh; }
+  .lh-fwd h3 { margin:0 0 6px; font-size:15px; }
+  .lh-fwd-lead { margin:0 0 10px; color:#374151; }
+  .lh-fwd-step { margin:12px 0 6px; }
+  .lh-fwd code { background:#e5e9f2; padding:1px 5px; border-radius:4px; font-size:12.5px; }
+  .lh-code { position:relative; }
+  .lh-code pre { margin:0; padding:12px 64px 12px 12px; background:#0f172a; color:#e2e8f0; border-radius:10px; font:12.5px/1.55 Consolas,monospace; white-space:pre-wrap; word-break:break-all; }
+  .lh-code button { position:absolute; top:8px; right:8px; border:none; background:#0F6CBD; color:#fff; border-radius:6px; padding:5px 10px; font-weight:700; font-size:12px; cursor:pointer; }
   .lh-mail-list { overflow:auto; padding:8px 18px 16px; }
   .lh-mail-item { padding:10px 0; border-bottom:1px solid #f0f2f7; display:flex; gap:10px; align-items:flex-start; }
   .lh-mail-item .lh-mi-main { flex:1; min-width:0; }
@@ -474,10 +482,23 @@
     <div class="lh-mail-head">
       <b>📧 인증메일함</b>
       <span>
+        <button type="button" id="lhFwdToggle">자동전달 설정방법</button>
         <button type="button" id="lhMailRefresh">새로고침</button>
         <a href="https://outlook.office.com/mail/?login_hint=admin@makinglab.onmicrosoft.com" target="_blank" rel="noopener">Outlook에서 열기</a>
         <button type="button" id="lhMailClose">닫기</button>
       </span>
+    </div>
+    <div id="lhFwdHelp" class="lh-fwd" style="display:none">
+      <h3>웹 아웃룩에서 자동 전달(Forwarding) 일괄 설정</h3>
+      <p class="lh-fwd-lead">100개 계정의 수신 메일을 <b>admin@makinglab.onmicrosoft.com</b> 받은 편지함 한 곳으로 자동 전달시켜, 폴더 100개를 오가지 않고 한 번에 볼 수 있어요. 원본 사서함에도 복사본은 그대로 남아요.</p>
+      <div class="lh-fwd-step"><b>1.</b> Windows PowerShell을 열고 아래 명령으로 접속해요.</div>
+      <div class="lh-code"><pre id="lhFwdCode1">Connect-ExchangeOnline -UserPrincipalName admin@makinglab.onmicrosoft.com</pre><button type="button" data-copy="lhFwdCode1">복사</button></div>
+      <div class="lh-fwd-step"><b>2.</b> 아래 명령을 붙여넣어 <code>medu0001</code>~<code>medu0100</code>으로 오는 모든 메일이 <code>admin@makinglab.onmicrosoft.com</code>으로 바로 들어오게 설정해요.</div>
+      <div class="lh-code"><pre id="lhFwdCode2">1..100 | ForEach-Object {
+    $mbx = "medu{0:D4}@steam-making.com" -f $_
+    Set-Mailbox -Identity $mbx -ForwardingSmtpAddress "admin@makinglab.onmicrosoft.com" -DeliverToMailboxAndForward $true
+}</pre><button type="button" data-copy="lhFwdCode2">복사</button></div>
+      <div class="lh-fwd-step"><b>확인 방법</b> 빨간 오류 없이 끝나면, 이후 <code>medu0001</code>~<code>medu0100</code> 중 어디로 메일이 오든 웹 아웃룩 받은 편지함에 바로 도착해요. 웹 아웃룩의 <b>규칙</b> 기능으로 받는 사람 주소에 따라 폴더를 하나 만들어 모아 두면 100개를 한 폴더에서 관리할 수 있어요.</div>
     </div>
     <div id="lhMailList" class="lh-mail-list"></div>
   </div>
@@ -1116,6 +1137,14 @@
       lhMailLoad();
     });
     document.getElementById('lhMailRefresh').addEventListener('click', lhMailLoad);
+    document.getElementById('lhFwdToggle').addEventListener('click', () => {
+      const p = document.getElementById('lhFwdHelp');
+      p.style.display = p.style.display === 'none' ? 'block' : 'none';
+    });
+    document.querySelectorAll('#lhFwdHelp [data-copy]').forEach(b => b.addEventListener('click', () => {
+      lhCopyText(document.getElementById(b.dataset.copy).textContent);
+      lhShowToast('명령어가 복사되었습니다!');
+    }));
     document.getElementById('lhMailClose').addEventListener('click', () => { document.getElementById('lhMailModal').style.display = 'none'; });
   }
 

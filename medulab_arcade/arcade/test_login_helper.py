@@ -41,3 +41,14 @@ class LoginHelperGroupsTest(TestCase):
         for client in (Client(), teacher):
             self.assertEqual(self.save(client, [{'name': 'A', 'start': 1, 'end': 5}]).status_code, 403)
         self.assertIsNone(SiteConfig.get_value('lh_groups'))
+
+
+class LoginHelperForwardHelpTest(TestCase):
+    def test_admin_sees_forwarding_guide_with_copyable_commands(self):
+        admin = Client()
+        admin.force_login(User.objects.create_user('boss2', password='x', is_staff=True))
+        page = admin.get(reverse('login_helper'))
+        self.assertContains(page, '자동전달 설정방법')
+        self.assertContains(page, 'Connect-ExchangeOnline -UserPrincipalName admin@makinglab.onmicrosoft.com')
+        self.assertContains(page, 'Set-Mailbox -Identity $mbx')
+        self.assertNotContains(Client().get(reverse('login_helper')), '자동전달 설정방법')
