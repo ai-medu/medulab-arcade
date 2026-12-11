@@ -1,0 +1,43 @@
+import json
+
+from django.contrib.auth.models import User
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from .models import SiteConfig
+
+
+class LoginHelperGroupsTest(TestCase):
+    def setUp(self):
+        self.boss = Client()
+        self.boss.force_login(User.objects.create_user('boss', password='x', is_staff=True))
+        self.url = reverse('api_login_helper_groups_save')
+
+    def save(self, client, groups):
+        return client.post(self.url, json.dumps({'groups': groups}), content_type='application/json')
+
+    def test_staff_saves_groups_and_page_shows_them(self):
+        res = self.save(self.boss, [{'name': ' 김  강사 ', 'start': '1', 'end': 20}, {'name': '이강사', 'start': 21, 'end': 40}])
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['groups'][0], {'name': '김 강사', 'start': 1, 'end': 20})
+        page = Client().get(reverse('login_helper'))
+        self.assertContains(page, '이강사')
+        self.assertContains(page, 'lhGroupBar')
+        self.assertEqual(len(json.loads(SiteConfig.get_value('lh_groups'))), 2)
+        self.assertEqual(self.save(self.boss, []).status_code, 200)   # 모두 지우기
+        self.assertEqual(json.loads(SiteConfig.get_value('lh_groups')), [])
+
+    def test_rejects_bad_groups(self):
+        for groups in ([{'name': 'A', 'start': 1, 'end': 10}, {'name': 'B', 'start': 10, 'end': 12}],   # 겹침
+                       [{'name': 'A', 'start': 5, 'end': 2}], [{'name': 'A', 'start': 0, 'end': 5}],
+                       [{'name': 'A', 'start': 1, 'end': 101}], [{'name': '', 'start': 1, 'end': 5}],
+                       [{'name': 'A', 'start': 'x', 'end': 5}], 'nope'):
+            self.assertEqual(self.save(self.boss, groups).status_code, 400, groups)
+        self.assertIsNone(SiteConfig.get_value('lh_groups'))
+
+    def test_only_staff_can_save(self):
+        teacher = Client()
+        teacher.force_login(User.objects.create_user('t1', password='x'))
+        for client in (Client(), teacher):
+            self.assertEqual(self.save(client, [{'name': 'A', 'start': 1, 'end': 5}]).status_code, 403)
+        self.assertIsNone(SiteConfig.get_value('lh_groups'))

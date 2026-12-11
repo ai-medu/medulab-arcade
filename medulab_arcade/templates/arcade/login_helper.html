@@ -110,6 +110,20 @@
   #lhWaitOverlay .lh-wait-sub { margin-top:24px; font-size:15px; color:rgba(255,255,255,.4); }
   @keyframes lhPulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.12);} }
 
+  /* ── 강사별 그룹 ── */
+  .lh-groups { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:14px; }
+  .lh-groups.hidden { display:none; }
+  .lh-group-chip { border:2px solid #d7dce5; background:#fff; color:#1f2430; border-radius:999px; padding:7px 14px; font:inherit; font-size:13.5px; font-weight:800; cursor:pointer; }
+  .lh-group-chip.active { color:#fff; border-color:transparent; }
+  .lh-group-chip small { font-weight:700; opacity:.75; margin-left:4px; }
+  .lh-group-edit { border:0; background:#eef1f7; color:#4b5563; border-radius:999px; padding:7px 14px; font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+  .lh-group-rows { display:flex; flex-direction:column; gap:8px; max-height:50vh; overflow:auto; margin:6px 0 4px; }
+  .lh-group-row { display:grid; grid-template-columns:1fr 64px 18px 64px 32px; gap:6px; align-items:center; }
+  .lh-group-row input { padding:9px 10px; border:1.5px solid #d7dce5; border-radius:9px; font:inherit; font-size:14px; min-width:0; box-sizing:border-box; }
+  .lh-group-row button { border:0; background:#fde8e8; color:#c0392b; border-radius:8px; height:34px; cursor:pointer; font-weight:900; }
+  .lh-group-add { border:2px dashed #c7cdd9; background:#fff; color:#4b5563; border-radius:10px; padding:8px; font:inherit; font-weight:800; cursor:pointer; margin-top:6px; }
+  .lh-group-err { color:#c0392b; font-size:13px; min-height:18px; margin-top:8px; }
+
   /* ── 번호 그리드 ── */
   .lh-grid {
     display:grid; grid-template-columns:repeat(10,1fr);
@@ -271,6 +285,8 @@
     <button class="lh-tab" data-platform="canva">이동사이트</button>
   </div>
 
+  <div id="lhGroupBar" class="lh-groups hidden"></div>
+
   <div id="lhNumberGrid" class="lh-grid"></div>
 
   <div id="lhDetailPanel" class="lh-panel hidden">
@@ -356,6 +372,20 @@
 </div>
 
 <!-- ── 링크 편집 모달 (관리자 전용) ── -->
+<div class="lh-link-edit-overlay hidden" id="lhGroupEditOverlay">
+  <div class="lh-link-edit-box" style="max-width:480px;">
+    <h3>👥 강사별 계정 그룹 설정</h3>
+    <p style="margin:0 0 8px;font-size:13px;color:#6b7280;line-height:1.5;">강사마다 쓸 계정 번호 범위를 정해 두면, 강사는 자기 이름을 눌러 자기 계정만 볼 수 있어요. 번호는 Microsoft·Google에 똑같이 적용돼요.</p>
+    <div class="lh-group-rows" id="lhGroupRows"></div>
+    <button type="button" class="lh-group-add" id="lhGroupAddBtn">+ 강사 추가</button>
+    <div class="lh-group-err" id="lhGroupErr" role="alert"></div>
+    <div class="lh-link-edit-btns">
+      <button class="lh-unlock-cancel" id="lhGroupCancelBtn">취소</button>
+      <button class="lh-unlock-submit" id="lhGroupSaveBtn" style="background:#7D2AE8;">저장</button>
+    </div>
+  </div>
+</div>
+
 <div class="lh-link-edit-overlay hidden" id="lhLinkEditOverlay">
   <div class="lh-link-edit-box">
     <h3>🔗 <span id="lhLinkEditTitle">링크 주소 변경</span></h3>
@@ -565,6 +595,15 @@
     microsoft: 'https://outlook.office.com'
   };
   const LH_LINKS_SAVE_URL = "{% url 'api_login_helper_links_save' %}";
+  const LH_GROUPS_SAVE_URL = "{% url 'api_login_helper_groups_save' %}";
+  const LH_GROUP_COLORS = ['#7D2AE8', '#00A4EF', '#10a37f', '#f5a623', '#e0527a', '#6366f1', '#0f766e', '#c2410c'];
+  let LH_GROUPS = [];
+  try { LH_GROUPS = JSON.parse('{{ groups_json|escapejs }}') || []; } catch(e) {}
+  let lhGroupSel = -1;   // 보고 있는 그룹(-1 = 전체). 이 브라우저에 기억해 둔다.
+  try {
+    const saved = parseInt(localStorage.getItem('lh.group'), 10);
+    if (saved >= 0 && saved < LH_GROUPS.length) lhGroupSel = saved;
+  } catch(e) {}
   const _CV = 'https://www.canva.com/brand/join?token=Uaz0Z83cNGN8NM-ANlrG8w&brandingVariant=edu&invitationDestinationType=group';
   const LH_DEFAULT_LINKS = [
     { id:'gpt',     label:'💬 GPT',        url:'https://chatgpt.com',               bg:'#10a37f' },
@@ -639,14 +678,104 @@
       return;
     }
     grid.className = 'lh-grid';
+    const picked = lhGroupSel >= 0 ? LH_GROUPS[lhGroupSel] : null;
     for (let i = 1; i <= LH_RANGES[lhPlatform]; i++) {
+      if (picked && (i < picked.start || i > picked.end)) continue;
       const btn = document.createElement('button');
       btn.className = 'lh-num-btn';
       btn.textContent = i;
+      const owner = LH_GROUPS.findIndex(g => i >= g.start && i <= g.end);
+      if (owner >= 0) {
+        btn.style.borderBottom = '4px solid ' + LH_GROUP_COLORS[owner % LH_GROUP_COLORS.length];
+        btn.title = LH_GROUPS[owner].name;
+      }
       btn.onclick = () => lhShowDetail(i, btn);
       grid.appendChild(btn);
     }
   }
+
+  /* ── 강사별 그룹 ── */
+  function lhRenderGroupBar() {
+    const bar = document.getElementById('lhGroupBar');
+    bar.innerHTML = '';
+    const show = LH_IS_UNLOCKED && lhPlatform !== 'canva' && (LH_GROUPS.length || LH_IS_ADMIN);
+    bar.classList.toggle('hidden', !show);
+    if (!show) return;
+    const add = (label, sub, idx) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'lh-group-chip' + (lhGroupSel === idx ? ' active' : '');
+      chip.textContent = label;
+      if (sub) { const s = document.createElement('small'); s.textContent = sub; chip.appendChild(s); }
+      if (lhGroupSel === idx) chip.style.background = idx >= 0 ? LH_GROUP_COLORS[idx % LH_GROUP_COLORS.length] : '#1f2430';
+      chip.onclick = () => {
+        lhGroupSel = idx;
+        try { localStorage.setItem('lh.group', String(idx)); } catch(e) {}
+        lhRenderGroupBar();
+        lhRenderGrid();
+      };
+      bar.appendChild(chip);
+    };
+    if (LH_GROUPS.length) add('전체', '', -1);
+    LH_GROUPS.forEach((g, i) => add(g.name, `${g.start}~${g.end}`, i));
+    if (LH_IS_ADMIN) {
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'lh-group-edit';
+      edit.textContent = '⚙ 그룹 설정';
+      edit.onclick = lhOpenGroupEdit;
+      bar.appendChild(edit);
+    }
+  }
+
+  function lhGroupRow(g) {
+    const row = document.createElement('div');
+    row.className = 'lh-group-row';
+    row.innerHTML = '<input class="g-name" maxlength="20" placeholder="강사 이름"><input class="g-start" type="number" min="1" max="100" placeholder="시작"><span style="text-align:center">~</span><input class="g-end" type="number" min="1" max="100" placeholder="끝"><button type="button" title="삭제">✕</button>';
+    row.querySelector('.g-name').value = g.name || '';
+    row.querySelector('.g-start').value = g.start || '';
+    row.querySelector('.g-end').value = g.end || '';
+    row.querySelector('button').onclick = () => row.remove();
+    return row;
+  }
+  function lhOpenGroupEdit() {
+    const rows = document.getElementById('lhGroupRows');
+    rows.innerHTML = '';
+    (LH_GROUPS.length ? LH_GROUPS : [{}]).forEach(g => rows.appendChild(lhGroupRow(g)));
+    document.getElementById('lhGroupErr').textContent = '';
+    document.getElementById('lhGroupEditOverlay').classList.remove('hidden');
+  }
+  document.getElementById('lhGroupAddBtn').onclick = () => {
+    const rows = document.getElementById('lhGroupRows');
+    const last = [...rows.querySelectorAll('.g-end')].map(i => parseInt(i.value, 10) || 0).reduce((a, b) => Math.max(a, b), 0);
+    const row = lhGroupRow({ start: last ? last + 1 : '', end: '' });
+    rows.appendChild(row);
+    row.querySelector('.g-name').focus();
+  };
+  document.getElementById('lhGroupCancelBtn').onclick = () => document.getElementById('lhGroupEditOverlay').classList.add('hidden');
+  document.getElementById('lhGroupSaveBtn').onclick = async () => {
+    const err = document.getElementById('lhGroupErr');
+    const groups = [...document.querySelectorAll('#lhGroupRows .lh-group-row')].map(r => ({
+      name: r.querySelector('.g-name').value.trim(),
+      start: r.querySelector('.g-start').value, end: r.querySelector('.g-end').value
+    })).filter(g => g.name || g.start || g.end);
+    try {
+      const res = await fetch(LH_GROUPS_SAVE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': LH_CSRF },
+        body: JSON.stringify({ groups })
+      });
+      const d = await res.json();
+      if (!d.ok) { err.textContent = d.error || '저장하지 못했어요.'; return; }
+      LH_GROUPS = d.groups;
+      if (lhGroupSel >= LH_GROUPS.length) lhGroupSel = -1;
+      try { localStorage.setItem('lh.group', String(lhGroupSel)); } catch(e) {}
+      document.getElementById('lhGroupEditOverlay').classList.add('hidden');
+      lhShowToast('✅ 그룹을 저장했어요!');
+      lhRenderGroupBar();
+      lhRenderGrid();
+    } catch(e) { err.textContent = '저장 중 오류가 발생했어요.'; }
+  };
 
   /* ── 링크 편집 모달 (관리자) ── */
   let lhEditingId = null;
@@ -699,8 +828,9 @@
     btnEl.classList.add('selected');
     lhSelectedNum = num;
 
-    const total = LH_RANGES[lhPlatform];
-    const rowEnd = Math.min(Math.ceil(num / 10) * 10, total);
+    // 보이는 버튼 기준 10개씩 한 줄이라, 그룹을 골랐을 때도 줄 끝에 패널을 넣는다
+    const pos = [...allBtns].indexOf(btnEl) + 1;
+    const rowEnd = Math.min(Math.ceil(pos / 10) * 10, allBtns.length);
     const email = `medu${lhPad(num)}@${LH_DOMAINS[lhPlatform]}`;
     const platformLabel = lhPlatform === 'google' ? 'Google' : 'Microsoft';
 
@@ -778,10 +908,12 @@
       document.querySelectorAll('.lh-tab').forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
       lhPlatform = tab.dataset.platform;
+      lhRenderGroupBar();
       lhRenderGrid();
     });
   });
 
+  lhRenderGroupBar();
   lhRenderGrid();
 </script>
 {% endblock %}

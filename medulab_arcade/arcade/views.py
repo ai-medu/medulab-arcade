@@ -641,12 +641,55 @@ def login_helper(request):
     is_unlocked = bool(expiry_ts and expiry_ts > now_ts)
     remaining_minutes = int((expiry_ts - now_ts) / 60) if is_unlocked else 0
     links_json = SiteConfig.get_value('lh_link_overrides', '{}')
+    groups_json = SiteConfig.get_value('lh_groups', '[]')
     return render(request, 'arcade/login_helper.html', {
         'is_unlocked': is_unlocked,
         'remaining_minutes': remaining_minutes,
         'is_admin': request.user.is_staff,
         'links_json': links_json,
+        'groups_json': groups_json,
     })
+
+
+def _clean_lh_groups(raw):
+    """강사별 계정 그룹: [{name, start, end}]. 번호는 1~100, 서로 겹치지 않아야 한다. 잘못되면 (None, 이유)."""
+    if not isinstance(raw, list) or len(raw) > 20:
+        return None, '그룹은 20개까지 만들 수 있어요.'
+    groups, used = [], set()
+    for item in raw:
+        if not isinstance(item, dict):
+            return None, '그룹 형식이 올바르지 않아요.'
+        name = ' '.join(str(item.get('name', '')).split())[:20]
+        try:
+            start, end = int(item.get('start')), int(item.get('end'))
+        except (TypeError, ValueError):
+            return None, f'"{name or "이름 없음"}" 그룹의 번호를 숫자로 적어 주세요.'
+        if not name:
+            return None, '강사 이름을 적어 주세요.'
+        if not 1 <= start <= end <= 100:
+            return None, f'"{name}" 그룹은 1~100 사이에서 시작 번호가 끝 번호보다 작거나 같아야 해요.'
+        numbers = set(range(start, end + 1))
+        if numbers & used:
+            return None, f'"{name}" 그룹의 번호가 다른 그룹과 겹쳐요.'
+        used |= numbers
+        groups.append({'name': name, 'start': start, 'end': end})
+    return groups, ''
+
+
+@require_POST
+def api_login_helper_groups_save(request):
+    from .models import SiteConfig
+    if not request.user.is_staff:
+        return JsonResponse({'ok': False, 'error': '권한 없음'}, status=403)
+    try:
+        data = json.loads(request.body)
+    except Exception:
+        return JsonResponse({'ok': False, 'error': 'invalid json'}, status=400)
+    groups, error = _clean_lh_groups(data.get('groups', []))
+    if groups is None:
+        return JsonResponse({'ok': False, 'error': error}, status=400)
+    SiteConfig.set_value('lh_groups', json.dumps(groups, ensure_ascii=False))
+    return JsonResponse({'ok': True, 'groups': groups})
 
 
 @require_POST
