@@ -10,7 +10,9 @@ import requests
 from django.conf import settings
 
 _token = {'value': '', 'exp': 0.0}
-_CODE_RE = re.compile(r'(?<![\d.])(\d{4,8})(?![\d.])')
+_EMAIL_RE = re.compile(r'\S+@\S+')
+_CODE_RE = re.compile(r'(?<![\w.@-])(\d{4,8})(?![\w.@-])')
+_G_CODE_RE = re.compile(r'\bG-(\d{4,8})\b')
 
 
 class MailNotConfigured(Exception):
@@ -46,9 +48,20 @@ def _get_token():
 
 
 def extract_code(text):
-    """제목·미리보기에서 인증코드(4~8자리 숫자) 후보 하나를 뽑는다. 없으면 ''."""
-    m = _CODE_RE.search(text or '')
-    return m.group(1) if m else ''
+    """제목·미리보기에서 인증코드 후보 하나를 뽑는다(없으면 '').
+
+    이메일 주소 속 숫자(medu0100@...)는 코드가 아니므로 먼저 지우고, 구글의 G-123456 형식을 우선하며,
+    그다음 단어로 떨어진 4~8자리 숫자 중 6자리를 우선한다.
+    """
+    text = _EMAIL_RE.sub(' ', text or '')
+    m = _G_CODE_RE.search(text)
+    if m:
+        return m.group(1)
+    cands = _CODE_RE.findall(text)
+    for c in cands:
+        if len(c) == 6:
+            return c
+    return cands[0] if cands else ''
 
 
 def fetch_inbox(limit=20, to=''):
