@@ -25,21 +25,32 @@
 
     {% for message in messages %}<div class="sp-notice {% if message.tags == 'error' %}err{% else %}good{% endif %}">{{ message }}</div>{% endfor %}
 
-    {% for item in items %}
-    <div class="sp-card" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; {% if not item.is_active %}opacity:.55;{% endif %}">
-        <div style="flex:1; min-width:200px;">
-            <div style="font-weight:800;">{{ item.title }}{% if item.note %} <small style="font-weight:600; color:var(--text-muted);">· {{ item.note }}</small>{% endif %}</div>
-            <div class="sp-meta">📅 {{ item.start_date|date:"Y.m.d (D)" }}{% if item.end_date %} ~ {{ item.end_date|date:"Y.m.d (D)" }}{% endif %} · <b>{{ item.state }}</b>{% if not item.is_active %} · 사용 안 함{% endif %}</div>
-            <div class="sp-meta">➡️ {{ item.url }}</div>
-        </div>
-        <button type="button" class="sp-btn ghost ls-edit" style="padding:8px 14px; font-size:13px;"
-            data-id="{{ item.pk }}" data-title="{{ item.title }}" data-note="{{ item.note }}" data-url="{{ item.url }}"
-            data-start="{{ item.start_date|date:'Y-m-d' }}" data-end="{{ item.end_date|date:'Y-m-d' }}" data-active="{% if item.is_active %}1{% endif %}">수정</button>
-        <form method="post" action="{% url 'lesson_shortcut_delete' item.pk %}" onsubmit="return confirm('이 바로가기를 삭제할까요?');">{% csrf_token %}<button class="sp-btn ghost" style="padding:8px 14px; font-size:13px; color:#dc2626;">삭제</button></form>
+    <div class="sp-card" style="padding:0; overflow-x:auto;">
+        <table class="sp-table">
+            <thead><tr><th style="padding-left:20px;">제목</th><th>보여 줄 날짜</th><th>상태</th><th>이동할 페이지</th><th>사용</th><th></th></tr></thead>
+            <tbody>
+            {% for item in items %}
+            <tr{% if not item.is_active %} style="opacity:.55;"{% endif %}>
+                <td style="padding-left:20px;"><b>{{ item.title }}</b>{% if item.note %}<div class="sp-meta">{{ item.note }}</div>{% endif %}</td>
+                <td style="white-space:nowrap;">{{ item.start_date|date:"Y.m.d (D)" }}{% if item.end_date %}<br>~ {{ item.end_date|date:"Y.m.d (D)" }}{% endif %}</td>
+                <td style="white-space:nowrap;"><b style="color:{% if item.state == '진행 중' %}#16a34a{% elif item.state == '예정' %}#2563eb{% else %}#9ca3af{% endif %};">{{ item.state }}</b></td>
+                <td style="word-break:break-all; font-size:12.5px;">{{ item.url }}</td>
+                <td style="white-space:nowrap;">{% if item.is_active %}<b style="color:#16a34a;">✅ 사용</b>{% else %}<span style="color:#9ca3af;">⏸ 사용 안 함</span>{% endif %}</td>
+                <td style="white-space:nowrap; text-align:right; padding-right:16px;">
+                    <div style="display:flex; gap:6px; justify-content:flex-end;">
+                        <button type="button" class="sp-btn ghost ls-edit" style="padding:7px 12px; font-size:12.5px;"
+                            data-id="{{ item.pk }}" data-title="{{ item.title }}" data-note="{{ item.note }}" data-url="{{ item.url }}"
+                            data-start="{{ item.start_date|date:'Y-m-d' }}" data-end="{{ item.end_date|date:'Y-m-d' }}" data-active="{% if item.is_active %}1{% endif %}">수정</button>
+                        <form method="post" action="{% url 'lesson_shortcut_delete' item.pk %}" onsubmit="return confirm('이 바로가기를 삭제할까요?');" style="margin:0;">{% csrf_token %}<button class="sp-btn ghost" style="padding:7px 12px; font-size:12.5px; color:#dc2626;">삭제</button></form>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="padding:36px; text-align:center; color:var(--text-muted);">아직 등록한 바로가기가 없어요. 오른쪽 위 "＋ 새 바로가기"를 눌러 추가해 주세요.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
     </div>
-    {% empty %}
-    <div class="sp-notice info">아직 등록한 바로가기가 없어요. 오른쪽 위 "＋ 새 바로가기"를 눌러 추가해 주세요.</div>
-    {% endfor %}
 </div>
 
 <div class="ls-overlay" id="lsOverlay">
