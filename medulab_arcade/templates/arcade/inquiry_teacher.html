@@ -86,7 +86,7 @@
           {% if is_staff %}
             {% for t in c.instructors.all %}
             <form class="iq-chip" method="post" action="{% url 'inquiry_course_unassign' c.pk %}">{% csrf_token %}
-              <input type="hidden" name="account" value="{{ t.pk }}">{{ t.profile.real_name|default:t.username }}
+              <input type="hidden" name="account" value="{{ t.pk }}">{{ t.profile.real_name|default:t.username }} <small>({{ t.username }})</small>
               <button type="submit" title="배치 빼기" aria-label="{{ t.profile.real_name|default:t.username }} 배치 빼기">×</button>
             </form>
             {% endfor %}
@@ -153,7 +153,7 @@
       <label>강사회원</label>
       <div class="iq-checks">
         {% for t in teachers %}
-        <label><input type="checkbox" name="instructors" value="{{ t.pk }}"> {{ t.profile.real_name|default:t.username }}</label>
+        <label><input type="checkbox" name="instructors" value="{{ t.pk }}"> {{ t.profile.real_name|default:t.username }} ({{ t.username }})</label>
         {% empty %}<span class="iq-note">승인된 강사회원이 없어요.</span>{% endfor %}
       </div>
       <label for="extName">외부 강사 이름 (계정 없는 강사)</label>
