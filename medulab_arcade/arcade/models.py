@@ -2259,6 +2259,8 @@ class LessonShortcut(models.Model):
     url = models.CharField('이동할 페이지', max_length=300)
     start_date = models.DateField('보여 줄 날짜(시작)')
     end_date = models.DateField('보여 줄 날짜(끝)', null=True, blank=True, help_text='비우면 시작 날짜 하루만 보여요')
+    dates = models.CharField('보여 줄 날짜(골라서)', max_length=1000, blank=True,
+                             help_text='14일, 18일처럼 날짜를 골라 정하면 ,2026-12-14,2026-12-18, 형태로 저장돼요. 비면 시작~끝 기간을 써요')
     is_active = models.BooleanField('사용', default=True)
     created_at = models.DateTimeField('등록일', auto_now_add=True)
 
@@ -2271,11 +2273,17 @@ class LessonShortcut(models.Model):
         return self.title
 
     @property
+    def date_list(self):
+        return sorted(d for d in self.dates.split(',') if d)
+
+    @property
     def last_date(self):
         return self.end_date or self.start_date
 
     @classmethod
     def active_on(cls, day):
         from django.db.models import Q
-        return cls.objects.filter(is_active=True, start_date__lte=day).filter(
-            Q(end_date__gte=day) | Q(end_date__isnull=True, start_date=day))
+        iso = day.isoformat()
+        picked = Q(dates__contains=f',{iso},')
+        ranged = Q(dates='') & Q(start_date__lte=day) & (Q(end_date__gte=day) | Q(end_date__isnull=True, start_date=day))
+        return cls.objects.filter(is_active=True).filter(picked | ranged)

@@ -19,6 +19,21 @@
   .ls-toggle.on .ls-knob { background:#16a34a; }
   .ls-toggle.on .ls-knob::after { left:19px; }
   .ls-toggle.busy { opacity:.5; pointer-events:none; }
+  .ls-seg { display:inline-flex; background:rgba(120,110,200,.12); border-radius:999px; padding:3px; gap:2px; margin-bottom:10px; }
+  .ls-seg button { border:0; background:none; font:inherit; font-size:13px; font-weight:800; padding:6px 14px; border-radius:999px; cursor:pointer; color:var(--text-muted); }
+  .ls-seg button.on { background:#6D4BE0; color:#fff; }
+  .ls-cal-head { display:flex; align-items:center; justify-content:space-between; margin:4px 0 6px; }
+  .ls-cal-head button { border:0; background:rgba(120,110,200,.12); width:32px; height:32px; border-radius:50%; font-size:18px; cursor:pointer; color:inherit; }
+  .ls-cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; }
+  .ls-cal .dow { font-size:12px; font-weight:800; color:var(--text-muted); padding:4px 0; }
+  .ls-cal .dow.sun { color:#dc2626; } .ls-cal .dow.sat { color:#2563eb; }
+  .ls-cal button { border:0; background:rgba(120,110,200,.08); border-radius:10px; padding:9px 0; font:inherit; font-size:14px; font-weight:700; cursor:pointer; color:inherit; }
+  .ls-cal button:hover { background:rgba(109,75,224,.2); }
+  .ls-cal button.sel { background:#6D4BE0; color:#fff; }
+  .ls-cal button.today { outline:2px solid #f59e0b; }
+  .ls-cal .blank { visibility:hidden; }
+  .ls-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .ls-chips span { background:rgba(109,75,224,.14); color:#6D4BE0; border-radius:999px; padding:4px 10px; font-size:12.5px; font-weight:800; }
   .ls-close { float:right; border:0; background:none; font-size:22px; cursor:pointer; color:var(--text-muted); line-height:1; }
 </style>
 {% endblock %}
@@ -34,7 +49,6 @@
     </div>
     <p class="sp-sub">정한 날짜가 되면 메듀랩 첫 화면 위쪽에 바로가기 버튼이 나타나요. 로그인하지 않은 학생에게도 보여요.</p>
 
-    {% for message in messages %}<div class="sp-notice {% if message.tags == 'error' %}err{% else %}good{% endif %}">{{ message }}</div>{% endfor %}
 
     <div class="sp-card" style="padding:0; overflow-x:auto;">
         <table class="sp-table">
@@ -43,7 +57,7 @@
             {% for item in items %}
             <tr class="ls-row{% if not item.is_active %} off{% endif %}">
                 <td style="padding-left:20px;"><b>{{ item.title }}</b>{% if item.note %}<div class="sp-meta">{{ item.note }}</div>{% endif %}</td>
-                <td style="white-space:nowrap;">{{ item.start_date|date:"Y.m.d (D)" }}{% if item.end_date %}<br>~ {{ item.end_date|date:"Y.m.d (D)" }}{% endif %}</td>
+                <td style="{% if not item.dates %}white-space:nowrap;{% endif %}">{% if item.dates %}{% for d in item.date_labels %}{{ d|date:"n/j (D)" }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ item.start_date|date:"Y.m.d (D)" }}{% if item.end_date %}<br>~ {{ item.end_date|date:"Y.m.d (D)" }}{% endif %}{% endif %}</td>
                 <td style="white-space:nowrap;"><b style="color:{% if item.state == '진행 중' %}#16a34a{% elif item.state == '예정' %}#2563eb{% else %}#9ca3af{% endif %};">{{ item.state }}</b></td>
                 <td style="word-break:break-all; font-size:12.5px;">{{ item.url }}</td>
                 <td style="white-space:nowrap;">
@@ -53,7 +67,7 @@
                     <div style="display:flex; gap:6px; justify-content:flex-end;">
                         <button type="button" class="sp-btn ghost ls-edit" style="padding:7px 12px; font-size:12.5px;"
                             data-id="{{ item.pk }}" data-title="{{ item.title }}" data-note="{{ item.note }}" data-url="{{ item.url }}"
-                            data-start="{{ item.start_date|date:'Y-m-d' }}" data-end="{{ item.end_date|date:'Y-m-d' }}" data-active="{% if item.is_active %}1{% endif %}">수정</button>
+                            data-start="{{ item.start_date|date:'Y-m-d' }}" data-end="{{ item.end_date|date:'Y-m-d' }}" data-dates="{{ item.dates }}" data-active="{% if item.is_active %}1{% endif %}">수정</button>
                         <form method="post" action="{% url 'lesson_shortcut_delete' item.pk %}" onsubmit="return confirm('이 바로가기를 삭제할까요?');" style="margin:0;">{% csrf_token %}<button class="sp-btn ghost" style="padding:7px 12px; font-size:12.5px; color:#dc2626;">삭제</button></form>
                     </div>
                 </td>
@@ -87,11 +101,29 @@
         <input class="sp-input" name="custom_url" id="lsCustom" placeholder="/special/ 또는 https://..." style="margin-top:8px; display:none;">
 
         <span class="sp-label">보여 줄 날짜</span>
-        <div class="sp-row">
-            <input class="sp-input" type="date" name="start_date" id="lsStart" required>
-            <input class="sp-input" type="date" name="end_date" id="lsEnd">
+        <input type="hidden" name="mode" id="lsMode" value="range">
+        <input type="hidden" name="dates" id="lsDates">
+        <div class="ls-seg">
+            <button type="button" data-mode="range" class="on">기간으로</button>
+            <button type="button" data-mode="dates">날짜 골라서</button>
         </div>
-        <div class="sp-meta" style="margin-top:6px;">왼쪽이 시작 날짜, 오른쪽은 끝 날짜예요. 끝 날짜를 비우면 시작 날짜 하루만 보여요.</div>
+        <div id="lsRange">
+            <div class="sp-row">
+                <input class="sp-input" type="date" name="start_date" id="lsStart">
+                <input class="sp-input" type="date" name="end_date" id="lsEnd">
+            </div>
+            <div class="sp-meta" style="margin-top:6px;">왼쪽이 시작 날짜, 오른쪽은 끝 날짜예요. 끝 날짜를 비우면 시작 날짜 하루만 보여요.</div>
+        </div>
+        <div id="lsPick" style="display:none;">
+            <div class="ls-cal-head">
+                <button type="button" id="lsPrev" aria-label="이전 달">‹</button>
+                <b id="lsMonth"></b>
+                <button type="button" id="lsNext" aria-label="다음 달">›</button>
+            </div>
+            <div class="ls-cal" id="lsCal"></div>
+            <div class="sp-meta" style="margin-top:8px;">보일 날짜를 눌러 고르세요. 다시 누르면 빠져요. 여러 달에 걸쳐 고를 수 있어요.</div>
+            <div class="ls-chips" id="lsChips"></div>
+        </div>
 
         <label class="sp-check" style="margin-top:14px;"><input type="checkbox" name="is_active" value="1" id="lsActive" checked> <span>사용 (끄면 날짜가 되어도 보이지 않아요)</span></label>
 
@@ -109,6 +141,53 @@
     function syncCustom() { custom.style.display = page.value === 'custom' ? '' : 'none'; }
     page.addEventListener('change', syncCustom);
 
+    var picked = [], viewY = 0, viewM = 0, mode = 'range';
+    var DOW = ['일', '월', '화', '수', '목', '금', '토'];
+    function iso(y, m, d) { return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
+    function setMode(m) {
+        mode = m;
+        $('lsMode').value = m;
+        document.querySelectorAll('.ls-seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === m); });
+        $('lsRange').style.display = m === 'range' ? '' : 'none';
+        $('lsPick').style.display = m === 'dates' ? '' : 'none';
+        $('lsStart').required = m === 'range';
+    }
+    function renderCal() {
+        $('lsMonth').textContent = viewY + '년 ' + (viewM + 1) + '월';
+        var box = $('lsCal'); box.innerHTML = '';
+        DOW.forEach(function (n, i) {
+            var h = document.createElement('div'); h.className = 'dow' + (i === 0 ? ' sun' : i === 6 ? ' sat' : ''); h.textContent = n; box.appendChild(h);
+        });
+        var first = new Date(viewY, viewM, 1).getDay(), days = new Date(viewY, viewM + 1, 0).getDate();
+        var t = new Date(), todayIso = iso(t.getFullYear(), t.getMonth(), t.getDate());
+        for (var i = 0; i < first; i++) { var e = document.createElement('div'); e.className = 'blank'; box.appendChild(e); }
+        for (var d = 1; d <= days; d++) {
+            (function (d) {
+                var v = iso(viewY, viewM, d), btn = document.createElement('button');
+                btn.type = 'button'; btn.textContent = d;
+                if (picked.indexOf(v) >= 0) btn.classList.add('sel');
+                if (v === todayIso) btn.classList.add('today');
+                btn.addEventListener('click', function () {
+                    var k = picked.indexOf(v);
+                    if (k >= 0) picked.splice(k, 1); else picked.push(v);
+                    picked.sort(); renderCal();
+                });
+                box.appendChild(btn);
+            })(d);
+        }
+        $('lsDates').value = picked.join(',');
+        $('lsChips').innerHTML = picked.map(function (v) {
+            var dt = new Date(v + 'T00:00:00');
+            return '<span>' + (dt.getMonth() + 1) + '/' + dt.getDate() + '(' + DOW[dt.getDay()] + ')</span>';
+        }).join('');
+    }
+    document.querySelectorAll('.ls-seg button').forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode); }); });
+    $('lsPrev').addEventListener('click', function () { viewM--; if (viewM < 0) { viewM = 11; viewY--; } renderCal(); });
+    $('lsNext').addEventListener('click', function () { viewM++; if (viewM > 11) { viewM = 0; viewY++; } renderCal(); });
+    $('lsForm').addEventListener('submit', function (e) {
+        if (mode === 'dates' && !picked.length) { e.preventDefault(); alert('보일 날짜를 하나 이상 골라 주세요.'); }
+    });
+
     function openModal(d) {
         d = d || {};
         $('lsHeading').textContent = d.id ? '✏️ 바로가기 수정' : '＋ 새 바로가기';
@@ -121,6 +200,12 @@
         syncCustom();
         $('lsStart').value = d.start || '';
         $('lsEnd').value = d.end || '';
+        picked = (d.dates || '').split(',').filter(Boolean);
+        setMode(picked.length ? 'dates' : 'range');
+        var base = picked.length ? picked[0] : (d.start || '');
+        var bd = base ? new Date(base + 'T00:00:00') : new Date();
+        viewY = bd.getFullYear(); viewM = bd.getMonth();
+        renderCal();
         $('lsActive').checked = d.id ? !!d.active : true;
         overlay.classList.add('open');
         $('lsTitle').focus();
@@ -131,7 +216,7 @@
     document.querySelectorAll('.ls-edit').forEach(function (b) {
         b.addEventListener('click', function () {
             openModal({id: b.dataset.id, title: b.dataset.title, note: b.dataset.note, url: b.dataset.url,
-                       start: b.dataset.start, end: b.dataset.end, active: b.dataset.active});
+                       start: b.dataset.start, end: b.dataset.end, dates: b.dataset.dates, active: b.dataset.active});
         });
     });
     $('lsClose').addEventListener('click', closeModal);

@@ -457,6 +457,30 @@ class LessonShortcutTests(TestCase):
         self.assertEqual(self.boss.post(url).json(), {'ok': True, 'active': True})
         self.assertContains(Client().get(reverse('home')), '금호중앙중')
 
+    def test_pick_specific_dates(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .models import LessonShortcut
+        today = timezone.localdate()
+        d = lambda n: (today + timedelta(days=n)).isoformat()
+        res = self.boss.post(reverse('lesson_shortcut_save'), {
+            'title': '골라서', 'note': '금호중앙중', 'page': reverse('subject_inquiry'), 'mode': 'dates',
+            'dates': f'{d(3)},{d(0)},{d(0)},{d(9)},엉터리', 'is_active': '1'})
+        self.assertEqual(res.status_code, 302)
+        item = LessonShortcut.objects.get()
+        self.assertEqual(item.date_list, sorted({d(0), d(3), d(9)}))
+        self.assertEqual((item.start_date, item.end_date), (today, today + timedelta(days=9)))
+        self.assertContains(Client().get(reverse('home')), '골라서')             # 오늘이 선택된 날짜에 있어서 보인다
+        item.dates = f',{d(3)},{d(9)},'                                         # 오늘이 빠지면 사이 날짜라도 안 보인다
+        item.save()
+        self.assertNotContains(Client().get(reverse('home')), '골라서')
+        self.assertContains(self.boss.get(reverse('lesson_shortcut_admin')), 'data-dates=",%s,%s,"' % (d(3), d(9)))
+        empty = self.boss.post(reverse('lesson_shortcut_save'), {
+            'title': 'x', 'page': reverse('subject_inquiry'), 'mode': 'dates', 'dates': ''})
+        self.assertEqual(LessonShortcut.objects.count(), 1)                     # 날짜를 하나도 안 골랐으면 저장 안 함
+
 
 class NotificationAllPageTests(TestCase):
     def test_staff_sees_all_notifications_page_and_link_in_bell(self):
