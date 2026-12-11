@@ -51,4 +51,4 @@ class LoginHelperForwardHelpTest(TestCase):
         self.assertContains(page, '자동전달 설정방법')
         self.assertContains(page, 'Connect-ExchangeOnline -UserPrincipalName admin@makinglab.onmicrosoft.com')
         self.assertContains(page, 'Set-Mailbox -Identity $mbx')
-        self.assertNotContains(Client().get(reverse('login_helper')), '자동전달 설정방법')
+        self.assertNotContains(Client().get(reverse('login_helper')), 'Set-Mailbox')
