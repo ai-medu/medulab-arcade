@@ -275,6 +275,15 @@
   .lip-mail-from { font-weight:700; word-break:break-word; }
   .lip-mail-sub { color:#6b7280; font-size:12px; word-break:break-word; }
   .lip-mail-code { border:none; background:#0F6CBD; color:#fff; border-radius:10px; padding:10px 14px; font-size:16px; font-weight:800; cursor:pointer; white-space:nowrap; }
+  .lip-title-row { display:flex; justify-content:space-between; align-items:center; gap:10px 16px; flex-wrap:wrap; margin-bottom:16px; }
+  .lip-services { display:flex; gap:8px; flex-wrap:wrap; }
+  .lip-svc { display:flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; font-size:13px; font-weight:700; }
+  .lip-svc.on  { background:#e3f6ea; color:#14733a; }
+  .lip-svc.off { background:#eceef3; color:#8a90a0; }
+  .lip-switch { position:relative; width:34px; height:20px; border:none; border-radius:999px; background:#c5cad6; cursor:pointer; padding:0; transition:background .15s; }
+  .lip-switch::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left .15s; }
+  .lip-switch.on { background:#22a55b; }
+  .lip-switch.on::after { left:16px; }
   .lh-mail-empty { padding:24px 0; text-align:center; color:#6b7280; }
 
   @media(max-width:480px){
@@ -884,7 +893,10 @@
     lhInlinePanel = document.createElement('div');
     lhInlinePanel.className = 'lh-inline-panel';
     lhInlinePanel.innerHTML = `
-      <h2 style="margin:0 0 16px;font-size:17px;color:#1f2430;">${num}번 학생 계정 (${platformLabel})</h2>
+      <div class="lip-title-row">
+        <h2 style="margin:0;font-size:17px;color:#1f2430;">${num}번 학생 계정 (${platformLabel})</h2>
+        <div class="lip-services"></div>
+      </div>
       <div class="lh-field">
         <label>아이디 (이메일)</label>
         <div class="lh-field-row">
@@ -914,12 +926,55 @@
       else                             { pwInput.type = 'password'; toggleBtn.textContent = '👁'; }
     };
 
+    lhRenderServices(lhInlinePanel.querySelector('.lip-services'), lhPlatform, num);
     lhLoadAccountMail(lhInlinePanel.querySelector('.lip-mail'), email);
 
     // 해당 행의 마지막 버튼 뒤에 삽입
     const insertAfterBtn = allBtns[rowEnd - 1] || allBtns[allBtns.length - 1];
     insertAfterBtn.after(lhInlinePanel);
     lhInlinePanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  /* ── 계정별 AI 서비스 사용 가능 여부 (관리자만 켜고 끈다) ── */
+  const LH_SERVICES = [['copilot','코파일럿'], ['gpt','GPT'], ['gemini','제미나이'], ['claude','클로드']];
+  const LH_SERVICES_SAVE_URL = "{% url 'api_login_helper_services_save' %}";
+  let LH_SERVICE_STATUS = {};
+  try { LH_SERVICE_STATUS = JSON.parse('{{ services_json|escapejs }}') || {}; } catch(e) {}
+  function lhRenderServices(box, platform, num) {
+    const key = platform + ':' + num;
+    box.textContent = '';
+    LH_SERVICES.forEach(([id, label]) => {
+      const on = !!(LH_SERVICE_STATUS[key] && LH_SERVICE_STATUS[key][id]);
+      const item = document.createElement('div');
+      item.className = 'lip-svc ' + (on ? 'on' : 'off');
+      const name = document.createElement('span'); name.textContent = label;
+      item.appendChild(name);
+      if (LH_IS_ADMIN) {
+        const sw = document.createElement('button');
+        sw.type = 'button'; sw.className = 'lip-switch' + (on ? ' on' : '');
+        sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', on ? 'true' : 'false');
+        sw.setAttribute('aria-label', label + ' 사용 가능 여부');
+        sw.addEventListener('click', async () => {
+          const next = !(LH_SERVICE_STATUS[key] && LH_SERVICE_STATUS[key][id]);
+          try {
+            const res = await fetch(LH_SERVICES_SAVE_URL, {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-CSRFToken': LH_CSRF },
+              body: JSON.stringify({ platform: platform, num: num, service: id, on: next })
+            });
+            const d = await res.json();
+            if (!d.ok) { lhShowToast('저장 실패: ' + (d.error || '오류')); return; }
+            LH_SERVICE_STATUS[key] = Object.assign({}, LH_SERVICE_STATUS[key], { [id]: next });
+            lhRenderServices(box, platform, num);
+          } catch (e) { lhShowToast('저장 중 오류가 발생했습니다.'); }
+        });
+        item.appendChild(sw);
+      } else {
+        const st = document.createElement('b'); st.textContent = on ? '가능' : '불가';
+        item.appendChild(st);
+      }
+      box.appendChild(item);
+    });
   }
 
   const LH_CODE_MINUTES = 10;

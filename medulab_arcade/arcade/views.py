@@ -642,12 +642,14 @@ def login_helper(request):
     remaining_minutes = int((expiry_ts - now_ts) / 60) if is_unlocked else 0
     links_json = SiteConfig.get_value('lh_link_overrides', '{}')
     groups_json = SiteConfig.get_value('lh_groups', '[]')
+    services_json = SiteConfig.get_value('lh_services', '{}')
     return render(request, 'arcade/login_helper.html', {
         'is_unlocked': is_unlocked,
         'remaining_minutes': remaining_minutes,
         'is_admin': request.user.is_staff,
         'links_json': links_json,
         'groups_json': groups_json,
+        'services_json': services_json,
     })
 
 
@@ -704,6 +706,36 @@ def api_login_helper_links_save(request):
         return JsonResponse({'ok': False, 'error': 'invalid json'}, status=400)
     overrides = data.get('overrides', {})
     SiteConfig.set_value('lh_link_overrides', json.dumps(overrides, ensure_ascii=False))
+    return JsonResponse({'ok': True})
+
+
+LH_SERVICES = ('copilot', 'gpt', 'gemini', 'claude')
+
+
+@require_POST
+def api_login_helper_services_save(request):
+    """관리자만: 계정(플랫폼:번호)별 AI 서비스 사용 가능 여부를 켜고 끈다."""
+    from .models import SiteConfig
+    if not request.user.is_staff:
+        return JsonResponse({'ok': False, 'error': '권한 없음'}, status=403)
+    try:
+        data = json.loads(request.body)
+        platform, num = str(data.get('platform', '')), int(data.get('num'))
+        service, on = str(data.get('service', '')), bool(data.get('on'))
+    except (json.JSONDecodeError, ValueError, TypeError):
+        return JsonResponse({'ok': False, 'error': '잘못된 요청'}, status=400)
+    limit = {'microsoft': 100, 'google': 49}.get(platform)
+    if not limit or not 1 <= num <= limit or service not in LH_SERVICES:
+        return JsonResponse({'ok': False, 'error': '잘못된 요청'}, status=400)
+    try:
+        status = json.loads(SiteConfig.get_value('lh_services', '{}') or '{}')
+    except ValueError:
+        status = {}
+    key = f'{platform}:{num}'
+    entry = status.get(key) or {}
+    entry[service] = on
+    status[key] = entry
+    SiteConfig.set_value('lh_services', json.dumps(status, ensure_ascii=False))
     return JsonResponse({'ok': True})
 
 
