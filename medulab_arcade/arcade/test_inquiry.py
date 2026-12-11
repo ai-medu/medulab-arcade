@@ -97,6 +97,34 @@ class InquiryTest(TestCase):
         self.assertIn('1명', html)
         self.assertNotIn(self.course.label, other_client.get(reverse('my_report')).content.decode())
 
+    def test_teacher_edits_and_deletes_student_row(self):
+        self.enter()
+        self.enter(number='8', name='이학생')
+        first, second = InquiryStudent.objects.order_by('number')
+        teacher, client = self.user('coach2', 'teacher')
+        page = client.get(reverse('inquiry_course', args=[self.course.pk]))
+        self.assertEqual(page.status_code, 302)   # 배치 전에는 열 수 없다
+        self.course.instructors.add(teacher)
+        self.assertContains(client.get(reverse('inquiry_course', args=[self.course.pk])), '관리')
+
+        url = reverse('inquiry_student_update', args=[first.pk])
+        self.assertEqual(client.post(url, {'number': '9', 'name': '  박  학생 '}).status_code, 200)
+        first.refresh_from_db()
+        self.assertEqual((first.number, first.name), (9, '박 학생'))
+        self.assertEqual(client.post(url, {'number': '8', 'name': '박학생'}).status_code, 400)   # 번호 중복
+        self.assertEqual(client.post(url, {'number': '0', 'name': '박학생'}).status_code, 400)
+        self.assertEqual(client.post(url, {'number': '5', 'name': ''}).status_code, 400)
+
+        # 배치되지 않은 강사·로그아웃 상태는 고치거나 지울 수 없다.
+        _, stranger = self.user('stranger', 'teacher')
+        self.assertEqual(stranger.post(url, {'number': '3', 'name': '해커'}).status_code, 403)
+        self.assertEqual(stranger.post(reverse('inquiry_student_delete', args=[first.pk])).status_code, 403)
+        self.assertEqual(Client().post(url, {'number': '3', 'name': '해커'}).status_code, 403)
+
+        res = client.post(reverse('inquiry_student_delete', args=[first.pk]), HTTP_X_REQUESTED_WITH='fetch')
+        self.assertEqual(res.json(), {'ok': True})
+        self.assertEqual(InquiryStudent.objects.count(), 1)
+
     def test_bad_entry_and_closed_course(self):
         self.assertContains(self.enter(class_no='5')[1], '들어갈 수 없어요')
         self.assertContains(self.enter(grade='중1')[1], '들어갈 수 없어요')

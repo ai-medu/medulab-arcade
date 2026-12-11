@@ -684,12 +684,36 @@ def student_reset_pin(request, pk):
 
 
 @require_POST
+def student_update(request, pk):
+    """강사가 학생의 번호·이름을 고친다. 작성 내용은 그대로 둔다."""
+    student = _managed_student(request, pk)
+    if not student:
+        return HttpResponseForbidden('권한이 없어요.')
+    name = ' '.join(request.POST.get('name', '').split())
+    try:
+        number = int(request.POST.get('number', ''))
+    except ValueError:
+        number = 0
+    if not 1 <= number <= 60 or not 1 <= len(name) <= 20:
+        return JsonResponse({'ok': False, 'error': '번호(1~60)와 이름(20자 이내)을 확인해 주세요.'}, status=400)
+    student.number, student.name = number, name
+    try:
+        with transaction.atomic():
+            student.save(update_fields=['number', 'name'])
+    except IntegrityError:
+        return JsonResponse({'ok': False, 'error': '같은 번호의 학생이 이미 있어요.'}, status=400)
+    return JsonResponse({'ok': True})
+
+
+@require_POST
 def student_delete(request, pk):
     student = _managed_student(request, pk)
     if not student:
         return HttpResponseForbidden('권한이 없어요.')
     course_id = student.course_id
     student.delete()
+    if request.headers.get('x-requested-with') == 'fetch':
+        return JsonResponse({'ok': True})
     return redirect('inquiry_course', course_id)
 
 

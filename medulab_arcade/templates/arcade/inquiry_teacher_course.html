@@ -12,6 +12,14 @@
   .iq-table a { font-weight:800; color:#4B2E9A; }
   .iq-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#cfccdc; margin-right:6px; }
   .iq-dot.on { background:#2fbf71; }
+  .iq-row-btn { border:0; border-radius:8px; padding:5px 11px; font-size:13px; font-weight:800; cursor:pointer; margin-left:4px; background:#efeaff; color:#4B2E9A; }
+  .iq-row-btn.del { background:#fde8e8; color:#c0392b; }
+  .iq-edit { border:0; border-radius:16px; padding:22px 24px; width:min(340px, 92vw); box-shadow:0 12px 40px rgba(40,30,90,.3); }
+  .iq-edit::backdrop { background:rgba(20,15,50,.45); }
+  .iq-edit label { display:block; font-size:13px; font-weight:800; color:#6b6490; margin:12px 0 4px; }
+  .iq-edit input { width:100%; padding:9px 11px; border:2px solid #e3def5; border-radius:10px; font-size:15px; box-sizing:border-box; }
+  .iq-edit .btns { display:flex; gap:8px; margin-top:18px; justify-content:flex-end; }
+  .iq-edit .msg { color:#c0392b; font-size:13px; min-height:18px; margin-top:8px; }
 </style>
 {% endblock %}
 
@@ -31,12 +39,27 @@
     </div>
     <div class="iq-table-wrap">
       <table class="iq-table">
-        <thead><tr><th>접속</th><th>번호</th><th>이름</th><th>활동지 단계</th><th>활동지 작성 칸</th><th>보고서 작성 칸</th><th>PPT 이미지</th></tr></thead>
+        <thead><tr><th>접속</th><th>번호</th><th>이름</th><th>활동지 단계</th><th>활동지 작성 칸</th><th>보고서 작성 칸</th><th>PPT 이미지</th><th>관리</th></tr></thead>
         <tbody id="iqRows"></tbody>
       </table>
     </div>
     <p class="iq-note">10초마다 새로 고쳐져요. 이름을 누르면 활동지·탐구보고서·PPT 이미지를 볼 수 있어요.</p>
   </div>
+
+  <dialog class="iq-edit" id="iqEdit">
+    <form method="dialog" onsubmit="return false;">
+      <b id="iqEditTitle">학생 정보 수정</b>
+      <label for="iqEditNumber">번호</label>
+      <input type="number" id="iqEditNumber" min="1" max="60">
+      <label for="iqEditName">이름</label>
+      <input type="text" id="iqEditName" maxlength="20">
+      <div class="msg" id="iqEditMsg" role="alert"></div>
+      <div class="btns">
+        <button type="button" class="iq-btn" onclick="document.getElementById('iqEdit').close()">취소</button>
+        <button type="button" class="iq-btn" onclick="iqSaveEdit()">저장</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="iq-links">
     <a href="{% url 'inquiry_teacher' %}">← 수업 목록</a>
@@ -49,6 +72,44 @@
 <script>
 const IQ_STATUS_URL = '{% url "inquiry_course_status" course.pk %}';
 const IQ_STUDENT_URL = '{% url "inquiry_student_page" 0 %}';
+const IQ_UPDATE_URL = '{% url "inquiry_student_update" 0 %}';
+const IQ_DELETE_URL = '{% url "inquiry_student_delete" 0 %}';
+const IQ_CSRF = '{{ csrf_token }}';
+let iqEditing = null;
+
+function iqPost(url, body) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'X-CSRFToken': IQ_CSRF, 'X-Requested-With': 'fetch', 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(body),
+  });
+}
+
+function iqOpenEdit(s) {
+  iqEditing = s;
+  document.getElementById('iqEditTitle').textContent = `${s.number}번 ${s.name} 수정`;
+  document.getElementById('iqEditNumber').value = s.number;
+  document.getElementById('iqEditName').value = s.name;
+  document.getElementById('iqEditMsg').textContent = '';
+  document.getElementById('iqEdit').showModal();
+}
+
+async function iqSaveEdit() {
+  const msg = document.getElementById('iqEditMsg');
+  const res = await iqPost(IQ_UPDATE_URL.replace('/0/', `/${iqEditing.id}/`), {
+    number: document.getElementById('iqEditNumber').value, name: document.getElementById('iqEditName').value });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || !out.ok) { msg.textContent = out.error || '저장하지 못했어요. 다시 시도해 주세요.'; return; }
+  document.getElementById('iqEdit').close();
+  iqLoad();
+}
+
+async function iqDelete(s) {
+  if (!confirm(`${s.number}번 ${s.name} 학생의 활동지·보고서·그림을 모두 지울까요? 되돌릴 수 없어요.`)) return;
+  const res = await iqPost(IQ_DELETE_URL.replace('/0/', `/${s.id}/`), {});
+  if (!res.ok) { alert('삭제하지 못했어요. 다시 시도해 주세요.'); return; }
+  iqLoad();
+}
 
 function iqEl(tag, text, parent) {
   const el = document.createElement(tag);
@@ -76,6 +137,13 @@ function iqRender(students) {
     iqEl('td', s.sheet, tr);
     iqEl('td', s.report, tr);
     iqEl('td', `${s.slides}장`, tr);
+    const tools = iqEl('td', '', tr);
+    iqEl('button', '수정', tools).onclick = () => iqOpenEdit(s);
+    const del = iqEl('button', '삭제', tools);
+    del.className = 'iq-row-btn del';
+    del.onclick = () => iqDelete(s);
+    tools.firstChild.className = 'iq-row-btn';
+    tools.firstChild.type = del.type = 'button';
   });
 }
 

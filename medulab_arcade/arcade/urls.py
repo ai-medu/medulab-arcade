@@ -71,6 +71,7 @@ urlpatterns = [
     path('tools/subject-inquiry/teacher/student/<int:pk>/', inquiry.student_page, name='inquiry_student_page'),
     path('tools/subject-inquiry/teacher/student/<int:pk>/reset-pin/', inquiry.student_reset_pin, name='inquiry_reset_pin'),
     path('tools/subject-inquiry/teacher/student/<int:pk>/delete/', inquiry.student_delete, name='inquiry_student_delete'),
+    path('tools/subject-inquiry/teacher/student/<int:pk>/update/', inquiry.student_update, name='inquiry_student_update'),
     path('tools/ai-image-creator/', views.ai_image_creator, name='ai_image_creator'),
     path('tools/ai-ad-creator/', views.ai_ad_creator, name='ai_ad_creator'),
     path('tools/ai-movie-director/', views.ai_movie_director, name='ai_movie_director'),
