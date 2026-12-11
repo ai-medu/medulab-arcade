@@ -426,3 +426,16 @@ class SpecialLookupMemberTests(TestCase):
         res = self.client.get(reverse('special_lookup'))
         self.assertContains(res, 'name="applicant_name"')
         self.assertNotContains(res, 'mine-token')
+
+
+class LegacyHostRedirectTests(TestCase):
+    def test_old_host_get_is_redirected_to_main_domain(self):
+        res = self.client.get('/special/?a=1', HTTP_HOST='medulab.steam-making.com')
+        self.assertEqual(res.status_code, 301)
+        self.assertEqual(res['Location'], 'https://medulab.kr/special/?a=1')
+
+    def test_post_api_and_main_host_untouched(self):
+        old = 'medulab.steam-making.com'
+        self.assertNotEqual(self.client.post('/special/lookup/', {}, HTTP_HOST=old).status_code, 301)
+        self.assertNotEqual(self.client.get('/api/nothing/', HTTP_HOST=old).status_code, 301)
+        self.assertEqual(self.client.get('/special/', HTTP_HOST='medulab.kr').status_code, 200)
