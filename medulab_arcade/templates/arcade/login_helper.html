@@ -278,6 +278,7 @@
   .lip-title-row { display:flex; justify-content:space-between; align-items:center; gap:10px 16px; flex-wrap:wrap; margin-bottom:16px; }
   .lip-services { display:flex; gap:8px; flex-wrap:wrap; }
   .lip-svc { display:flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; font-size:13px; font-weight:700; }
+  .lip-svc-name { border:none; background:none; padding:0; font:inherit; color:inherit; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
   .lip-svc.on  { background:#e3f6ea; color:#14733a; }
   .lip-svc.off { background:#eceef3; color:#8a90a0; }
   .lip-switch { position:relative; width:34px; height:20px; border:none; border-radius:999px; background:#c5cad6; cursor:pointer; padding:0; transition:background .15s; }
@@ -938,6 +939,13 @@
   /* ── 계정별 AI 서비스 사용 가능 여부 (관리자만 켜고 끈다) ── */
   const LH_SERVICES = [['copilot','코파일럿'], ['gpt','GPT'], ['gemini','제미나이'], ['claude','클로드']];
   const LH_SERVICES_SAVE_URL = "{% url 'api_login_helper_services_save' %}";
+  // 서비스 이름을 누르면 아이디를 복사하고 그 서비스의 로그인 페이지를 새 탭으로 연다(이동사이트 링크 설정을 따른다).
+  const LH_SERVICE_LOGIN = { copilot: 'copilot', gpt: 'gpt', gemini: 'gemini' };
+  function lhServiceUrl(id) {
+    if (id === 'claude') return 'https://claude.ai/login';
+    const link = LH_REDIRECT_LINKS.find(l => l.id === LH_SERVICE_LOGIN[id]);
+    return link ? link.url : '';
+  }
   let LH_SERVICE_STATUS = {};
   try { LH_SERVICE_STATUS = JSON.parse('{{ services_json|escapejs }}') || {}; } catch(e) {}
   function lhRenderServices(box, platform, num) {
@@ -947,7 +955,16 @@
       const on = !!(LH_SERVICE_STATUS[key] && LH_SERVICE_STATUS[key][id]);
       const item = document.createElement('div');
       item.className = 'lip-svc ' + (on ? 'on' : 'off');
-      const name = document.createElement('span'); name.textContent = label;
+      const name = document.createElement('button');
+      name.type = 'button'; name.className = 'lip-svc-name'; name.textContent = label;
+      name.title = label + ' 로그인 페이지 열기 (아이디 자동 복사)';
+      name.addEventListener('click', () => {
+        const url = lhServiceUrl(id);
+        if (!url) return;
+        lhCopyText('medu' + lhPad(num) + '@' + LH_DOMAINS[platform]);
+        lhShowToast('아이디가 복사됐어요. ' + label + ' 로그인 칸에 Ctrl+V');
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
       item.appendChild(name);
       if (LH_IS_ADMIN) {
         const sw = document.createElement('button');
