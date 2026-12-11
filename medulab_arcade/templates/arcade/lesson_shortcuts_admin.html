@@ -2,70 +2,118 @@
 
 {% block title %}수업 바로가기 설정 - 메듀랩 관리 서비스{% endblock %}
 
-{% block extra_css %}{% include 'arcade/special/_style.html' %}{% endblock %}
+{% block extra_css %}{% include 'arcade/special/_style.html' %}
+<style>
+  .ls-overlay { position:fixed; inset:0; background:rgba(15,15,30,.6); display:none; align-items:center; justify-content:center; z-index:1500; padding:16px; }
+  .ls-overlay.open { display:flex; }
+  .ls-modal { background:var(--bg-card, #fff); color:var(--text-primary, #1f2430); border-radius:20px; width:100%; max-width:520px; max-height:92vh; overflow:auto; padding:24px; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+  .ls-modal h2 { margin:0 0 4px; font-size:19px; }
+  .ls-close { float:right; border:0; background:none; font-size:22px; cursor:pointer; color:var(--text-muted); line-height:1; }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="sp-wrap" style="max-width:860px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:8px;">
-        <h1 class="sp-title" style="margin:0;">📌 수업 바로가기 설정</h1>
-        <a href="{% url 'home' %}" class="sp-btn ghost" style="padding:10px 16px; font-size:14px;">🏠 첫 화면 보기</a>
+        <h1 class="sp-title" style="margin:0;">📌 수업 바로가기</h1>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="{% url 'home' %}" class="sp-btn ghost" style="padding:10px 16px; font-size:14px;">🏠 첫 화면 보기</a>
+            <button type="button" class="sp-btn" id="lsNewBtn" style="padding:10px 18px; font-size:14px;">＋ 새 바로가기</button>
+        </div>
     </div>
     <p class="sp-sub">정한 날짜가 되면 메듀랩 첫 화면 위쪽에 바로가기 버튼이 나타나요. 로그인하지 않은 학생에게도 보여요.</p>
 
     {% for message in messages %}<div class="sp-notice {% if message.tags == 'error' %}err{% else %}good{% endif %}">{{ message }}</div>{% endfor %}
 
-    <form method="post" action="{% url 'lesson_shortcut_save' %}" class="sp-card">
-        {% csrf_token %}
-        {% if editing %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
-        <h2 style="margin:0 0 4px; font-size:18px;">{% if editing %}✏️ 바로가기 수정{% else %}＋ 새 바로가기{% endif %}</h2>
-
-        <span class="sp-label">제목</span>
-        <input class="sp-input" name="title" maxlength="60" placeholder="예: AI활용 교과연계탐구" value="{{ editing.title|default:'AI활용 교과연계탐구' }}" required>
-
-        <span class="sp-label">부제목 <small style="font-weight:600; color:var(--text-muted);">(선택)</small></span>
-        <input class="sp-input" name="note" maxlength="100" placeholder="예: 금호중앙중 1학년" value="{{ editing.note|default:'' }}">
-
-        <span class="sp-label">이동할 페이지</span>
-        <select class="sp-input" name="page" id="pageSel">
-            {% for url, label in pages %}<option value="{{ url }}"{% if editing and editing.url == url %} selected{% endif %}>{{ label }}</option>{% endfor %}
-            <option value="custom"{% if custom_url %} selected{% endif %}>직접 입력…</option>
-        </select>
-        <input class="sp-input" name="custom_url" id="customUrl" placeholder="/special/ 또는 https://..." value="{% if custom_url %}{{ editing.url }}{% endif %}" style="margin-top:8px; {% if not custom_url %}display:none;{% endif %}">
-
-        <span class="sp-label">보여 줄 날짜</span>
-        <div class="sp-row">
-            <input class="sp-input" type="date" name="start_date" value="{{ editing.start_date|date:'Y-m-d' }}" required>
-            <input class="sp-input" type="date" name="end_date" value="{{ editing.end_date|date:'Y-m-d' }}">
-        </div>
-        <div class="sp-meta" style="margin-top:6px;">왼쪽이 시작 날짜, 오른쪽은 끝 날짜예요. 끝 날짜를 비우면 시작 날짜 하루만 보여요.</div>
-
-        <label class="sp-check" style="margin-top:14px;"><input type="checkbox" name="is_active" value="1"{% if not editing or editing.is_active %} checked{% endif %}> <span>사용 (끄면 날짜가 되어도 보이지 않아요)</span></label>
-
-        <div style="display:flex; gap:8px; margin-top:18px;">
-            <button class="sp-btn" style="flex:1;">저장</button>
-            {% if editing %}<a href="{% url 'lesson_shortcut_admin' %}" class="sp-btn ghost" style="padding:12px 20px;">취소</a>{% endif %}
-        </div>
-    </form>
-
-    <h2 style="font-size:16px; margin:26px 0 10px;">등록된 바로가기</h2>
     {% for item in items %}
     <div class="sp-card" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; {% if not item.is_active %}opacity:.55;{% endif %}">
         <div style="flex:1; min-width:200px;">
             <div style="font-weight:800;">{{ item.title }}{% if item.note %} <small style="font-weight:600; color:var(--text-muted);">· {{ item.note }}</small>{% endif %}</div>
-            <div class="sp-meta">📅 {{ item.start_date|date:"Y.m.d (D)" }}{% if item.end_date %} ~ {{ item.end_date|date:"Y.m.d (D)" }}{% endif %} · {{ item.state }}{% if not item.is_active %} · 사용 안 함{% endif %}</div>
+            <div class="sp-meta">📅 {{ item.start_date|date:"Y.m.d (D)" }}{% if item.end_date %} ~ {{ item.end_date|date:"Y.m.d (D)" }}{% endif %} · <b>{{ item.state }}</b>{% if not item.is_active %} · 사용 안 함{% endif %}</div>
             <div class="sp-meta">➡️ {{ item.url }}</div>
         </div>
-        <a href="?edit={{ item.pk }}" class="sp-btn ghost" style="padding:8px 14px; font-size:13px;">수정</a>
+        <button type="button" class="sp-btn ghost ls-edit" style="padding:8px 14px; font-size:13px;"
+            data-id="{{ item.pk }}" data-title="{{ item.title }}" data-note="{{ item.note }}" data-url="{{ item.url }}"
+            data-start="{{ item.start_date|date:'Y-m-d' }}" data-end="{{ item.end_date|date:'Y-m-d' }}" data-active="{% if item.is_active %}1{% endif %}">수정</button>
         <form method="post" action="{% url 'lesson_shortcut_delete' item.pk %}" onsubmit="return confirm('이 바로가기를 삭제할까요?');">{% csrf_token %}<button class="sp-btn ghost" style="padding:8px 14px; font-size:13px; color:#dc2626;">삭제</button></form>
     </div>
     {% empty %}
-    <div class="sp-notice info">아직 등록한 바로가기가 없어요.</div>
+    <div class="sp-notice info">아직 등록한 바로가기가 없어요. 오른쪽 위 "＋ 새 바로가기"를 눌러 추가해 주세요.</div>
     {% endfor %}
+</div>
+
+<div class="ls-overlay" id="lsOverlay">
+    <form method="post" action="{% url 'lesson_shortcut_save' %}" class="ls-modal" id="lsForm">
+        {% csrf_token %}
+        <input type="hidden" name="id" id="lsId">
+        <button type="button" class="ls-close" id="lsClose" aria-label="닫기">×</button>
+        <h2 id="lsHeading">＋ 새 바로가기</h2>
+
+        <span class="sp-label">제목</span>
+        <input class="sp-input" name="title" id="lsTitle" maxlength="60" placeholder="예: AI활용 교과연계탐구" required>
+
+        <span class="sp-label">부제목 <small style="font-weight:600; color:var(--text-muted);">(선택)</small></span>
+        <input class="sp-input" name="note" id="lsNote" maxlength="100" placeholder="예: 금호중앙중 1학년">
+
+        <span class="sp-label">이동할 페이지</span>
+        <select class="sp-input" name="page" id="lsPage">
+            {% for url, label in pages %}<option value="{{ url }}">{{ label }}</option>{% endfor %}
+            <option value="custom">직접 입력…</option>
+        </select>
+        <input class="sp-input" name="custom_url" id="lsCustom" placeholder="/special/ 또는 https://..." style="margin-top:8px; display:none;">
+
+        <span class="sp-label">보여 줄 날짜</span>
+        <div class="sp-row">
+            <input class="sp-input" type="date" name="start_date" id="lsStart" required>
+            <input class="sp-input" type="date" name="end_date" id="lsEnd">
+        </div>
+        <div class="sp-meta" style="margin-top:6px;">왼쪽이 시작 날짜, 오른쪽은 끝 날짜예요. 끝 날짜를 비우면 시작 날짜 하루만 보여요.</div>
+
+        <label class="sp-check" style="margin-top:14px;"><input type="checkbox" name="is_active" value="1" id="lsActive" checked> <span>사용 (끄면 날짜가 되어도 보이지 않아요)</span></label>
+
+        <div style="display:flex; gap:8px; margin-top:18px;">
+            <button class="sp-btn" style="flex:1;">저장</button>
+            <button type="button" class="sp-btn ghost" id="lsCancel" style="padding:12px 20px;">취소</button>
+        </div>
+    </form>
 </div>
 <script>
 (function () {
-    var sel = document.getElementById('pageSel'), box = document.getElementById('customUrl');
-    sel.addEventListener('change', function () { box.style.display = sel.value === 'custom' ? '' : 'none'; });
+    var overlay = document.getElementById('lsOverlay');
+    var $ = function (id) { return document.getElementById(id); };
+    var page = $('lsPage'), custom = $('lsCustom');
+    function syncCustom() { custom.style.display = page.value === 'custom' ? '' : 'none'; }
+    page.addEventListener('change', syncCustom);
+
+    function openModal(d) {
+        d = d || {};
+        $('lsHeading').textContent = d.id ? '✏️ 바로가기 수정' : '＋ 새 바로가기';
+        $('lsId').value = d.id || '';
+        $('lsTitle').value = d.title !== undefined ? d.title : 'AI활용 교과연계탐구';
+        $('lsNote').value = d.note || '';
+        var known = Array.prototype.some.call(page.options, function (o) { return o.value === d.url && o.value !== 'custom'; });
+        page.value = d.url ? (known ? d.url : 'custom') : page.options[0].value;
+        custom.value = d.url && !known ? d.url : '';
+        syncCustom();
+        $('lsStart').value = d.start || '';
+        $('lsEnd').value = d.end || '';
+        $('lsActive').checked = d.id ? !!d.active : true;
+        overlay.classList.add('open');
+        $('lsTitle').focus();
+    }
+    function closeModal() { overlay.classList.remove('open'); }
+
+    $('lsNewBtn').addEventListener('click', function () { openModal(); });
+    document.querySelectorAll('.ls-edit').forEach(function (b) {
+        b.addEventListener('click', function () {
+            openModal({id: b.dataset.id, title: b.dataset.title, note: b.dataset.note, url: b.dataset.url,
+                       start: b.dataset.start, end: b.dataset.end, active: b.dataset.active});
+        });
+    });
+    $('lsClose').addEventListener('click', closeModal);
+    $('lsCancel').addEventListener('click', closeModal);
+    overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) closeModal(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
 })();
 </script>
 {% endblock %}

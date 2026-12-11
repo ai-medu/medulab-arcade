@@ -439,7 +439,9 @@ class LessonShortcutTests(TestCase):
         self.save(page='custom', custom_url='/special/')
         item = LessonShortcut.objects.get()
         self.assertEqual(item.url, '/special/')
-        self.assertContains(self.boss.get(reverse('lesson_shortcut_admin') + '?edit=%d' % item.pk), 'value="/special/"')
+        page = self.boss.get(reverse('lesson_shortcut_admin'))
+        self.assertContains(page, 'data-url="/special/"')                 # 목록에 보이고 수정 모달로 불러온다
+        self.assertContains(page, 'id="lsNewBtn"')
         self.boss.post(reverse('lesson_shortcut_delete', args=[item.pk]))
         self.assertFalse(LessonShortcut.objects.exists())
 
