@@ -901,8 +901,6 @@
         </div>
       </div>
       <div class="lip-mail"></div>
-      <button class="lh-open-btn lip-open ${lhPlatform}">① 로그인 탭 열기 (아이디 자동 복사됨)</button>
-      <p class="lh-hint">① 누르면 새 탭으로 로그인 페이지가 열리고 아이디가 자동 복사돼요 → 아이디 칸에 Ctrl+V<br>② 위에서 비밀번호 "복사"를 누른 뒤 → 비밀번호 칸에 Ctrl+V</p>
     `;
 
     const emailInput = lhInlinePanel.querySelector('.lip-email');
@@ -915,11 +913,6 @@
       if (pwInput.type === 'password') { pwInput.type = 'text';     toggleBtn.textContent = '🙈'; }
       else                             { pwInput.type = 'password'; toggleBtn.textContent = '👁'; }
     };
-    lhInlinePanel.querySelector('.lip-open').onclick = () => {
-      lhCopyText(email);
-      lhShowToast('이메일 복사됨! 아이디 칸에 Ctrl+V');
-      window.open(LH_LOGIN_URLS[lhPlatform], '_blank', 'noopener,noreferrer');
-    };
 
     lhLoadAccountMail(lhInlinePanel.querySelector('.lip-mail'), email);
 
@@ -929,6 +922,7 @@
     lhInlinePanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
+  const LH_CODE_MINUTES = 10;
   // 이 계정(email)으로 온 최근 인증메일을 로그인 탭 열기 버튼 위에 보여 준다.
   function lhLoadAccountMail(box, email) {
     box.className = 'lip-mail lip-mail-box';
@@ -945,12 +939,19 @@
         .then(d => {
           body.textContent = '';
           if (!d.ok) { body.textContent = d.not_configured ? '메일 연동이 설정되지 않았어요.' : (d.error || '메일을 가져오지 못했어요.'); return; }
-          if (!d.items.length) { body.textContent = '이 계정으로 온 메일이 아직 없어요. 인증번호를 요청한 뒤 새로고침하세요.'; return; }
-          d.items.slice(0, 3).forEach(m => {
+          // 인증번호는 보통 10분 안에 써야 하므로, 10분 안에 온 것 중 보낸 곳마다 가장 최근 하나만 보여 준다.
+          const now = Date.now(), seen = {}, fresh = [];
+          d.items.forEach(m => {
+            const ts = m.received ? Date.parse(m.received) : 0;
+            if (!m.code || !ts || now - ts > LH_CODE_MINUTES * 60000 || seen[m.from]) return;
+            seen[m.from] = true; fresh.push(m);
+          });
+          if (!fresh.length) { body.textContent = '최근 ' + LH_CODE_MINUTES + '분 안에 온 인증번호가 없어요. 인증번호를 요청한 뒤 새로고침하세요.'; return; }
+          fresh.forEach(m => {
             const row = document.createElement('div'); row.className = 'lip-mail-row';
             const info = document.createElement('div'); info.className = 'lip-mail-info';
-            const dt = m.received ? new Date(m.received).toLocaleString('ko-KR') : '';
-            const from = document.createElement('div'); from.className = 'lip-mail-from'; from.textContent = (m.from || '') + (dt ? ' · ' + dt : '');
+            const ago = Math.max(0, Math.floor((now - Date.parse(m.received)) / 60000));
+            const from = document.createElement('div'); from.className = 'lip-mail-from'; from.textContent = (m.from || '') + ' · ' + (ago < 1 ? '방금' : ago + '분 전');
             const sub = document.createElement('div'); sub.className = 'lip-mail-sub'; sub.textContent = m.subject || '';
             info.append(from, sub); row.appendChild(info);
             if (m.code) {
