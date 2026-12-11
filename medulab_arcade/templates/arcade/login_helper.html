@@ -322,7 +322,7 @@
     <button class="lh-tab active" data-platform="microsoft">Microsoft 계정 (1~100)</button>
     <button class="lh-tab" data-platform="google">Google 계정 (1~49)</button>
     <button class="lh-tab" data-platform="canva">이동사이트</button>
-    <button type="button" class="lh-mailbtn" id="lhMailBtn">📧 인증메일함</button>
+    {% if is_admin %}<button type="button" class="lh-mailbtn" id="lhMailBtn">📧 인증메일함</button>{% endif %}
   </div>
 
   <div id="lhGroupBar" class="lh-groups hidden"></div>
@@ -469,7 +469,7 @@
   </div>
 </div>
 
-<div id="lhMailModal" class="lh-mail-modal" style="display:none">
+{% if is_admin %}<div id="lhMailModal" class="lh-mail-modal" style="display:none">
   <div class="lh-mail-box">
     <div class="lh-mail-head">
       <b>📧 인증메일함</b>
@@ -481,7 +481,7 @@
     </div>
     <div id="lhMailList" class="lh-mail-list"></div>
   </div>
-</div>
+</div>{% endif %}
 <div id="lhToast" class="lh-toast"></div>
 {% endblock %}
 
@@ -1110,12 +1110,14 @@
       })
       .catch(() => lhMailMsg('메일을 가져오지 못했어요.'));
   }
-  document.getElementById('lhMailBtn').addEventListener('click', () => {
-    document.getElementById('lhMailModal').style.display = 'flex';
-    lhMailLoad();
-  });
-  document.getElementById('lhMailRefresh').addEventListener('click', lhMailLoad);
-  document.getElementById('lhMailClose').addEventListener('click', () => { document.getElementById('lhMailModal').style.display = 'none'; });
+  if (LH_IS_ADMIN) {
+    document.getElementById('lhMailBtn').addEventListener('click', () => {
+      document.getElementById('lhMailModal').style.display = 'flex';
+      lhMailLoad();
+    });
+    document.getElementById('lhMailRefresh').addEventListener('click', lhMailLoad);
+    document.getElementById('lhMailClose').addEventListener('click', () => { document.getElementById('lhMailModal').style.display = 'none'; });
+  }
 
   lhRenderGroupBar();
   lhRenderGrid();

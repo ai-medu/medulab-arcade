@@ -745,10 +745,14 @@ def api_login_helper_mail(request):
     from . import mail_reader
     val = SiteConfig.get_value('lh_unlock_expiry')
     unlocked = bool(val and float(val) > timezone.now().timestamp())
+    to = request.GET.get('to', '').strip()[:100]
+    if not to and not request.user.is_staff:
+        # 받은편지함 전체는 관리자만. 계정별 인증번호(to 지정)는 잠금 해제 중이면 볼 수 있다.
+        return JsonResponse({'ok': False, 'error': '관리자만 볼 수 있어요.'}, status=403)
     if not (unlocked or request.user.is_staff):
         return JsonResponse({'ok': False, 'error': '도우미 접속이 허용된 시간에만 볼 수 있어요.'}, status=403)
     try:
-        items = mail_reader.fetch_inbox(to=request.GET.get('to', '')[:100])
+        items = mail_reader.fetch_inbox(to=to)
     except mail_reader.MailNotConfigured as e:
         return JsonResponse({'ok': False, 'not_configured': True, 'error': str(e)})
     except mail_reader.MailError as e:
