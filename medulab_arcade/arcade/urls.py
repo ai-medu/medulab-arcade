@@ -1,5 +1,5 @@
 from django.urls import path, re_path
-from . import views, special_lecture, meducode, meducode_tts, meducode_settings, meducode_examples, absence_report, absence_policy, admin_messages, admin_notify, aice_info
+from . import views, special_lecture, meducode, meducode_tts, meducode_settings, meducode_examples, absence_report, absence_policy, admin_messages, admin_notify, aice_info, lesson_shortcuts
 from . import youtube_views
 from . import inquiry
 from . import play_scores
@@ -166,6 +166,9 @@ urlpatterns = [
     path('special/r/<str:token>/pay/', special_lecture.special_checkout, name='special_checkout'),
     path('special/r/<str:token>/verify/', special_lecture.special_verify, name='special_verify'),
     path('admin-services/special/', special_lecture.special_admin_list, name='special_admin_list'),
+    path('admin-services/lesson-shortcuts/', lesson_shortcuts.lesson_shortcut_admin, name='lesson_shortcut_admin'),
+    path('admin-services/lesson-shortcuts/save/', lesson_shortcuts.lesson_shortcut_save, name='lesson_shortcut_save'),
+    path('admin-services/lesson-shortcuts/<int:pk>/delete/', lesson_shortcuts.lesson_shortcut_delete, name='lesson_shortcut_delete'),
     path('admin-services/special/new/', special_lecture.special_admin_form, name='special_admin_create'),
     path('admin-services/special/<int:pk>/edit/', special_lecture.special_admin_form, name='special_admin_edit'),
     path('admin-services/special/<int:pk>/delete/', special_lecture.special_admin_delete, name='special_admin_delete'),

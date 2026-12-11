@@ -125,46 +125,6 @@ class InquiryTest(TestCase):
         self.assertEqual(res.json(), {'ok': True})
         self.assertEqual(InquiryStudent.objects.count(), 1)
 
-    def test_today_lessons_on_home(self):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from courses.models import LearningProgram, LectureCode
-        from .models import SchoolClass
-
-        today_code = str((timezone.localdate().weekday() + 1) % 7)   # SchoolClass 요일 코드(0=일)
-        other_code = str((int(today_code) + 3) % 7)
-        teacher, client = self.user('daily', 'teacher')
-        _, other_client = self.user('daily2', 'teacher')
-        SchoolClass.objects.create(name='오늘반', teacher=teacher, days_of_week=today_code)
-        SchoolClass.objects.create(name='다른요일반', teacher=teacher, days_of_week=other_code)
-        SchoolClass.objects.create(name='남의반', teacher=User.objects.get(username='daily2'), days_of_week=today_code)
-        program = LearningProgram.objects.create(name='AI 특강 과정')
-        now = timezone.now()
-        code = LectureCode.objects.create(code='특강A', program=program, start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=1))
-        code.teachers.add(teacher)
-        self.course.instructors.add(teacher)
-
-        html = client.get(reverse('home')).content.decode()
-        self.assertIn('오늘의 수업', html)
-        self.assertIn('오늘반', html)
-        self.assertNotIn('다른요일반', html)
-        self.assertNotIn('남의반', html)
-        self.assertIn('AI 특강 과정', html)
-        self.assertIn(reverse('lecture_code_detail', args=[code.pk]), html)
-        self.assertIn(reverse('inquiry_course', args=[self.course.pk]), html)
-
-        other_html = other_client.get(reverse('home')).content.decode()
-        self.assertIn('남의반', other_html)
-        self.assertNotIn('오늘반', other_html)
-        self.assertNotIn('AI 특강 과정', other_html)
-        self.assertNotIn('오늘의 수업', Client().get(reverse('home')).content.decode())
-        _, boss = self.user('boss3', staff=True)
-        staff_html = boss.get(reverse('home')).content.decode()
-        self.assertIn('오늘반', staff_html)
-        self.assertIn('남의반', staff_html)
-
     def test_bad_entry_and_closed_course(self):
         self.assertContains(self.enter(class_no='5')[1], '들어갈 수 없어요')
         self.assertContains(self.enter(grade='중1')[1], '들어갈 수 없어요')
@@ -430,3 +390,55 @@ class InquiryTest(TestCase):
         self.assertContains(res, f'☐ {QUESTION_CHECKS[1]}')
         for label in RP_METHODS + QUESTION_CHECKS + [label for _, label in RP_AI_FIELDS]:
             self.assertContains(page, f"'{label}'")
+
+
+class LessonShortcutTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        self.boss = Client()
+        self.boss.force_login(User.objects.create_user('boss', password='x', is_staff=True))
+
+    def save(self, **extra):
+        from django.utils import timezone
+        data = {'title': 'AI활용 교과연계탐구', 'note': '금호중앙중 1학년', 'page': reverse('subject_inquiry'),
+                'start_date': str(timezone.localdate()), 'end_date': '', 'is_active': '1'}
+        data.update(extra)
+        return self.boss.post(reverse('lesson_shortcut_save'), data)
+
+    def test_shows_on_home_to_everyone_only_on_set_dates(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+        today = timezone.localdate()
+        self.assertNotContains(Client().get(reverse('home')), '오늘 수업 바로가기')
+        self.assertEqual(self.save().status_code, 302)
+        page = Client().get(reverse('home'))                       # 로그인하지 않은 학생도 본다
+        self.assertContains(page, '오늘 수업 바로가기')
+        self.assertContains(page, 'href="%s"' % reverse('subject_inquiry'))
+        self.assertContains(page, '금호중앙중 1학년')
+        self.save(title='내일 것', start_date=str(today + timedelta(days=1)))
+        self.save(title='어제 것', start_date=str(today - timedelta(days=1)))
+        self.save(title='기간 중', start_date=str(today - timedelta(days=2)), end_date=str(today + timedelta(days=1)))
+        self.save(title='꺼 둔 것', is_active='')
+        html = Client().get(reverse('home')).content.decode()
+        self.assertIn('기간 중', html)
+        for hidden in ('내일 것', '어제 것', '꺼 둔 것'):
+            self.assertNotIn(hidden, html)
+
+    def test_old_today_lessons_panel_gone(self):
+        self.assertNotContains(self.boss.get(reverse('home')), '오늘의 수업')
+
+    def test_only_staff_manage_and_validation(self):
+        self.assertEqual(Client().post(reverse('lesson_shortcut_save'), {}).status_code, 302)
+        self.assertEqual(Client().get(reverse('lesson_shortcut_admin')).status_code, 302)
+        self.save(title='', page='custom', custom_url='javascript:alert(1)')
+        from .models import LessonShortcut
+        self.assertFalse(LessonShortcut.objects.exists())
+        self.save(page='custom', custom_url='javascript:alert(1)')
+        self.assertFalse(LessonShortcut.objects.exists())            # 위험한 주소는 거부
+        self.save(page='custom', custom_url='/special/')
+        item = LessonShortcut.objects.get()
+        self.assertEqual(item.url, '/special/')
+        self.assertContains(self.boss.get(reverse('lesson_shortcut_admin') + '?edit=%d' % item.pk), 'value="/special/"')
+        self.boss.post(reverse('lesson_shortcut_delete', args=[item.pk]))
+        self.assertFalse(LessonShortcut.objects.exists())

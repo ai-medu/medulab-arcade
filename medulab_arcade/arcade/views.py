@@ -102,8 +102,8 @@ def home(request):
     """메인 페이지 - 작품 리스트"""
     context = _works_context(request)
     context['works_url'] = reverse('home') + '#works'
-    from .today_lessons import today_lessons
-    context['today_lessons'] = today_lessons(request.user)
+    from .models import LessonShortcut
+    context['lesson_shortcuts'] = list(LessonShortcut.active_on(timezone.localdate()))
     return render(request, 'arcade/home.html', context)
 
 

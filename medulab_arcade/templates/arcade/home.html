@@ -312,7 +312,9 @@
 .today-item { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:14px; background:#f5f2ff; text-decoration:none; color:#2a2150; min-width:200px; max-width:100%; }
 .today-item:hover { background:#e9e3ff; transform:translateY(-1px); }
 .today-item .ic { font-size:24px; }
-.today-item .kind { font-size:11px; font-weight:800; color:#7b4fc9; }
+.today-item .go { margin-left:auto; padding-left:14px; font-size:13px; font-weight:900; color:#6D4BE0; white-space:nowrap; }
+.today-set { float:right; font-size:12.5px; font-weight:800; color:#6D4BE0; text-decoration:none; }
+.today-empty { font-size:13px; color:#8a84a8; }
 .today-item .ttl { font-size:15px; font-weight:800; }
 .today-item .meta { font-size:12.5px; color:#6b6490; }
 </style>
@@ -320,18 +322,24 @@
 
 {% block content %}
 
-{% if today_lessons %}
+{% if lesson_shortcuts or user.is_staff %}
 <div class="today-bar">
   <div class="today-box">
-    <div class="today-head">📅 오늘의 수업<small>{% now "n월 j일 (D)" %}</small></div>
+    <div class="today-head">📌 오늘 수업 바로가기{% if lesson_shortcuts %}<small>{% now "n월 j일 (D)" %}</small>{% endif %}
+      {% if user.is_staff %}<a class="today-set" href="{% url 'lesson_shortcut_admin' %}">⚙ 설정</a>{% endif %}</div>
+    {% if lesson_shortcuts %}
     <div class="today-list">
-      {% for item in today_lessons %}
-      <a class="today-item" href="{{ item.url }}">
-        <span class="ic">{{ item.icon }}</span>
-        <span><span class="kind">{{ item.kind }}</span><br><span class="ttl">{{ item.title }}</span>{% if item.meta %}<br><span class="meta">{{ item.meta }}</span>{% endif %}</span>
+      {% for s in lesson_shortcuts %}
+      <a class="today-item" href="{{ s.url }}">
+        <span class="ic">📚</span>
+        <span><span class="ttl">{{ s.title }}</span>{% if s.note %}<br><span class="meta">{{ s.note }}</span>{% endif %}</span>
+        <span class="go">바로가기 →</span>
       </a>
       {% endfor %}
     </div>
+    {% else %}
+    <div class="today-empty">오늘 보여 줄 수업 바로가기가 없어요. (관리자에게만 보이는 안내예요)</div>
+    {% endif %}
   </div>
 </div>
 {% endif %}

@@ -2249,3 +2249,33 @@ class InquiryImage(models.Model):
 @receiver(post_delete, sender=InquiryImage)
 def _delete_inquiry_image_file(sender, instance, **kwargs):
     instance.image.delete(save=False)
+
+
+class LessonShortcut(models.Model):
+    """수업이 있는 날 첫 화면에 보여 주는 '바로가기'. 관리자가 날짜와 이동할 페이지를 정한다."""
+
+    title = models.CharField('제목', max_length=60, help_text='예: AI활용 교과연계탐구')
+    note = models.CharField('부제목', max_length=100, blank=True, help_text='예: 금호중앙중 1학년')
+    url = models.CharField('이동할 페이지', max_length=300)
+    start_date = models.DateField('보여 줄 날짜(시작)')
+    end_date = models.DateField('보여 줄 날짜(끝)', null=True, blank=True, help_text='비우면 시작 날짜 하루만 보여요')
+    is_active = models.BooleanField('사용', default=True)
+    created_at = models.DateTimeField('등록일', auto_now_add=True)
+
+    class Meta:
+        verbose_name = '수업 바로가기'
+        verbose_name_plural = '수업 바로가기'
+        ordering = ['start_date', 'id']
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def last_date(self):
+        return self.end_date or self.start_date
+
+    @classmethod
+    def active_on(cls, day):
+        from django.db.models import Q
+        return cls.objects.filter(is_active=True, start_date__lte=day).filter(
+            Q(end_date__gte=day) | Q(end_date__isnull=True, start_date=day))
