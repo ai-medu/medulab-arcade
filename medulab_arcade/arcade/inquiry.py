@@ -111,8 +111,9 @@ def enter(request):
     if not 1 <= len(name) <= 20:
         return fail('이름을 적어 주세요.')
     pin = form['pin']
-    if not (len(pin) == 4 and pin.isascii() and pin.isdigit()):
-        return fail('비밀번호는 숫자 4자리예요.')
+    # 비밀번호는 적어도 되고 안 적어도 된다. 적으면 숫자 4자리여야 하고, 그 학생의 기록이 보호된다.
+    if pin and not (len(pin) == 4 and pin.isascii() and pin.isdigit()):
+        return fail('비밀번호는 비워 두거나 숫자 4자리로 적어 주세요.')
 
     # 학년·반만으로는 다른 학교 수업에 들어갈 수 있어, 수업 이름(학교)까지 맞아야 한다.
     if not form['title']:
@@ -128,7 +129,8 @@ def enter(request):
         if course.students.count() >= MAX_STUDENTS_PER_COURSE:
             return fail('이 수업은 인원이 가득 찼어요. 선생님께 말해 주세요.')
         student = InquiryStudent(name=name, **key)
-        _set_pin(student, pin)
+        if pin:
+            _set_pin(student, pin)
         try:
             with transaction.atomic():
                 student.save()
@@ -138,14 +140,16 @@ def enter(request):
         now = timezone.now()
         if student.locked_until and student.locked_until > now:
             return fail('여러 번 틀려서 5분 동안 잠겼어요. 잠시 뒤에 다시 하거나 선생님께 말해 주세요.')
-        pin_ok = not student.pin_hash or constant_time_compare(student.pin_hash, _pin_hash(student, pin))
+        # 비밀번호가 정해져 있는 학생은 비밀번호를 맞게 적어야 하고, 정해 둔 적 없는 학생은 이름만 맞으면 들어온다.
+        pin_ok = not student.pin_hash or (bool(pin) and constant_time_compare(student.pin_hash, _pin_hash(student, pin)))
         if student.name != name or not pin_ok:
             student.pin_fail_count += 1
             if student.pin_fail_count >= MAX_FAILS:
                 student.pin_fail_count, student.locked_until = 0, now + LOCK_TIME
             student.save(update_fields=['pin_fail_count', 'locked_until'])
-            return fail('이름이나 비밀번호가 처음 입장할 때와 달라요. 번호도 확인해 주세요.')
-        _set_pin(student, pin)   # 강사가 초기화했으면 이번 것이 새 비밀번호
+            return fail('이름이나 비밀번호가 처음 입장할 때와 달라요. 번호도 확인해 주세요. (비밀번호를 정해 둔 학생은 꼭 적어야 해요.)')
+        if pin:
+            _set_pin(student, pin)   # 강사가 초기화했거나 정해 둔 적 없으면 이번 것이 새 비밀번호
         student.pin_fail_count, student.locked_until = 0, None
 
     student.last_seen = timezone.now()

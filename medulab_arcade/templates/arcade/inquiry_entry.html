@@ -39,11 +39,11 @@
     <label for="name">이름</label>
     <input type="text" id="name" name="name" maxlength="20" required value="{{ form.name }}">
 
-    <label for="pin">비밀번호 (숫자 4자리)</label>
-    <input type="password" id="pin" name="pin" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" required autocomplete="new-password">
+    <label for="pin">비밀번호 (숫자 4자리, 안 적어도 돼요)</label>
+    <input type="password" id="pin" name="pin" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" autocomplete="new-password">
 
     <button type="submit" class="iq-btn wide">입장하기</button>
-    <p class="iq-note">처음 들어올 때 정한 비밀번호로 다음 시간에도 이어서 써요.<br>
+    <p class="iq-note">비밀번호를 정하면 다음 시간에도 그 비밀번호로 이어서 써요. 안 정하면 같은 번호·이름으로 들어와요(다른 사람이 내 번호로 들어올 수 있어요).<br>
       학년·반·번호·이름과 작성한 내용·올린 그림은 수업 지도를 위해 저장되며 담당 선생님이 볼 수 있어요.</p>
   </form>
 

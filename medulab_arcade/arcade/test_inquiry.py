@@ -69,6 +69,34 @@ class InquiryTest(TestCase):
         self.assertContains(self.enter(pin='1234')[1], '처음 입장할 때와 달라요')
         self.assertEqual(InquiryStudent.objects.count(), 1)
 
+    def test_entry_without_pin(self):
+        # 비밀번호를 비워도 들어오고, 정해 둔 적 없는 학생은 이름만 맞으면 다시 들어온다.
+        client, res = self.enter(pin='')
+        self.assertRedirects(res, reverse('subject_inquiry'))
+        student = InquiryStudent.objects.get()
+        self.assertEqual(student.pin_hash, '')
+        self.assertEqual(self.enter(pin='')[1].status_code, 302)
+        self.assertContains(self.enter(pin='', name='다른이')[1], '처음 입장할 때와 달라요')
+        # 비밀번호를 적으면 그때부터 보호된다.
+        self.assertEqual(self.enter(pin='4321')[1].status_code, 302)
+        self.assertNotEqual(InquiryStudent.objects.get().pin_hash, '')
+        self.assertContains(self.enter(pin='')[1], '처음 입장할 때와 달라요')
+        self.assertContains(self.enter(pin='0000')[1], '처음 입장할 때와 달라요')
+        self.assertEqual(self.enter(pin='4321')[1].status_code, 302)
+        self.assertEqual(InquiryStudent.objects.count(), 1)
+        self.assertNotContains(Client().get(reverse('subject_inquiry')), 'required autocomplete="new-password"')
+
+    def test_assigned_instructor_sees_inquiry_course_in_report(self):
+        teacher, client = self.user('coach', 'teacher')
+        other, other_client = self.user('other', 'teacher')
+        self.course.instructors.add(teacher)
+        self.enter()
+        html = client.get(reverse('my_report')).content.decode()
+        self.assertIn('교과연계탐구 수업', html)
+        self.assertIn(self.course.label, html)
+        self.assertIn('1명', html)
+        self.assertNotIn(self.course.label, other_client.get(reverse('my_report')).content.decode())
+
     def test_bad_entry_and_closed_course(self):
         self.assertContains(self.enter(class_no='5')[1], '들어갈 수 없어요')
         self.assertContains(self.enter(grade='중1')[1], '들어갈 수 없어요')
@@ -76,6 +104,7 @@ class InquiryTest(TestCase):
         self.assertContains(self.enter(title='')[1], '골라 주세요')
         self.assertContains(self.enter(class_no='99')[1], '다시 확인')
         self.assertContains(self.enter(pin='12ab')[1], '숫자 4자리')
+        self.assertContains(self.enter(pin='123')[1], '숫자 4자리')
         self.course.is_open = False
         self.course.save()
         self.assertContains(self.enter()[1], '들어갈 수 없어요')

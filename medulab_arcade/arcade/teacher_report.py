@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from courses.models import LectureCode
 
-from .models import Attendance, ClassEnrollment, SchoolClass
+from .models import Attendance, ClassEnrollment, InquiryCourse, SchoolClass
 
 TEACHER_TYPES = ('teacher', 'medulab_teacher')
 
@@ -77,8 +77,15 @@ def teacher_report(request):
         .annotate(guest_count=Count('guests')).order_by('-start_at', 'id')
     )
 
+    # 교과연계탐구: 관리자가 담당 강사로 배치한 수업 (학생 수만 보여 주고 이름은 수업 화면에서 본다)
+    inquiry_courses = list(
+        InquiryCourse.objects.filter(instructors=user)
+        .annotate(student_count=Count('students', distinct=True)).order_by('title', 'grade', 'class_no')
+    )
+
     return render(request, 'arcade/teacher_report.html', {
         'cards': cards,
+        'inquiry_courses': inquiry_courses,
         'lecture_codes': lecture_codes,
         'today': today,
         'class_count': len(classes),

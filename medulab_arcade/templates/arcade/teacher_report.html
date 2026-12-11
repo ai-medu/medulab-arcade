@@ -30,7 +30,7 @@
     <h1 class="tr-title">👩‍🏫 강사 리포트</h1>
     <p class="tr-sub">{{ today|date:"Y년 n월 j일" }} 기준 · 내가 담당하는 반의 출석·수업 현황이에요.</p>
 
-    {% if cards or lecture_codes %}
+    {% if cards or lecture_codes or inquiry_courses %}
     <div class="tr-summary">
         <div class="tr-stat"><b>{{ class_count }}</b><span>담당 반</span></div>
         <div class="tr-stat"><b>{{ student_total }}</b><span>수강 중인 학생</span></div>
@@ -85,6 +85,27 @@
         </table>
         {% else %}
         <div class="tr-out">아직 담당 특강 코드가 없어요. 관리자가 코드의 담당 강사로 배정하면 이곳에 나타나요.</div>
+        {% endif %}
+    </section>
+
+    <section class="tr-class">
+        <h2>📚 교과연계탐구 수업</h2>
+        {% if inquiry_courses %}
+        <div class="tr-meta">관리자가 담당 강사로 배치한 AI활용 교과연계탐구 수업이에요. 수업을 누르면 학생들의 작성 현황을 볼 수 있어요.</div>
+        <table class="tr-table">
+            <thead><tr><th>수업</th><th>학생 입장</th><th>입장한 학생</th></tr></thead>
+            <tbody>
+            {% for c in inquiry_courses %}
+            <tr>
+                <td><a href="{% url 'inquiry_course' c.pk %}" style="color:#60a5fa;font-weight:800;">{{ c.label }}</a></td>
+                <td>{% if c.is_open %}<span class="tr-in">입장 가능</span>{% else %}<span class="tr-out">닫힘</span>{% endif %}</td>
+                <td>{{ c.student_count }}명</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="tr-out">아직 배치된 교과연계탐구 수업이 없어요. 관리자가 수업의 배정 강사로 지정하면 이곳에 나타나요.</div>
         {% endif %}
     </section>
     {% else %}
