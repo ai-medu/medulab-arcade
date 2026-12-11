@@ -348,9 +348,9 @@
     <div class="tp-field-label">어조(Tone) - <span class="tp-craft-def">'말투와 난이도'를 정해요.</span></div>
     <textarea id="upTone" class="tp-textarea tp-short" placeholder="예: 중학생이 이해하기 쉬운 말로 설명해 줘."></textarea>
 
-    <div class="tp-field-label">내가 수정한 질문</div>
-    <p class="tp-section-note" style="margin-top:0;">위에 적은 맥락·역할·명령·형식·어조를 이어서 자동으로 만들어져요. 고쳐 써도 괜찮아요.</p>
-    <textarea id="tpMyTopic" class="tp-textarea" placeholder="위 칸을 채우면 여기에 수정한 질문이 만들어져요."></textarea>
+    <p class="tp-section-note" style="margin-top:14px;">✅ 위에 적은 맥락·역할·명령·형식·어조를 이어서 '내가 수정한 질문(프롬프트)'이 자동으로 만들어져요. 다음 6번에서 완성된 프롬프트를 확인해 보세요.</p>
+    <!-- 완성된 질문은 6번에서 보여 준다. 자동 저장·점검에 쓰이므로 칸은 숨겨서 둔다. -->
+    <textarea id="tpMyTopic" class="tp-textarea" style="display:none;" tabindex="-1" aria-hidden="true"></textarea>
 
     <div class="tp-step-nav">
       <button type="button" class="tp-nav-btn" onclick="tpGoStep(4)">← 이전</button>
@@ -361,7 +361,7 @@
   <!-- 5. 수정한 질문으로 AI에게 물어보기 -->
   <div class="tp-section tp-step" data-step="6">
     <div class="tp-step-label">6. 구체화 답변 체크하기</div>
-    <p class="tp-section-note">5번에서 만든 '내가 수정한 질문'을 복사해서 AI에게 물어본 뒤, 답변에서 흥미로웠던 점을 찾아봅시다.</p>
+    <p class="tp-section-note">👀 먼저 아래 '내가 수정한 질문'을 읽어 보세요. 5번에서 적은 맥락·역할·명령·형식·어조로 만들어진 구체화 프롬프트예요. 고치고 싶으면 5번으로 돌아가 고친 뒤, 복사해서 AI에게 물어보고 답변에서 흥미로웠던 점을 찾아봅시다.</p>
 
     <div class="tp-field-label">내가 수정한 질문</div>
     <div class="tp-asked" id="finalQ" style="white-space:pre-wrap;"></div>
