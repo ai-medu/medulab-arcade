@@ -260,7 +260,7 @@
   .lh-mail-head span { display:flex; gap:8px; align-items:center; }
   .lh-mail-head button { border:none; background:#e5e9f2; border-radius:8px; padding:6px 10px; cursor:pointer; font-weight:600; }
   .lh-mail-head a { font-size:13px; color:#0F6CBD; }
-  .lh-fwd { overflow:auto; padding:14px 18px; border-bottom:1px solid #e5e9f2; background:#f8fafc; font-size:13.5px; line-height:1.65; color:#1f2937; max-height:60vh; }
+  .lh-fwd { overflow:auto; padding:14px 18px; border-bottom:1px solid #e5e9f2; background:#f8fafc; font-size:13.5px; line-height:1.65; color:#1f2937; flex:1 1 auto; min-height:0; }
   .lh-fwd h3 { margin:0 0 6px; font-size:15px; }
   .lh-fwd-lead { margin:0 0 10px; color:#374151; }
   .lh-fwd-step { margin:12px 0 6px; }
@@ -1139,7 +1139,10 @@
     document.getElementById('lhMailRefresh').addEventListener('click', lhMailLoad);
     document.getElementById('lhFwdToggle').addEventListener('click', () => {
       const p = document.getElementById('lhFwdHelp');
-      p.style.display = p.style.display === 'none' ? 'block' : 'none';
+      const open = p.style.display === 'none';
+      p.style.display = open ? 'block' : 'none';
+      document.getElementById('lhMailList').style.display = open ? 'none' : '';   // 안내를 볼 때는 메일 목록을 접어 공간을 넓게
+      document.getElementById('lhFwdToggle').textContent = open ? '← 메일 목록' : '자동전달 설정방법';
     });
     document.querySelectorAll('#lhFwdHelp [data-copy]').forEach(b => b.addEventListener('click', () => {
       lhCopyText(document.getElementById(b.dataset.copy).textContent);
