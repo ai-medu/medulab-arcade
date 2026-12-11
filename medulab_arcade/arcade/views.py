@@ -633,17 +633,29 @@ def ai_favorites(request):
     return render(request, 'arcade/ai_favorites.html')
 
 
-LH_MS_DEFAULT, LH_MS_MAX = 100, 1000
+LH_COUNT_DEFAULTS = {'microsoft': 100, 'google': 49}
+LH_COUNT_KEYS = {'microsoft': 'lh_ms_count', 'google': 'lh_google_count'}
+LH_COUNT_MAX = 1000
+
+
+def _lh_count(platform):
+    """로그인 도우미에 보여 줄 계정 수 (관리자가 늘릴 수 있다)"""
+    from .models import SiteConfig
+    default = LH_COUNT_DEFAULTS[platform]
+    try:
+        n = int(SiteConfig.get_value(LH_COUNT_KEYS[platform], '') or default)
+    except (TypeError, ValueError):
+        n = default
+    return min(max(n or default, 1), LH_COUNT_MAX)
 
 
 def _lh_ms_count():
-    """로그인 도우미에 보여 줄 Microsoft 계정 수 (관리자가 늘릴 수 있다)"""
-    from .models import SiteConfig
-    try:
-        n = int(SiteConfig.get_value('lh_ms_count', '') or LH_MS_DEFAULT)
-    except (TypeError, ValueError):
-        n = LH_MS_DEFAULT
-    return min(max(n, 1), LH_MS_MAX)
+    return _lh_count('microsoft')
+
+
+def _lh_group_limit():
+    """강사별 그룹은 두 플랫폼이 함께 쓰므로 더 큰 계정 수까지 허용한다"""
+    return max(_lh_count('microsoft'), _lh_count('google'))
 
 
 def login_helper(request):
@@ -663,7 +675,8 @@ def login_helper(request):
         'links_json': links_json,
         'groups_json': groups_json,
         'services_json': services_json,
-        'ms_count': _lh_ms_count(),
+        'ms_count': _lh_count('microsoft'),
+        'google_count': _lh_count('google'),
         'ms_count_padded': f'{_lh_ms_count():04d}',
     })
 
@@ -702,7 +715,7 @@ def api_login_helper_groups_save(request):
         data = json.loads(request.body)
     except Exception:
         return JsonResponse({'ok': False, 'error': 'invalid json'}, status=400)
-    groups, error = _clean_lh_groups(data.get('groups', []), _lh_ms_count())
+    groups, error = _clean_lh_groups(data.get('groups', []), _lh_group_limit())
     if groups is None:
         return JsonResponse({'ok': False, 'error': error}, status=400)
     SiteConfig.set_value('lh_groups', json.dumps(groups, ensure_ascii=False))
@@ -729,24 +742,29 @@ LH_SERVICES = ('copilot', 'gpt', 'gemini', 'claude')
 
 @require_POST
 def api_login_helper_count_save(request):
-    """관리자만: 로그인 도우미에 보여 줄 Microsoft 계정 수를 바꾼다."""
+    """관리자만: 로그인 도우미에 보여 줄 Microsoft/Google 계정 수를 바꾼다."""
     from .models import SiteConfig
     if not request.user.is_staff:
         return JsonResponse({'ok': False, 'error': '권한 없음'}, status=403)
     try:
-        count = int(json.loads(request.body).get('count'))
+        data = json.loads(request.body)
+        platform = str(data.get('platform') or 'microsoft')
+        count = int(data.get('count'))
     except (json.JSONDecodeError, ValueError, TypeError, AttributeError):
         return JsonResponse({'ok': False, 'error': '숫자로 적어 주세요.'}, status=400)
-    if not 1 <= count <= LH_MS_MAX:
-        return JsonResponse({'ok': False, 'error': f'1~{LH_MS_MAX} 사이로 적어 주세요.'}, status=400)
+    if platform not in LH_COUNT_DEFAULTS:
+        return JsonResponse({'ok': False, 'error': '잘못된 요청'}, status=400)
+    if not 1 <= count <= LH_COUNT_MAX:
+        return JsonResponse({'ok': False, 'error': f'1~{LH_COUNT_MAX} 사이로 적어 주세요.'}, status=400)
     try:
         groups = json.loads(SiteConfig.get_value('lh_groups', '[]') or '[]')
     except ValueError:
         groups = []
+    other = 'google' if platform == 'microsoft' else 'microsoft'
     last = max([g.get('end', 0) for g in groups] or [0])
-    if count < last:
+    if max(count, _lh_count(other)) < last:
         return JsonResponse({'ok': False, 'error': f'강사별 그룹이 {last}번까지 잡혀 있어요. 그룹을 먼저 줄여 주세요.'}, status=400)
-    SiteConfig.set_value('lh_ms_count', str(count))
+    SiteConfig.set_value(LH_COUNT_KEYS[platform], str(count))
     return JsonResponse({'ok': True, 'count': count})
 
 
@@ -762,7 +780,7 @@ def api_login_helper_services_save(request):
         service, on = str(data.get('service', '')), bool(data.get('on'))
     except (json.JSONDecodeError, ValueError, TypeError):
         return JsonResponse({'ok': False, 'error': '잘못된 요청'}, status=400)
-    limit = {'microsoft': _lh_ms_count(), 'google': 49}.get(platform)
+    limit = {'microsoft': _lh_count('microsoft'), 'google': _lh_count('google')}.get(platform)
     if not limit or not 1 <= num <= limit or service not in LH_SERVICES:
         return JsonResponse({'ok': False, 'error': '잘못된 요청'}, status=400)
     try:

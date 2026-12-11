@@ -117,20 +117,39 @@
   @keyframes lhPulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.12);} }
 
   /* ── 강사별 그룹 ── */
-  async function lhChangeCount() {
-    const cur = LH_RANGES.microsoft;
-    const v = prompt('Microsoft 계정을 몇 번까지 보여 줄까요?\n(Microsoft 365에서 계정을 먼저 만든 뒤 늘려 주세요. 현재 ' + cur + '개)', cur);
-    if (v === null) return;
-    const n = parseInt(v, 10);
-    if (!n || n < 1) { alert('숫자로 적어 주세요.'); return; }
+  const LH_COUNT_URL = "{% url 'api_login_helper_count_save' %}";
+  let lhCountPlatform = 'microsoft';
+  function lhOpenCount() {
+    lhCountPlatform = lhPlatform;
+    const name = lhCountPlatform === 'google' ? 'Google' : 'Microsoft';
+    const where = lhCountPlatform === 'google' ? 'Google 관리 콘솔(admin.google.com)' : 'Microsoft 365 관리 센터(admin.microsoft.com)';
+    document.getElementById('lhCountTitle').textContent = '➕ ' + name + ' 계정 수 설정';
+    document.getElementById('lhCountNote').innerHTML = '현재 <b>' + LH_RANGES[lhCountPlatform] + '개</b>가 보여요. 늘리기 전에 ' + where + '에서 계정을 먼저 만들어 주세요.';
+    document.getElementById('lhCountInput').value = LH_RANGES[lhCountPlatform];
+    document.getElementById('lhCountErr').style.display = 'none';
+    document.getElementById('lhCountOverlay').classList.remove('hidden');
+    document.getElementById('lhCountInput').focus();
+  }
+  async function lhSaveCount() {
+    const err = document.getElementById('lhCountErr');
+    const n = parseInt(document.getElementById('lhCountInput').value, 10);
+    const fail = msg => { err.textContent = msg; err.style.display = 'block'; };
+    if (!n || n < 1) { fail('숫자로 적어 주세요.'); return; }
     const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
     try {
-      const res = await fetch("{% url 'api_login_helper_count_save' %}", { method: 'POST', credentials: 'same-origin',
-        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: JSON.stringify({count: n}) });
+      const res = await fetch(LH_COUNT_URL, { method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: JSON.stringify({platform: lhCountPlatform, count: n}) });
       const d = await res.json();
-      if (!d.ok) { alert(d.error || '저장하지 못했어요.'); return; }
+      if (!d.ok) { fail(d.error || '저장하지 못했어요.'); return; }
       location.reload();
-    } catch (e) { alert('저장하지 못했어요.'); }
+    } catch (e) { fail('저장하지 못했어요.'); }
+  }
+  if (LH_IS_ADMIN) {
+    const ci = document.getElementById('lhCountInput');
+    document.getElementById('lhCountCancelBtn').onclick = () => document.getElementById('lhCountOverlay').classList.add('hidden');
+    document.getElementById('lhCountSaveBtn').onclick = lhSaveCount;
+    ci.addEventListener('keydown', e => { if (e.key === 'Enter') lhSaveCount(); });
+    document.querySelectorAll('.lh-count-quick button').forEach(b => b.onclick = () => { ci.value = (parseInt(ci.value, 10) || 0) + parseInt(b.dataset.add, 10); });
   }
 
   .lh-groups { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:14px; }
@@ -247,6 +266,10 @@
     font-family:inherit;
   }
   .lh-unlock-field input:focus, .lh-unlock-field select:focus { border-color:#4285F4; }
+  .lh-count-note { margin:-6px 0 16px; font-size:13px; line-height:1.6; color:#4b5563; background:#f3f6fb; border-radius:10px; padding:10px 12px; }
+  .lh-count-quick { display:flex; gap:6px; margin-top:8px; }
+  .lh-count-quick button { flex:1; border:0; background:#eef1f7; color:#374151; border-radius:8px; padding:8px 0; font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+  .lh-count-quick button:hover { background:#dfe5f1; }
   .lh-unlock-err { font-size:12px; color:#ef4444; margin-top:4px; display:none; }
   .lh-unlock-btns { display:flex; gap:8px; margin-top:18px; }
   .lh-unlock-submit {
@@ -344,7 +367,7 @@
 
   <div class="lh-tabs">
     <button class="lh-tab active" data-platform="microsoft">Microsoft 계정 (1~{{ ms_count }})</button>
-    <button class="lh-tab" data-platform="google">Google 계정 (1~49)</button>
+    <button class="lh-tab" data-platform="google">Google 계정 (1~{{ google_count }})</button>
     <button class="lh-tab" data-platform="canva">이동사이트</button>
     {% if is_admin %}<button type="button" class="lh-mailbtn" id="lhMailBtn">📧 인증메일함</button>{% endif %}
   </div>
@@ -418,6 +441,28 @@
     </div>
   </div>
 </div>
+
+{% if is_admin %}<!-- ── 계정 수 설정 모달 ── -->
+<div class="lh-unlock-overlay hidden" id="lhCountOverlay">
+  <div class="lh-unlock-box">
+    <h3 id="lhCountTitle">➕ 계정 수 설정</h3>
+    <p class="lh-count-note" id="lhCountNote"></p>
+    <div class="lh-unlock-field">
+      <label for="lhCountInput">보여 줄 계정 수 (1번부터 몇 번까지)</label>
+      <input type="number" id="lhCountInput" min="1" max="1000" inputmode="numeric">
+      <div class="lh-count-quick">
+        <button type="button" data-add="10">+10</button>
+        <button type="button" data-add="50">+50</button>
+        <button type="button" data-add="100">+100</button>
+      </div>
+      <div class="lh-unlock-err" id="lhCountErr"></div>
+    </div>
+    <div class="lh-unlock-btns">
+      <button class="lh-unlock-cancel" id="lhCountCancelBtn" type="button">취소</button>
+      <button class="lh-unlock-submit" id="lhCountSaveBtn" type="button">저장</button>
+    </div>
+  </div>
+</div>{% endif %}
 
 <!-- ── 잠금하기 확인 모달 (관리자: 비밀번호 없음 / 일반: 비밀번호 필요) ── -->
 <div class="lh-unlock-overlay hidden" id="lhLockConfirmOverlay">
@@ -678,7 +723,7 @@
 
   /* ── 도구 기능 (잠금 해제 시만 동작) ── */
   const LH_DOMAINS    = { google: 'medu.p-e.kr', microsoft: 'steam-making.com' };
-  const LH_RANGES     = { google: 49, microsoft: {{ ms_count }} };
+  const LH_RANGES     = { google: {{ google_count }}, microsoft: {{ ms_count }} };
   const LH_PASSWORD   = 'md12345*';
   const LH_LOGIN_URLS = {
     google:    'https://accounts.google.com/signin/v2/identifier?hl=ko',
@@ -822,13 +867,13 @@
       };
       bar.appendChild(chip);
     };
-    if (LH_IS_ADMIN && lhPlatform === 'microsoft') {
+    if (LH_IS_ADMIN && (lhPlatform === 'microsoft' || lhPlatform === 'google')) {
       const cnt = document.createElement('button');
       cnt.type = 'button';
       cnt.className = 'lh-group-edit';
       cnt.textContent = '➕ 계정 수';
-      cnt.title = 'Microsoft 계정 수 바꾸기 (현재 ' + LH_RANGES.microsoft + '개)';
-      cnt.onclick = lhChangeCount;
+      cnt.title = '계정 수 바꾸기 (현재 ' + LH_RANGES[lhPlatform] + '개)';
+      cnt.onclick = lhOpenCount;
       bar.appendChild(cnt);
     }
     if (LH_GROUPS.length) add('전체', '', -1);
@@ -846,7 +891,7 @@
   function lhGroupRow(g) {
     const row = document.createElement('div');
     row.className = 'lh-group-row';
-    const mx = LH_RANGES.microsoft;
+    const mx = Math.max(LH_RANGES.microsoft, LH_RANGES.google);
     row.innerHTML = '<input class="g-name" maxlength="20" placeholder="강사 이름"><input class="g-start" type="number" min="1" max="' + mx + '" placeholder="시작"><span style="text-align:center">~</span><input class="g-end" type="number" min="1" max="' + mx + '" placeholder="끝"><button type="button" title="삭제">✕</button>';
     row.querySelector('.g-name').value = g.name || '';
     row.querySelector('.g-start').value = g.start || '';
