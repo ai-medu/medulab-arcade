@@ -57,3 +57,17 @@ def notification_read(request, pk=None):
         qs = qs.filter(pk=pk)
     qs.update(is_read=True)
     return JsonResponse({'ok': True, 'unread': AdminNotification.objects.filter(is_read=False).count()})
+
+
+@login_required
+@user_passes_test(_staff)
+def notification_all(request):
+    """알림 전체보기 페이지 (50개씩)"""
+    from django.core.paginator import Paginator
+    from django.shortcuts import render
+
+    page = Paginator(AdminNotification.objects.all(), 50).get_page(request.GET.get('page'))
+    return render(request, 'arcade/admin_notifications.html', {
+        'page': page, 'rows': [_row(n) for n in page.object_list],
+        'unread': AdminNotification.objects.filter(is_read=False).count(),
+    })

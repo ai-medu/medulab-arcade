@@ -1028,7 +1028,10 @@
                         <div class="dropdown-content" id="bellPanel" style="right:0; left:auto; width:340px; max-width:92vw; padding:0; max-height:70vh; overflow-y:auto;">
                             <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; border-bottom:1px solid var(--border); position:sticky; top:0; background:inherit;">
                                 <strong style="font-size:14px;">🔔 알림</strong>
-                                <button type="button" id="bellReadAll" style="border:none; background:none; color:#60a5fa; font-size:12.5px; cursor:pointer;">모두 읽음</button>
+                                <span style="display:flex; gap:12px; align-items:center;">
+                                    <a href="{% url 'admin_notification_all' %}" style="color:#60a5fa; font-size:12.5px; text-decoration:none; font-weight:700;">전체보기</a>
+                                    <button type="button" id="bellReadAll" style="border:none; background:none; color:#60a5fa; font-size:12.5px; cursor:pointer;">모두 읽음</button>
+                                </span>
                             </div>
                             <div id="bellList"><div style="padding:22px; text-align:center; color:var(--text-muted); font-size:13px;">불러오는 중…</div></div>
                         </div>

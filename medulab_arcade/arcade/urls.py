@@ -8,6 +8,7 @@ urlpatterns = [
     path('', views.home, name='home'),
     path('works/', views.works_gallery, name='works_gallery'),
     path('admin-services/notifications/', admin_notify.notification_list, name='admin_notification_list'),
+    path('admin-services/notifications/all/', admin_notify.notification_all, name='admin_notification_all'),
     path('admin-services/notifications/read/', admin_notify.notification_read, name='admin_notification_read_all'),
     path('admin-services/notifications/<int:pk>/read/', admin_notify.notification_read, name='admin_notification_read'),
     path('admin-services/messages/', admin_messages.message_list, name='admin_message_list'),

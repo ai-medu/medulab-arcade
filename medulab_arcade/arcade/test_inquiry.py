@@ -442,3 +442,20 @@ class LessonShortcutTests(TestCase):
         self.assertContains(self.boss.get(reverse('lesson_shortcut_admin') + '?edit=%d' % item.pk), 'value="/special/"')
         self.boss.post(reverse('lesson_shortcut_delete', args=[item.pk]))
         self.assertFalse(LessonShortcut.objects.exists())
+
+
+class NotificationAllPageTests(TestCase):
+    def test_staff_sees_all_notifications_page_and_link_in_bell(self):
+        from django.contrib.auth.models import User
+
+        from .models import AdminNotification
+        AdminNotification.objects.create(kind='x', title='새 회원가입 — 홍길동', body='학생회원')
+        boss = Client()
+        boss.force_login(User.objects.create_user('b', password='x', is_staff=True))
+        page = boss.get(reverse('admin_notification_all'))
+        self.assertContains(page, '새 회원가입 — 홍길동')
+        self.assertContains(boss.get(reverse('home')), reverse('admin_notification_all'))
+        self.assertEqual(Client().get(reverse('admin_notification_all')).status_code, 302)
+        stranger = Client()
+        stranger.force_login(User.objects.create_user('s', password='x'))
+        self.assertEqual(stranger.get(reverse('admin_notification_all')).status_code, 302)

@@ -1,0 +1,71 @@
+{% extends 'arcade/base.html' %}
+
+{% block title %}알림 전체보기 - 메듀랩 관리 서비스{% endblock %}
+
+{% block extra_css %}
+<style>
+  .nt-wrap { max-width:820px; margin:0 auto; padding:28px 18px 60px; }
+  .nt-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .nt-head h1 { margin:0; font-size:24px; }
+  .nt-head small { color:var(--text-muted); font-weight:600; margin-left:8px; }
+  .nt-btn { border:0; background:rgba(96,165,250,.15); color:#3b82f6; border-radius:10px; padding:9px 16px; font:inherit; font-size:13.5px; font-weight:800; cursor:pointer; }
+  .nt-list { border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+  .nt-item { display:block; padding:14px 18px; border-bottom:1px solid var(--border); text-decoration:none; color:inherit; }
+  .nt-item:last-child { border-bottom:0; }
+  .nt-item.unread { background:rgba(96,165,250,.09); }
+  .nt-item.read { opacity:.6; }
+  .nt-item:hover { background:rgba(96,165,250,.16); }
+  .nt-title { font-weight:800; font-size:15px; line-height:1.4; }
+  .nt-item.read .nt-title { font-weight:600; }
+  .nt-body { font-size:13.5px; color:var(--text-muted); margin-top:3px; line-height:1.45; }
+  .nt-at { font-size:12px; color:var(--text-muted); margin-top:5px; }
+  .nt-empty { padding:50px; text-align:center; color:var(--text-muted); }
+  .nt-pager { display:flex; justify-content:center; gap:10px; align-items:center; margin-top:18px; font-weight:700; }
+  .nt-pager a { color:#3b82f6; text-decoration:none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="nt-wrap">
+    <div class="nt-head">
+        <h1>🔔 알림 전체보기<small>안 읽은 알림 {{ unread }}개</small></h1>
+        <button type="button" class="nt-btn" id="ntReadAll">모두 읽음</button>
+    </div>
+    <div class="nt-list">
+        {% for n in rows %}
+        <a href="{{ n.url|default:'#' }}" class="nt-item {% if n.read %}read{% else %}unread{% endif %}" data-id="{{ n.id }}" data-url="{{ n.url }}">
+            <div class="nt-title">{{ n.title }}</div>
+            {% if n.body %}<div class="nt-body">{{ n.body }}</div>{% endif %}
+            <div class="nt-at">{{ n.at }}</div>
+        </a>
+        {% empty %}
+        <div class="nt-empty">알림이 없어요.</div>
+        {% endfor %}
+    </div>
+    {% if page.has_other_pages %}
+    <div class="nt-pager">
+        {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← 이전</a>{% endif %}
+        <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a href="?page={{ page.next_page_number }}">다음 →</a>{% endif %}
+    </div>
+    {% endif %}
+</div>
+<script>
+(function () {
+    var csrf = function () { var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : '{{ csrf_token }}'; };
+    var post = function (url) { return fetch(url, {method: 'POST', headers: {'X-CSRFToken': csrf()}, credentials: 'same-origin'}); };
+    document.getElementById('ntReadAll').addEventListener('click', function () {
+        post("{% url 'admin_notification_read_all' %}").then(function () { location.reload(); });
+    });
+    document.querySelectorAll('.nt-item').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            e.preventDefault();
+            var url = a.dataset.url;
+            post("{% url 'admin_notification_read' 0 %}".replace('/0/', '/' + a.dataset.id + '/')).then(function () {
+                if (url) location.href = url; else location.reload();
+            });
+        });
+    });
+})();
+</script>
+{% endblock %}
