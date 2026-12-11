@@ -10,7 +10,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .inquiry import QUESTION_CHECKS, RP_AI_FIELDS, RP_METHODS, RP_VERIFY
+from .inquiry import QUESTION_CHECKS, RP_AI_FIELDS, RP_METHODS
 from .models import InquiryCourse, InquiryExternalTeacher, InquiryImage, InquiryStudent
 
 MEDIA = tempfile.mkdtemp(prefix='inquiry-test-')
@@ -428,5 +428,5 @@ class InquiryTest(TestCase):
         page = client.get(reverse('subject_inquiry'))
         self.assertContains(res, f'☑ {QUESTION_CHECKS[0]}')
         self.assertContains(res, f'☐ {QUESTION_CHECKS[1]}')
-        for label in RP_METHODS + RP_VERIFY + QUESTION_CHECKS + [label for _, label in RP_AI_FIELDS]:
+        for label in RP_METHODS + QUESTION_CHECKS + [label for _, label in RP_AI_FIELDS]:
             self.assertContains(page, f"'{label}'")

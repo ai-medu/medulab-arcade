@@ -24,6 +24,11 @@
   .sl-frame img { width:100%; height:100%; object-fit:contain; }
   .sl-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .sl-actions .tp-clear-btn { padding:5px 10px; font-size:12px; }
+  .rp-paste { border:2px dashed #B9AEF5; border-radius:14px; background:#FBFAFF; padding:14px 16px; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; font-size:13.5px; color:#5b5578; outline:none; }
+  .rp-paste:focus { border-color:var(--c2); background:#F3F0FF; }
+  .rp-paste b { color:#4B2E9A; font-size:14.5px; }
+  .rp-file-link { font-size:12.5px; font-weight:700; color:var(--c2); cursor:pointer; }
+  .rp-file-link input { font-size:12px; margin-left:6px; }
   .rp-thumbs { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
   .rp-thumbs figure { margin:0; text-align:center; }
   .rp-thumbs img { width:130px; height:100px; object-fit:cover; border-radius:10px; border:1px solid #E8E4FF; display:block; margin-bottom:4px; }
@@ -95,38 +100,21 @@
     <div class="tp-step-sub">탐구내용</div>
     <textarea id="rpContent" class="tp-textarea" placeholder="찾은 자료, 관찰, 실험, 설문, 데이터 등을 바탕으로 알게 된 내용을 정리해 봅시다."></textarea>
 
-    <div class="tp-step-sub">자료분석</div>
-    <p class="tp-section-note" style="margin-top:0;">탐구에 사용한 자료 중 중요한 자료를 정리해 봅시다.</p>
-    <div class="rp-source"><span>자료 ①</span><textarea id="rpLearn1" class="tp-textarea tp-short" placeholder="알게 된 내용" aria-label="자료 1 알게 된 내용"></textarea><input type="text" id="rpFrom1" class="tp-input" placeholder="출처" aria-label="자료 1 출처"></div>
-    <div class="rp-source"><span>자료 ②</span><textarea id="rpLearn2" class="tp-textarea tp-short" placeholder="알게 된 내용" aria-label="자료 2 알게 된 내용"></textarea><input type="text" id="rpFrom2" class="tp-input" placeholder="출처" aria-label="자료 2 출처"></div>
-    <div class="rp-source"><span>자료 ③</span><textarea id="rpLearn3" class="tp-textarea tp-short" placeholder="알게 된 내용" aria-label="자료 3 알게 된 내용"></textarea><input type="text" id="rpFrom3" class="tp-input" placeholder="출처" aria-label="자료 3 출처"></div>
-    <div class="tp-field-label">자료를 찾을 때 확인한 것</div>
-    <div class="rp-checks column" id="rpVerify"></div>
-
     <div class="tp-step-sub">탐구결과</div>
-    <textarea id="rpResult" class="tp-textarea" placeholder="탐구한 내용을 표, 그래프, 사진, 그림, 개념도 등으로 표현해 봅시다."></textarea>
-    <div class="tp-field-label">사진·그래프 그림 넣기 (1장, {% if inquiry_student %}저장되고 선생님이 볼 수 있어요{% else %}내 컴퓨터에서만 사용돼요{% endif %})</div>
-    <input type="file" id="rpImages" accept="image/*" multiple>
+    <p class="tp-section-note" style="margin-top:0;">활동지 6번에서 찾은 '가장 흥미로웠던 점'이 들어와요. 사진·그래프·그림은 복사해서 아래에 붙여넣어 보세요.</p>
+    <textarea id="rpResult" class="tp-textarea" placeholder="활동지 6번에서 찾은 가장 흥미로웠던 점이 여기에 들어와요. 표, 그래프, 사진 등으로도 표현해 봅시다."></textarea>
+    <div class="tp-field-label">사진·그래프·그림 붙여넣기 (1장, {% if inquiry_student %}저장되고 선생님이 볼 수 있어요{% else %}내 컴퓨터에서만 사용돼요{% endif %})</div>
+    <div class="rp-paste" id="rpPasteZone" tabindex="0" role="button" aria-label="이미지 붙여넣기">
+      <b>📋 이미지를 복사한 뒤 여기를 누르고 Ctrl+V</b>
+      <span>탐구결과 칸이나 이 화면 어디서든 붙여넣을 수 있어요.</span>
+      <button type="button" class="tp-nav-btn" id="rpPasteBtn">복사한 이미지 붙여넣기</button>
+      <label class="rp-file-link">파일에서 고르기 <input type="file" id="rpImages" accept="image/*" multiple></label>
+    </div>
     <div class="rp-thumbs" id="rpThumbs"></div>
 
     <div class="tp-step-sub">결론 및 느낀점</div>
     <textarea id="rpConclusion" class="tp-textarea" placeholder="이번 탐구를 하기 전에는 몰랐지만 새롭게 알게 된 사실이나 생각을 적어봅시다."></textarea>
 
-    <div class="tp-step-sub">참고자료</div>
-    <p class="tp-section-note" style="margin-top:0;">탐구에 실제로 활용한 자료만 작성합니다.</p>
-    <div class="tp-field-label">책: 도서명 / 저자</div>
-    <input type="text" id="rpBook" class="tp-input">
-    <div class="tp-field-label">인터넷 자료: 자료명 / 기관</div>
-    <input type="text" id="rpWeb" class="tp-input">
-    <div class="tp-field-label">기타 자료</div>
-    <input type="text" id="rpOther" class="tp-input">
-
-    <div class="tp-step-sub">후속탐구</div>
-    <p class="tp-section-note" style="margin-top:0;">이번 탐구를 하면서 새롭게 생긴 궁금증을 적어봅시다.</p>
-    <div class="tp-field-label">새로운 질문 (Q.)</div>
-    <input type="text" id="rpNewQ" class="tp-input">
-    <div class="tp-field-label">다음 탐구에서 알아보고 싶은 것</div>
-    <textarea id="rpNext" class="tp-textarea tp-short"></textarea>
   </div>
 
   <div class="rp-actions">

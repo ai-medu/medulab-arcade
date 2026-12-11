@@ -40,19 +40,7 @@ const TP_EXAMPLE = {
   rpAiHelp: '두 번째 답변이 더 도움이 되었다. 바로 실험 계획에 쓸 수 있었기 때문이다.',
   rpAiCheck: '기포 수로 광합성 양을 알 수 있다는 내용은 교과서에서 다시 확인했다.',
   rpContent: '전등이 가까울수록 1분 동안 생기는 기포 수가 많았다. (예시 자료)',
-  rpLearn1: '빛의 세기는 광합성에 영향을 주는 요인 중 하나이다.',
-  rpFrom1: '과학 교과서',
-  rpLearn2: '거리별 1분 기포 수: 10cm 24개, 20cm 15개, 30cm 8개 (예시 값)',
-  rpFrom2: '직접 실험',
-  rpLearn3: '온도가 달라지면 결과가 달라질 수 있어 같게 해야 한다.',
-  rpFrom3: '생성형 AI 답변을 교과서로 확인',
-  rpResult: '거리 10cm: 24개 / 20cm: 15개 / 30cm: 8개 (예시 값)',
-  rpConclusion: '빛이 약해지면 기포 수가 줄었다. 조건을 같게 맞추는 것이 중요하다고 느꼈다.',
-  rpBook: '중학교 과학 2 / (예시 저자)',
-  rpWeb: '(예시) 식물의 광합성 / 과학관 누리집',
-  rpOther: '실험 기록표',
-  rpNewQ: '빛의 색이 달라지면 광합성 양도 달라질까',
-  rpNext: '빨간색, 초록색, 파란색 빛을 비교해 보고 싶다.'
+  rpConclusion: '빛이 약해지면 기포 수가 줄었다. 조건을 같게 맞추는 것이 중요하다고 느꼈다.'
 };
 const TP_EXAMPLE_SLIDES = {
   sl2_1: '전등 거리 정하기 → 기포 수 세기 → 3번 반복 → 평균 비교',
@@ -78,11 +66,11 @@ function tpApplyExamplePlaceholders() {
     sl1_0: '식물이 빛을 이용해 양분을 만든다고 배웠다.', sl1_1: T.tpCuriosity, sl1_2: T.tpReason, sl1_3: T.tpQuestion,
     sl2_0: '교과서 및 책 조사, 생성형 AI 활용, 관찰, 실험', sl2_1: TP_EXAMPLE_SLIDES.sl2_1,
     sl3_0: T.rpAiFirst, sl3_1: T.rpAiCraft, sl3_2: T.rpAiCompare, sl3_3: T.rpAiHelp, sl3_4: T.rpAiCheck,
-    sl4_0: T.rpContent, sl4_1: T.rpLearn2, sl4_2: T.tpFinalInterest1, sl4_3: T.tpFinalInterestWhy,
+    sl4_0: T.rpContent, sl4_1: T.tpFinalInterest1, sl4_2: T.tpFinalInterest1, sl4_3: T.tpFinalInterestWhy,
     sl4_4: T.tpFinalInterestUnder, sl4_5: TP_EXAMPLE_SLIDES.sl4_2,
     sl5_0: '거리별 기포 수를 막대그래프로 그린 사진', sl5_1: TP_EXAMPLE_SLIDES.sl5_1,
     sl6_0: TP_EXAMPLE_SLIDES.sl6_0, sl6_1: T.reflect1, sl6_2: TP_EXAMPLE_SLIDES.sl6_2,
-    sl6_3: T.rpNewQ, sl6_4: T.rpNext
+    sl6_3: T.tpFinalMore, sl6_4: T.reflect3
   };
   Object.entries({ ...T, ...extra }).forEach(([id, value]) => {
     const el = document.getElementById(id);
@@ -111,7 +99,7 @@ function tpFillExample() {
   if (typed && !confirm('지금 입력한 내용을 예시 내용으로 바꿀까요? 되돌릴 수 없어요.')) return;
 
   tpFields().forEach(el => { el.value = ''; el.classList.remove('rp-imported'); });
-  document.querySelectorAll('#rpMethods input, #rpVerify input, #tpQCheck input, #tpQCheck2 input').forEach(el => { el.checked = false; });
+  document.querySelectorAll('#rpMethods input, #tpQCheck input, #tpQCheck2 input').forEach(el => { el.checked = false; });
   const put = values => Object.entries(values).forEach(([id, value]) => { document.getElementById(id).value = value; });
 
   tpPickExampleUnit();
@@ -122,7 +110,7 @@ function tpFillExample() {
   document.querySelectorAll('#rpMethods input').forEach(el => {
     if (['교과서 및 책 조사', '생성형 AI 활용', '관찰', '실험'].includes(el.value)) el.checked = true;
   });
-  document.querySelectorAll('#rpVerify input, #tpQCheck input, #tpQCheck2 input').forEach(el => { el.checked = true; });
+  document.querySelectorAll('#tpQCheck input, #tpQCheck2 input').forEach(el => { el.checked = true; });
   tpQCheckNote();
   slImport();
   put(TP_EXAMPLE_SLIDES);

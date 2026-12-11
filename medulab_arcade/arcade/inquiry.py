@@ -605,8 +605,6 @@ SHEET_SECTIONS = [
 # 보고서의 선택 항목. 화면(_inquiry_report_js.html)의 목록과 같아야 한다.
 RP_METHODS = ['교과서 및 책 조사', '인터넷 자료 조사', '생성형 AI 활용', '관찰', '실험', '설문조사',
               '자료·데이터 분석', '사례 비교', '기타']
-RP_VERIFY = ['누가 만든 자료인지 확인했다.', '자료가 언제 만들어졌는지 확인했다.', '다른 자료와 내용을 비교했다.',
-             'AI가 알려준 정보도 다른 자료에서 확인했다.', '실제로 존재하는 출처인지 확인했다.']
 
 
 # 학생이 '내가 선택한 질문'을 스스로 점검하는 항목. 화면(_inquiry_report_js.html)의 TP_Q_CHECKS 와 같아야 한다.
@@ -644,9 +642,6 @@ def _report_sheet(data):
     return {
         'f': fields,
         'methods': [(f'rpMethods|{m}' in checks, m) for m in RP_METHODS],
-        'verify': [(f'rpVerify|{v}' in checks, v) for v in RP_VERIFY],
-        'sources': [(mark, fields.get(f'rpLearn{i}', ''), fields.get(f'rpFrom{i}', ''))
-                    for i, mark in enumerate('①②③', 1)],
         'ai': [(label, fields.get(key, '')) for key, label in RP_AI_FIELDS],
     }
 

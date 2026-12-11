@@ -63,19 +63,9 @@
           <tr><th>탐구방법</th><td>{% for on, label in report.methods %}{% if on %}☑{% else %}☐{% endif %} {{ label }}&emsp;{% endfor %}{% if report.f.rpMethodEtc %}: {{ report.f.rpMethodEtc }}{% endif %}</td></tr>
           <tr><th>생성형 AI<br>활용 과정</th><td>{% for label, value in report.ai %}<div>{{ label }}</div><div class="pre">{{ value }}</div>{% endfor %}</td></tr>
           <tr><th>탐구내용</th><td><div class="pre">{{ report.f.rpContent }}</div></td></tr>
-          <tr><th>자료분석</th><td>
-            <table><tbody>
-              <tr><th style="width:18%">자료</th><th style="width:54%">알게 된 내용</th><th style="width:28%">출처</th></tr>
-              {% for mark, learn, source in report.sources %}<tr><td>자료 {{ mark }}</td><td><div class="pre">{{ learn }}</div></td><td><div class="pre">{{ source }}</div></td></tr>{% endfor %}
-            </tbody></table>
-            <div>자료를 찾을 때 확인한 것</div>
-            {% for on, label in report.verify %}<div>{% if on %}☑{% else %}☐{% endif %} {{ label }}</div>{% endfor %}
-          </td></tr>
           <tr><th>탐구결과</th><td><div class="pre">{{ report.f.rpResult }}</div>
             {% for slot, url in results %}<a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" alt="탐구결과 그림 {{ slot }}"></a>{% endfor %}</td></tr>
           <tr><th>결론 및<br>느낀점</th><td><div class="pre">{{ report.f.rpConclusion }}</div></td></tr>
-          <tr><th>참고자료</th><td><div class="pre">• 책(도서명 / 저자): {{ report.f.rpBook }}</div><div class="pre">• 인터넷 자료(자료명 / 기관): {{ report.f.rpWeb }}</div><div class="pre">• 기타 자료: {{ report.f.rpOther }}</div></td></tr>
-          <tr><th>후속탐구</th><td><div>새로운 질문</div><div class="pre">Q. {{ report.f.rpNewQ }}</div><div>다음 탐구에서 알아보고 싶은 것</div><div class="pre">{{ report.f.rpNext }}</div></td></tr>
         </tbody></table>
       </div>
     </div>

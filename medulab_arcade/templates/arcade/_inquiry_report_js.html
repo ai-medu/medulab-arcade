@@ -1,7 +1,6 @@
 <script>
 // 첨부2(탐구보고서)·첨부3(발표자료 목차). 활동지 스크립트의 tpVal 등을 함께 쓴다.
 const RP_METHODS = ['교과서 및 책 조사', '인터넷 자료 조사', '생성형 AI 활용', '관찰', '실험', '설문조사', '자료·데이터 분석', '사례 비교', '기타'];
-const RP_VERIFY = ['누가 만든 자료인지 확인했다.', '자료가 언제 만들어졌는지 확인했다.', '다른 자료와 내용을 비교했다.', 'AI가 알려준 정보도 다른 자료에서 확인했다.', '실제로 존재하는 출처인지 확인했다.'];
 const SL_SLIDES = [
   ['나의 탐구주제', ['탐구주제', '이름', '관심 교과·단원']],
   ['왜 이 주제를 선택했을까?', ['수업에서 배운 내용', '궁금했던 점', '탐구동기', '핵심 탐구질문']],
@@ -144,18 +143,16 @@ function rpImport() {
   // 6번(수정한 질문의 답변)에서 고른 흥미로웠던 점을 탐구내용과 자료분석으로 가져온다
   const found = tpVal('tpFinalInterest1') || tpVal('tpInterest1');
   const foundWhy = tpVal('tpFinalInterestWhy') || tpVal('tpInterestWhy');
-  set('rpContent', [found, foundWhy && `(흥미로웠던 이유) ${foundWhy}`].filter(Boolean).join('\n'));
-  set('rpLearn1', found);
-  if (found) set('rpFrom1', '생성형 AI 답변 (다른 자료로 확인 필요)');
+  const compare = tpVal('tpFinalCompare');
+  set('rpResult', found);   // 탐구결과 = 6번에서 찾은 가장 흥미로웠던 점
+  set('rpContent', [compare && `(수업 내용과 비교) ${compare}`, foundWhy && `(흥미로웠던 이유) ${foundWhy}`].filter(Boolean).join('\n'));
   // 생성형 AI 활용 과정
   set('rpAiFirst', tpVal('tpStep1Question'));
   set('rpAiCraft', tpVal('tpMyTopic') || tpCraftText());
   set('rpAiCompare', tpVal('reflect4'));
   set('rpAiHelp', tpVal('reflect5'));
   set('rpAiCheck', tpVal('tpFinalTrust'));
-  set('rpNewQ', tpVal('tpFinalMore'));
   set('rpConclusion', tpVal('reflect1'));
-  set('rpNext', tpVal('reflect3'));
   const changedCount = tpApplyImport(pairs);
   // 활동지에서 AI를 썼다면 탐구방법에 '생성형 AI 활용'을 미리 표시 (아무것도 고르지 않았을 때만)
   const aiBox = [...document.querySelectorAll('#rpMethods input')].find(el => el.value === '생성형 AI 활용');
@@ -198,11 +195,11 @@ function rpRenderThumbs() {
   });
 }
 
-document.getElementById('rpImages').addEventListener('change', async e => {
-  const files = [...e.target.files].filter(f => f.type.startsWith('image/'));
+async function rpAddPhotos(list) {
+  const files = [...list].filter(f => f.type.startsWith('image/'));
+  if (!files.length) return;
   const room = Math.max(0, RP_MAX_IMAGES - rpPhotos.length);
-  if (files.length > room) tpShowToast(`그림은 ${RP_MAX_IMAGES}장까지 넣을 수 있어요.`);
-  e.target.value = '';
+  if (files.length > room) tpShowToast(room ? `그림은 ${RP_MAX_IMAGES}장까지 넣을 수 있어요.` : `그림은 ${RP_MAX_IMAGES}장까지예요. 넣은 그림의 '빼기'를 누른 뒤 다시 붙여넣어 주세요.`);
   for (const file of files.slice(0, room)) {
     const slot = [1, 2, 3, 4].find(n => !rpPhotos.some(p => p.slot === n));
     if (!slot) break;
@@ -211,7 +208,39 @@ document.getElementById('rpImages').addEventListener('change', async e => {
     rpPhotos.push({ slot, url });
     rpRenderThumbs();
   }
+}
+
+document.getElementById('rpImages').addEventListener('change', async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  await rpAddPhotos(files);
 });
+
+// 복사한 이미지를 Ctrl+V 로 붙여넣는다. 글을 붙여넣을 때는 그대로 둔다.
+document.addEventListener('paste', e => {
+  if (document.getElementById('viewReport').hidden) return;
+  const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (!files.length || (e.target.closest?.('textarea, input[type="text"]') && e.clipboardData.getData('text/plain'))) return;
+  e.preventDefault();
+  rpAddPhotos(files);
+});
+
+async function rpPasteFromClipboard() {
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type) {
+        rpAddPhotos([new File([await item.getType(type)], 'paste', { type })]);
+        return;
+      }
+    }
+    tpShowToast('복사한 이미지가 없어요. 이미지를 먼저 복사해 주세요.');
+  } catch (e) {   // 브라우저가 클립보드 읽기를 막으면 단축키로 안내
+    document.getElementById('rpPasteZone').focus();
+    tpShowToast('Ctrl+V를 눌러 붙여넣으세요.');
+  }
+}
+document.getElementById('rpPasteBtn').addEventListener('click', rpPasteFromClipboard);
 
 function rpEl(tag, text, parent) {
   const el = document.createElement(tag);
@@ -246,26 +275,12 @@ function rpBuildPrint() {
   row('생성형 AI\n활용 과정', RP_AI_FIELDS.map(([id, label]) => `${label}\n${tpVal(id)}`).join('\n\n'));
   row('탐구내용', tpVal('rpContent'));
 
-  const analysis = row('자료분석', '');
-  const inner = rpEl('tbody', '', rpEl('table', '', analysis));
-  const head = rpEl('tr', '', inner);
-  ['자료', '알게 된 내용', '출처'].forEach((t, i) => { rpEl('th', t, head).style.width = ['18%', '54%', '28%'][i]; });
-  ['①', '②', '③'].forEach((mark, i) => {
-    const tr = rpEl('tr', '', inner);
-    rpEl('td', `자료 ${mark}`, tr);
-    rpEl('td', tpVal(`rpLearn${i + 1}`), tr);
-    rpEl('td', tpVal(`rpFrom${i + 1}`), tr);
-  });
-  rpEl('div', `자료를 찾을 때 확인한 것\n${checks('rpVerify', RP_VERIFY, '\n')}`, analysis);
-
   const result = row('탐구결과', tpVal('rpResult'));
   if (rpPhotos.length) {
     const box = rpEl('div', '', result);
     rpPhotos.forEach(({ url }) => { rpEl('img', '', box).src = url; });
   }
   row('결론 및\n느낀점', tpVal('rpConclusion'));
-  row('참고자료', `• 책(도서명 / 저자): ${tpVal('rpBook')}\n• 인터넷 자료(자료명 / 기관): ${tpVal('rpWeb')}\n• 기타 자료: ${tpVal('rpOther')}`);
-  row('후속탐구', `새로운 질문\nQ. ${tpVal('rpNewQ')}\n다음 탐구에서 알아보고 싶은 것\n${tpVal('rpNext')}`);
   return root;
 }
 
@@ -643,10 +658,6 @@ function slImport() {
   const s = used ? rpSheetUnit() : { course: '', unit: '', concept: '' };
   const subject = tpVal('rpSubject') || s.course;
   const unit = tpVal('rpUnit') || s.unit;
-  const sources = [1, 2, 3]
-    .map(i => [tpVal(`rpLearn${i}`), tpVal(`rpFrom${i}`)])
-    .filter(([learn]) => learn)
-    .map(([learn, from]) => from ? `${learn} (출처: ${from})` : learn).join('\n');
   const changed = tpVal('tpQuestion2') && tpVal('tpMyTopic')
     ? `AI가 제안한 질문: ${tpVal('tpQuestion2')}\n내가 수정한 질문: ${tpVal('tpMyTopic')}` : '';
   const values = [
@@ -658,11 +669,11 @@ function slImport() {
       tpVal('rpAiCompare') || tpVal('reflect4'),
       tpVal('rpAiHelp') || tpVal('reflect5'),
       tpVal('rpAiCheck') || tpVal('tpFinalTrust') || changed],
-    [tpVal('rpContent'), sources,
+    [tpVal('rpContent'), tpVal('rpResult'),
       tpVal('tpFinalInterest1'),
       tpVal('tpFinalInterestWhy'), tpVal('tpFinalInterestUnder'), tpVal('tpFinalCompare')],
     [tpVal('rpResult'), ''],
-    ['', tpVal('rpConclusion') || tpVal('reflect1'), '', tpVal('rpNewQ') || tpVal('tpFinalMore'), tpVal('rpNext') || tpVal('reflect3')]
+    ['', tpVal('rpConclusion') || tpVal('reflect1'), '', tpVal('tpFinalMore'), tpVal('reflect3')]
   ];
   const pairs = [];
   values.forEach((fields, i) => fields.forEach((value, f) => pairs.push([document.getElementById(`sl${i}_${f}`), value])));
@@ -702,7 +713,6 @@ function tpQCheckNote(id) {
 });
 tpQCheckNote();
 rpBuildChecks('rpMethods', RP_METHODS);
-rpBuildChecks('rpVerify', RP_VERIFY);
 slBuild();
 slBuildGallery();
 slRenderDesign();
