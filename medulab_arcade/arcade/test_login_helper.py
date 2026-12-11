@@ -86,13 +86,13 @@ class LoginHelperCountTest(TestCase):
     def test_google_count_and_modal(self):
         page = Client().get(reverse('login_helper'))
         self.assertContains(page, 'google: 49')
-        self.assertNotContains(page, 'lhCountOverlay')          # 모달은 관리자에게만
+        self.assertNotContains(page, 'id="lhCountOverlay"')          # 모달은 관리자에게만
         ok = self.boss.post(self.url, json.dumps({'platform': 'google', 'count': 80}), content_type='application/json')
         self.assertEqual(ok.status_code, 200)
         page = self.boss.get(reverse('login_helper'))
         self.assertContains(page, 'google: 80')
         self.assertContains(page, 'Google 계정 (1~80)')
-        self.assertContains(page, 'lhCountOverlay')
+        self.assertContains(page, 'id="lhCountOverlay"')
         self.assertEqual(self.post(self.boss, 150).status_code, 200)      # platform 생략 = microsoft
         self.assertContains(self.boss.get(reverse('login_helper')), 'microsoft: 150')
         bad = self.boss.post(self.url, json.dumps({'platform': 'canva', 'count': 5}), content_type='application/json')
