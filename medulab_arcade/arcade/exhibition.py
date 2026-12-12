@@ -1,0 +1,130 @@
+"""메듀랩 3D 전시관: 수상·자격 액자 + 소원·응원 벽 + 회원 캐릭터."""
+import json
+import re
+from datetime import timedelta
+
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from .models import Award, Certification, ExhibitionAvatar, WishMessage
+
+HATS = ['none', 'cap', 'crown', 'wizard', 'headband']
+FACES = ['😀', '😎', '🤩', '🥳', '🤖', '😺', '🐶', '🦊']
+NOTE_COLORS = ['#fde68a', '#fecaca', '#bbf7d0', '#bfdbfe', '#ddd6fe', '#fbcfe8']
+HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
+WISH_LIMIT = 40          # 벽에 붙여 보여 줄 최근 쪽지 수
+WISH_PER_DAY = 10
+WISH_GAP_SECONDS = 20
+
+
+def _default_nickname(user):
+    name = (user.get_full_name() or user.first_name or user.username or '친구').strip()
+    return name[:12] or '친구'
+
+
+def _avatar_dict(av):
+    return {'nickname': av.nickname, 'color': av.body_color, 'hat': av.hat, 'face': av.face}
+
+
+def _wish_dict(w):
+    return {'id': w.pk, 'nick': w.nickname, 'text': w.text, 'color': w.color,
+            'date': timezone.localtime(w.created_at).strftime('%Y.%m.%d')}
+
+
+def _json_body(request):
+    try:
+        return json.loads(request.body.decode('utf-8') or '{}')
+    except ValueError:
+        return {}
+
+
+def exhibition(request):
+    awards = list(Award.objects.select_related('competition_type').order_by('-date_awarded', '-created_at'))
+    certs = list(Certification.objects.order_by('-date_acquired', '-created_at'))
+    wishes = list(WishMessage.objects.filter(is_visible=True)[:WISH_LIMIT])
+    avatar = None
+    if request.user.is_authenticated:
+        av = ExhibitionAvatar.objects.filter(user=request.user).first()
+        avatar = _avatar_dict(av) if av else {'nickname': _default_nickname(request.user), 'color': '#6D4BE0',
+                                              'hat': 'none', 'face': '😀', 'new': True}
+    data = {
+        'awards': [{
+            'title': a.title or a.competition_name,
+            'sub': f'{a.masked_name} · {a.award_name} · {a.date_awarded:%Y.%m.%d}',
+            'img': a.thumbnail.url if a.thumbnail else '',
+            'url': reverse('board_awards_detail', args=[a.pk]),
+        } for a in awards],
+        'certs': [{
+            'title': c.title or c.cert_name,
+            'sub': ' · '.join(x for x in [c.masked_name, c.grade, f'{c.date_acquired:%Y.%m.%d}'] if x),
+            'img': c.thumbnail.url if c.thumbnail else '',
+            'url': reverse('board_cert_detail', args=[c.pk]),
+        } for c in certs],
+        'wishes': [_wish_dict(w) for w in wishes],
+        'avatar': avatar,
+        'member': request.user.is_authenticated,
+        'staff': request.user.is_staff,
+        'options': {'hats': HATS, 'faces': FACES, 'noteColors': NOTE_COLORS},
+        'urls': {'wish': reverse('exhibition_wish'), 'avatar': reverse('exhibition_avatar'),
+                 'hide': '/exhibition/wish/0/hide/', 'login': '/accounts/login/?next=/exhibition/'},
+    }
+    return render(request, 'arcade/exhibition.html', {
+        'gallery_data': data, 'award_count': len(awards), 'cert_count': len(certs),
+    })
+
+
+@require_POST
+def avatar_save(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'ok': False, 'error': '로그인한 회원만 캐릭터를 만들 수 있어요.'}, status=403)
+    body = _json_body(request)
+    nick = ' '.join(str(body.get('nickname', '')).split())[:12]
+    color = str(body.get('color', ''))
+    hat = str(body.get('hat', 'none'))
+    face = str(body.get('face', '😀'))
+    if not nick:
+        return JsonResponse({'ok': False, 'error': '별명을 적어 주세요.'}, status=400)
+    if not HEX.match(color) or hat not in HATS or face not in FACES:
+        return JsonResponse({'ok': False, 'error': '고른 값이 올바르지 않아요.'}, status=400)
+    av, _ = ExhibitionAvatar.objects.update_or_create(
+        user=request.user, defaults={'nickname': nick, 'body_color': color, 'hat': hat, 'face': face})
+    return JsonResponse({'ok': True, 'avatar': _avatar_dict(av)})
+
+
+@require_POST
+def wish_post(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'ok': False, 'error': '로그인한 회원만 쪽지를 붙일 수 있어요.'}, status=403)
+    body = _json_body(request)
+    text = ' '.join(str(body.get('text', '')).split())[:60]
+    color = str(body.get('color', NOTE_COLORS[0]))
+    if len(text) < 2:
+        return JsonResponse({'ok': False, 'error': '두 글자 이상 적어 주세요.'}, status=400)
+    if color not in NOTE_COLORS:
+        color = NOTE_COLORS[0]
+    now = timezone.now()
+    mine = WishMessage.objects.filter(user=request.user)
+    last = mine.first()
+    if last and (now - last.created_at).total_seconds() < WISH_GAP_SECONDS:
+        return JsonResponse({'ok': False, 'error': '조금 뒤에 다시 붙여 주세요. (20초에 한 장)'}, status=429)
+    if mine.filter(created_at__gte=now - timedelta(days=1)).count() >= WISH_PER_DAY:
+        return JsonResponse({'ok': False, 'error': '오늘은 쪽지를 모두 붙였어요. 내일 또 만나요!'}, status=429)
+    av = ExhibitionAvatar.objects.filter(user=request.user).first()
+    nick = av.nickname if av else _default_nickname(request.user)
+    w = WishMessage.objects.create(user=request.user, nickname=nick, text=text, color=color)
+    return JsonResponse({'ok': True, 'wish': _wish_dict(w)})
+
+
+@login_required
+@require_POST
+def wish_hide(request, pk):
+    if not request.user.is_staff:
+        return JsonResponse({'ok': False}, status=403)
+    w = get_object_or_404(WishMessage, pk=pk)
+    w.is_visible = False
+    w.save(update_fields=['is_visible'])
+    return JsonResponse({'ok': True})

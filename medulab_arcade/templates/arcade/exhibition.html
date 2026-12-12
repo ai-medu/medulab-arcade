@@ -1,174 +1,541 @@
 {% extends 'arcade/base.html' %}
+{% load static %}
 {% block title %}메듀랩 전시관{% endblock %}
 
 {% block content %}
 <style>
-  .gl-wrap { max-width:1100px; margin:24px auto 60px; padding:0 16px; }
-  .gl-head { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
-  .gl-head h1 { margin:0; font-size:26px; font-weight:900; }
-  .gl-head p { margin:4px 0 0; color:var(--text-muted); font-size:14px; }
-  .gl-stage { position:relative; height:480px; overflow:hidden; border-radius:22px; background:#1b1530; box-shadow:0 14px 40px rgba(40,20,90,.35); user-select:none; touch-action:pan-y; }
-  .gl-world { position:absolute; left:0; top:0; height:100%; will-change:transform; }
-  .gl-wall { position:absolute; left:0; right:0; top:0; bottom:110px; background:linear-gradient(#2a2147,#3a2d63); }
-  .gl-wall::after { content:""; position:absolute; left:0; right:0; bottom:0; height:10px; background:#c9a45c; }
-  .gl-floor { position:absolute; left:0; right:0; bottom:0; height:110px; background:repeating-linear-gradient(90deg,#8a6a45 0 120px,#7c5e3c 120px 240px); }
-  .gl-lamp { position:absolute; top:0; width:140px; height:100%; background:radial-gradient(ellipse at 50% 0, rgba(255,230,160,.30), transparent 62%); pointer-events:none; }
-  .gl-sign { position:absolute; top:26px; font-size:26px; font-weight:900; color:#ffd77a; white-space:nowrap; text-shadow:0 2px 10px rgba(0,0,0,.5); }
-  .gl-sign small { display:block; font-size:13px; font-weight:700; color:#cbb8ff; margin-top:2px; }
-  .gl-frame { position:absolute; top:84px; width:190px; cursor:pointer; text-align:center; transition:transform .15s; }
-  .gl-frame .pic { height:190px; background:#fff; border:9px solid #c9a45c; border-radius:4px; box-shadow:0 8px 18px rgba(0,0,0,.45), inset 0 0 0 2px #7a5c1e; display:flex; align-items:center; justify-content:center; overflow:hidden; }
-  .gl-frame .pic img { width:100%; height:100%; object-fit:contain; display:block; }
-  .gl-frame .pic span { font-size:56px; }
-  .gl-frame .cap { margin-top:8px; font-size:12.5px; line-height:1.35; color:#e9e2ff; font-weight:700; }
-  .gl-frame .cap em { display:block; font-style:normal; color:#ffd77a; font-weight:900; }
-  .gl-frame.near { transform:translateY(-6px) scale(1.04); }
-  .gl-frame.near .pic { border-color:#ffe08a; box-shadow:0 0 0 3px rgba(255,224,138,.5), 0 12px 24px rgba(0,0,0,.5); }
-  .gl-door { position:absolute; bottom:110px; width:110px; height:230px; background:#5a3b2a; border:8px solid #c9a45c; border-bottom:0; border-radius:60px 60px 0 0; }
-  .gl-door::after { content:"🚪"; position:absolute; top:-34px; left:50%; transform:translateX(-50%); font-size:26px; }
-  .gl-me { position:absolute; bottom:26px; width:64px; text-align:center; font-size:52px; line-height:1; filter:drop-shadow(0 8px 6px rgba(0,0,0,.45)); transition:transform .1s; }
-  .gl-me.flip { transform:scaleX(-1); }
-  .gl-me.walk { animation:glBob .35s infinite alternate; }
-  @keyframes glBob { from { margin-bottom:0; } to { margin-bottom:8px; } }
-  .gl-hint { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); background:rgba(0,0,0,.55); color:#fff; padding:6px 14px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; pointer-events:none; }
-  .gl-pad { display:flex; justify-content:center; gap:14px; margin-top:14px; }
-  .gl-pad button { width:84px; height:52px; border:0; border-radius:14px; font-size:24px; font-weight:900; cursor:pointer; background:#6D4BE0; color:#fff; box-shadow:0 4px 0 #4a31a8; }
-  .gl-pad button:active { transform:translateY(3px); box-shadow:0 1px 0 #4a31a8; }
-  .gl-modal { position:fixed; inset:0; background:rgba(10,6,25,.82); display:none; align-items:center; justify-content:center; z-index:9999; padding:20px; }
-  .gl-modal.show { display:flex; }
-  .gl-card { background:#fff; color:#1f1b3d; border-radius:20px; max-width:620px; width:100%; max-height:92vh; overflow:auto; padding:18px; }
-  .gl-card img { width:100%; border-radius:10px; display:block; }
-  .gl-card h3 { margin:14px 0 4px; font-size:18px; }
-  .gl-card p { margin:0 0 12px; color:#6b6790; font-size:14px; }
-  .gl-card .row { display:flex; gap:8px; }
-  .gl-card a, .gl-card button { flex:1; text-align:center; padding:11px; border-radius:12px; font-weight:800; font-size:14px; border:0; cursor:pointer; text-decoration:none; }
-  .gl-card a { background:#6D4BE0; color:#fff; } .gl-card button { background:#eee9ff; color:#4a31a8; }
+  .ex-wrap { max-width:1200px; margin:18px auto 50px; padding:0 14px; }
+  .ex-head { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .ex-head h1 { margin:0; font-size:26px; font-weight:900; }
+  .ex-head p { margin:4px 0 0; color:var(--text-muted); font-size:14px; }
+  .ex-stage { position:relative; height:min(76vh,700px); min-height:420px; border-radius:20px; overflow:hidden; background:#120d24; box-shadow:0 14px 40px rgba(40,20,90,.35); touch-action:none; user-select:none; -webkit-user-select:none; }
+  .ex-stage canvas { display:block; width:100%; height:100%; cursor:grab; }
+  .ex-stage:fullscreen { height:100vh; border-radius:0; }
+  .ex-bar { position:absolute; left:12px; top:12px; display:flex; flex-wrap:wrap; gap:6px; max-width:calc(100% - 24px); }
+  .ex-bar button { border:0; background:rgba(20,12,45,.72); color:#fff; font:inherit; font-size:13px; font-weight:800; padding:8px 12px; border-radius:999px; cursor:pointer; backdrop-filter:blur(4px); }
+  .ex-bar button:hover { background:#6D4BE0; }
+  .ex-bar button.main { background:#6D4BE0; }
+  .ex-help { position:absolute; right:12px; top:12px; background:rgba(20,12,45,.72); color:#e9e2ff; font-size:12px; line-height:1.5; padding:8px 12px; border-radius:12px; max-width:230px; pointer-events:none; }
+  .ex-prompt { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); background:rgba(0,0,0,.65); color:#fff; padding:8px 16px; border-radius:999px; font-size:13.5px; font-weight:800; display:none; max-width:90%; text-align:center; pointer-events:none; }
+  .ex-stick { position:absolute; left:22px; bottom:22px; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.35); display:none; touch-action:none; }
+  .ex-stick i { position:absolute; left:40px; top:40px; width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,.7); }
+  .ex-toast { position:absolute; left:50%; top:64px; transform:translateX(-50%); background:#fff; color:#2a2147; font-weight:800; font-size:14px; padding:10px 18px; border-radius:14px; box-shadow:0 6px 20px rgba(0,0,0,.3); display:none; z-index:5; }
+  .ex-fail { display:none; padding:40px 20px; text-align:center; color:#fff; }
+  .ex-modal { position:fixed; inset:0; background:rgba(10,6,25,.82); display:none; align-items:center; justify-content:center; z-index:9999; padding:16px; }
+  .ex-modal.show { display:flex; }
+  .ex-card { background:#fff; color:#1f1b3d; border-radius:20px; max-width:640px; width:100%; max-height:92vh; overflow:auto; padding:18px; }
+  .ex-card img { width:100%; border-radius:10px; display:block; }
+  .ex-card h3 { margin:12px 0 4px; font-size:18px; }
+  .ex-card .sub { margin:0 0 12px; color:#6b6790; font-size:14px; }
+  .ex-card .row { display:flex; gap:8px; margin-top:10px; }
+  .ex-card .row a, .ex-card .row button { flex:1; text-align:center; padding:11px; border-radius:12px; font:inherit; font-weight:800; font-size:14px; border:0; cursor:pointer; text-decoration:none; background:#eee9ff; color:#4a31a8; }
+  .ex-card .row .go { background:#6D4BE0; color:#fff; }
+  .ex-card .row .danger { background:#fee2e2; color:#b91c1c; }
+  .ex-card label { display:block; font-size:13px; font-weight:800; margin:12px 0 6px; }
+  .ex-card input[type=text], .ex-card textarea { width:100%; box-sizing:border-box; padding:10px 12px; border:1.5px solid #d9d2f5; border-radius:10px; font:inherit; font-size:15px; }
+  .ex-card textarea { resize:none; height:84px; }
+  .ex-chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .ex-chips button { border:2px solid transparent; background:#f3f0ff; border-radius:10px; padding:6px 10px; font:inherit; font-size:15px; cursor:pointer; min-width:40px; }
+  .ex-chips button.on { border-color:#6D4BE0; background:#e7e0ff; font-weight:800; }
+  .ex-chips .sw { width:34px; height:34px; border-radius:50%; padding:0; min-width:0; border:3px solid #fff; box-shadow:0 0 0 1.5px #cfc7f0; }
+  .ex-chips .sw.on { box-shadow:0 0 0 3px #6D4BE0; }
+  .ex-note-big { border-radius:14px; padding:26px 20px; font-size:22px; font-weight:800; line-height:1.5; text-align:center; word-break:keep-all; }
 </style>
 
-<div class="gl-wrap">
-    <div class="gl-head">
+<div class="ex-wrap">
+    <div class="ex-head">
         <div>
             <h1>🏛️ 메듀랩 전시관</h1>
-            <p>로봇을 움직여 복도를 걸어 보세요. 액자에 가까이 가서 누르면 크게 볼 수 있어요. (시안)</p>
+            <p>키보드로 걸어 다니며 학생들의 수상·자격 액자를 구경하고, 소원·응원 벽에 쪽지를 붙여 보세요. (시안)</p>
         </div>
-        <div style="font-weight:800; font-size:14px;">🏆 수상 {{ awards|length }}개 · 🏅 자격 {{ certs|length }}개</div>
+        <div style="font-weight:800; font-size:14px;">🏆 수상 {{ award_count }}개 · 🏅 자격 {{ cert_count }}개</div>
     </div>
 
-    <div class="gl-stage" id="glStage" tabindex="0">
-        <div class="gl-world" id="glWorld">
-            <div class="gl-wall"></div><div class="gl-floor"></div>
-            <div id="glItems"></div>
-            <div class="gl-me" id="glMe">🤖</div>
+    <div class="ex-stage" id="exStage">
+        <div class="ex-fail" id="exFail">이 기기에서는 3D 화면을 열 수 없어요. 대신 <a href="{% url 'board_awards' %}" style="color:#ffd77a;">대회수상</a> · <a href="{% url 'board_cert' %}" style="color:#ffd77a;">자격취득</a> 게시판에서 볼 수 있어요.</div>
+        <div class="ex-bar" id="exBar">
+            <button type="button" class="main" data-go="wish">💌 소원 쓰기</button>
+            <button type="button" id="exAvatarBtn">🎨 내 캐릭터</button>
+            <button type="button" data-go="start">🚪 입구</button>
+            <button type="button" data-go="awards">🏆 수상관</button>
+            <button type="button" data-go="certs">🏅 자격관</button>
+            <button type="button" data-go="wall">💌 소원 벽</button>
+            <button type="button" id="exFull">⛶ 크게</button>
         </div>
-        <div class="gl-hint" id="glHint">← → 키 또는 아래 버튼으로 걸어 보세요</div>
-    </div>
-    <div class="gl-pad">
-        <button type="button" id="glLeft" aria-label="왼쪽으로">◀</button>
-        <button type="button" id="glOpen" aria-label="액자 보기" style="width:120px;font-size:15px;">🔍 보기</button>
-        <button type="button" id="glRight" aria-label="오른쪽으로">▶</button>
+        <div class="ex-help">
+            <b>이동</b> W A S D 또는 방향키<br><b>달리기</b> Shift<br><b>시점</b> 마우스(손가락)로 끌기 · 휠로 확대/축소<br><b>보기</b> 액자·쪽지를 누르거나 E 키
+        </div>
+        <div class="ex-prompt" id="exPrompt"></div>
+        <div class="ex-toast" id="exToast"></div>
+        <div class="ex-stick" id="exStick"><i></i></div>
     </div>
 </div>
 
-<div class="gl-modal" id="glModal">
-    <div class="gl-card">
-        <img id="glBig" alt="">
-        <h3 id="glTitle"></h3>
-        <p id="glSub"></p>
-        <div class="row"><a id="glLink" href="#">자세히 보기</a><button type="button" id="glClose">닫기</button></div>
+<!-- 액자/쪽지 크게 보기 -->
+<div class="ex-modal" id="exView">
+    <div class="ex-card">
+        <img id="exBig" alt="" style="display:none;">
+        <div class="ex-note-big" id="exNoteBig" style="display:none;"></div>
+        <h3 id="exTitle"></h3>
+        <p class="sub" id="exSub"></p>
+        <div class="row">
+            <a class="go" id="exLink" href="#">자세히 보기</a>
+            <button type="button" class="danger" id="exHide" style="display:none;">숨기기</button>
+            <button type="button" data-close>닫기</button>
+        </div>
     </div>
 </div>
 
-{{ gallery_data|json_script:"glData" }}
-<script>
-(function () {
-    var data = JSON.parse(document.getElementById('glData').textContent);
-    var STEP = 290, START = 220, W = 190;
-    var items = [], world = document.getElementById('glWorld'), box = document.getElementById('glItems');
-    var stage = document.getElementById('glStage'), me = document.getElementById('glMe'), hint = document.getElementById('glHint');
-    var x = 60, dir = 0, last = null, near = null, face = false;
+<!-- 소원 쓰기 -->
+<div class="ex-modal" id="exWish">
+    <div class="ex-card">
+        <h3 style="margin-top:0;">💌 소원·응원 쪽지 붙이기</h3>
+        <div id="exWishLogin" style="display:none;">
+            <p class="sub">쪽지는 가입한 회원만 붙일 수 있어요.</p>
+            <div class="row"><a class="go" href="{{ gallery_data.urls.login }}">로그인하기</a><button type="button" data-close>닫기</button></div>
+        </div>
+        <div id="exWishForm">
+            <label>하고 싶은 말 <span id="exCount" style="font-weight:600;color:#8b86a8;">0/60</span></label>
+            <textarea id="exWishText" maxlength="60" placeholder="예) 이번 대회에서 꼭 상 받고 싶어요! 친구들 모두 화이팅!"></textarea>
+            <label>쪽지 색</label>
+            <div class="ex-chips" id="exWishColors"></div>
+            <p class="sub" style="margin-top:12px;">부적절한 말은 관리자가 숨길 수 있어요. 개인정보(전화번호 등)는 쓰지 마세요.</p>
+            <div class="row"><button type="button" class="go" id="exWishSend" style="background:#6D4BE0;color:#fff;">붙이기</button><button type="button" data-close>닫기</button></div>
+        </div>
+    </div>
+</div>
 
-    function add(html) { box.insertAdjacentHTML('beforeend', html); }
-    var cursor = START;
-    function room(sign, sub, list) {
-        add('<div class="gl-lamp" style="left:' + (cursor - 40) + 'px"></div>');
-        add('<div class="gl-sign" style="left:' + cursor + 'px">' + sign + '<small>' + sub + '</small></div>');
-        cursor += 60;
-        list.forEach(function (d) {
-            var idx = items.length;
-            add('<div class="gl-lamp" style="left:' + (cursor - 12) + 'px"></div>' +
-                '<div class="gl-frame" data-i="' + idx + '" style="left:' + cursor + 'px"><div class="pic">' +
-                (d.img ? '<img src="' + d.img + '" alt="" loading="lazy">' : '<span>' + d.icon + '</span>') +
-                '</div><div class="cap"><em>' + d.title + '</em>' + d.sub + '</div></div>');
-            items.push({x: cursor + W / 2, d: d});
-            cursor += STEP;
-        });
-        cursor += 120;
+<!-- 캐릭터 만들기 -->
+<div class="ex-modal" id="exAv">
+    <div class="ex-card">
+        <h3 style="margin-top:0;">🎨 내 캐릭터 만들기</h3>
+        <div id="exAvLogin" style="display:none;">
+            <p class="sub">캐릭터는 가입한 회원만 만들 수 있어요. 지금은 기본 로봇으로 구경할 수 있어요.</p>
+            <div class="row"><a class="go" href="{{ gallery_data.urls.login }}">로그인하기</a><button type="button" data-close>닫기</button></div>
+        </div>
+        <div id="exAvForm">
+            <label>별명 (쪽지에 이 이름이 보여요)</label>
+            <input type="text" id="exNick" maxlength="12" placeholder="예) 코딩왕">
+            <label>몸 색</label><div class="ex-chips" id="exColors"></div>
+            <label>모자</label><div class="ex-chips" id="exHats"></div>
+            <label>얼굴</label><div class="ex-chips" id="exFaces"></div>
+            <p class="sub" style="margin-top:10px;">고르는 대로 뒤에서 캐릭터가 바로 바뀌어요.</p>
+            <div class="row"><button type="button" class="go" id="exAvSave" style="background:#6D4BE0;color:#fff;">저장하기</button><button type="button" data-close>닫기</button></div>
+        </div>
+    </div>
+</div>
+
+{{ gallery_data|json_script:"exData" }}
+<script type="module">
+import * as THREE from '{% static "vendor/three.module.min.js" %}';
+
+const D = JSON.parse(document.getElementById('exData').textContent);
+const CSRF = '{{ csrf_token }}';
+const $ = (id) => document.getElementById(id);
+const stage = $('exStage');
+const FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+
+// ------------------------------------------------------------ renderer
+let renderer;
+try {
+    renderer = new THREE.WebGLRenderer({antialias: true});
+} catch (e) {
+    $('exFail').style.display = 'block'; $('exBar').style.display = 'none';
+    throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+stage.insertBefore(renderer.domElement, stage.firstChild);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x120d24);
+scene.fog = new THREE.Fog(0x120d24, 22, 70);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 120);
+function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6a5f93, 1.25));
+const sun = new THREE.DirectionalLight(0xfff1d0, 0.9); sun.position.set(3, 10, 6); scene.add(sun);
+
+// ------------------------------------------------------------ helpers
+function canvasTex(w, h, draw) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); draw(g, w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+}
+function wrapText(g, text, maxW) {
+    const lines = []; let line = '';
+    for (const ch of text) {
+        const t = line + ch;
+        if (g.measureText(t).width > maxW && line) { lines.push(line); line = ch; } else line = t;
     }
-    room('🏆 대회수상관', '메듀랩 학생들의 수상 기록', data.awards);
-    add('<div class="gl-door" style="left:' + (cursor - 60) + 'px"></div>');
-    cursor += 160;
-    room('🏅 자격취득관', '인증받은 실력', data.certs);
-    var END = cursor;
-    world.style.width = END + 'px';
-
-    function esc(s) { return s; }
-    box.querySelectorAll('.gl-frame').forEach(function (el) {
-        el.addEventListener('click', function () {
-            var it = items[+el.dataset.i];
-            x = it.x - 32; openCard(+el.dataset.i);
-        });
+    if (line) lines.push(line);
+    return lines;
+}
+function labelPlane(text, sub, w, h, bg, fg) {
+    const tex = canvasTex(1024, Math.round(1024 * h / w), (g, cw, ch) => {
+        g.fillStyle = bg; g.fillRect(0, 0, cw, ch);
+        g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = `900 ${Math.round(ch * (sub ? 0.40 : 0.5))}px ${FONT}`;
+        g.fillText(text, cw / 2, sub ? ch * 0.36 : ch / 2, cw - 40);
+        if (sub) { g.font = `700 ${Math.round(ch * 0.2)}px ${FONT}`; g.fillStyle = '#cbb8ff'; g.fillText(sub, cw / 2, ch * 0.74, cw - 40); }
     });
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: tex}));
+}
 
-    function openCard(i) {
-        var d = items[i].d;
-        document.getElementById('glBig').src = d.img || '';
-        document.getElementById('glBig').style.display = d.img ? '' : 'none';
-        document.getElementById('glTitle').textContent = d.title;
-        document.getElementById('glSub').textContent = d.sub;
-        document.getElementById('glLink').href = d.url;
-        document.getElementById('glModal').classList.add('show');
-    }
-    function closeCard() { document.getElementById('glModal').classList.remove('show'); }
-    document.getElementById('glClose').onclick = closeCard;
-    document.getElementById('glModal').addEventListener('click', function (e) { if (e.target.id === 'glModal') closeCard(); });
-    document.getElementById('glOpen').onclick = function () { if (near !== null) openCard(near); };
+// ------------------------------------------------------------ hall
+const HALF = 8, H = 8, STEP = 3.4, Z0 = -6;
+const nMax = Math.max(D.awards.length, D.certs.length, 1);
+const ZEND = Z0 - nMax * STEP - 6;          // 소원 벽(끝 벽)의 z
+const ZFRONT = 8;
+const hallLen = ZFRONT - ZEND;
+const midZ = (ZFRONT + ZEND) / 2;
 
-    function frame(t) {
-        if (last === null) last = t;
-        var dt = Math.min(50, t - last) / 1000; last = t;
-        if (dir) { x += dir * 360 * dt; face = dir < 0; }
-        x = Math.max(20, Math.min(END - 90, x));
-        var vw = stage.clientWidth, cam = Math.max(0, Math.min(END - vw, x - vw / 2 + 32));
-        world.style.transform = 'translateX(' + (-cam) + 'px)';
-        me.style.left = x + 'px';
-        me.classList.toggle('flip', face);
-        me.classList.toggle('walk', !!dir);
-        var best = null, bd = 120;
-        items.forEach(function (it, i) { var d = Math.abs(it.x - (x + 32)); if (d < bd) { bd = d; best = i; } });
-        if (best !== near) {
-            if (near !== null) box.querySelector('[data-i="' + near + '"]').classList.remove('near');
-            near = best;
-            if (near !== null) box.querySelector('[data-i="' + near + '"]').classList.add('near');
-            hint.textContent = near !== null ? '🔍 Enter(엔터) 또는 보기 버튼으로 크게 보기 — ' + items[near].d.title : '← → 키 또는 아래 버튼으로 걸어 보세요';
-        }
-        requestAnimationFrame(frame);
+const floorTex = canvasTex(256, 256, (g) => {
+    g.fillStyle = '#8a6a45'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#7b5d3b'; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128);
+    g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 3; g.strokeRect(0, 0, 256, 256);
+});
+floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(HALF * 2 / 4, hallLen / 4);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, hallLen), new THREE.MeshLambertMaterial({map: floorTex}));
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, midZ); scene.add(floor);
+
+const wallMat = new THREE.MeshLambertMaterial({color: 0x34285c});
+const wallMat2 = new THREE.MeshLambertMaterial({color: 0x3f3170});
+function box(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); scene.add(m); return m; }
+box(0.3, H, hallLen, wallMat, -HALF - 0.15, H / 2, midZ);
+box(0.3, H, hallLen, wallMat, HALF + 0.15, H / 2, midZ);
+box(HALF * 2, H, 0.3, wallMat2, 0, H / 2, ZFRONT + 0.15);
+box(HALF * 2, H, 0.3, new THREE.MeshLambertMaterial({color: 0x4a3a86}), 0, H / 2, ZEND - 0.15);
+box(HALF * 2, 0.3, hallLen, new THREE.MeshLambertMaterial({color: 0x1d1538}), 0, H + 0.15, midZ);
+const stripMat = new THREE.MeshBasicMaterial({color: 0xfff3c4});
+for (let z = ZFRONT - 3; z > ZEND; z -= 7) box(1.2, 0.06, 0.5, stripMat, 0, H - 0.02, z);
+// 바닥 중앙 러그
+box(3.2, 0.02, hallLen - 4, new THREE.MeshLambertMaterial({color: 0x7a2f4f}), 0, 0.012, midZ);
+// 걸레받이
+const gold = new THREE.MeshLambertMaterial({color: 0xc9a45c});
+box(0.1, 0.25, hallLen, gold, -HALF + 0.05, 0.12, midZ); box(0.1, 0.25, hallLen, gold, HALF - 0.05, 0.12, midZ);
+
+// 안내 간판
+function sign(text, sub, x, y, z, ry, w = 6, h = 1.5) {
+    const m = labelPlane(text, sub, w, h, '#2a1f4d', '#ffd77a'); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m);
+}
+sign('🏛️ 메듀랩 전시관', '학생들의 도전과 성장을 걸어서 만나요', 0, 5.4, ZFRONT - 0.02, Math.PI, 9, 2);
+sign('🏆 대회수상관', `${D.awards.length}개의 수상`, -HALF + 0.03, 6.4, -1.5, Math.PI / 2);
+sign('🏅 자격취득관', `${D.certs.length}개의 자격`, HALF - 0.03, 6.4, -1.5, -Math.PI / 2);
+sign('💌 소원·응원 벽', '친구에게 응원의 한마디를 남겨요', 0, 7.35, ZEND + 0.03, 0, 9, 1.0);
+
+// ------------------------------------------------------------ frames
+const picks = [];           // 클릭으로 고를 수 있는 것들
+const frames = [];
+const loader = new THREE.TextureLoader();
+const cream = new THREE.MeshBasicMaterial({color: 0xf6efdc});
+function makeFrame(item, side, z) {
+    const g = new THREE.Group();
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.3, 0.1), gold); g.add(back);
+    const mat = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.0), cream); mat.position.z = 0.055; g.add(mat);
+    const img = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: 0xe8e1ff}));
+    img.position.z = 0.06; img.scale.set(2.2, 1.65, 1); g.add(img);
+    const cap = labelPlane(item.title.length > 24 ? item.title.slice(0, 23) + '…' : item.title, item.sub, 2.9, 0.72, '#2a1f4d', '#ffd77a');
+    cap.position.set(0, -1.5, 0.02); g.add(cap);
+    g.position.set(side === 'L' ? -HALF + 0.07 : HALF - 0.07, 3.2, z);
+    g.rotation.y = side === 'L' ? Math.PI / 2 : -Math.PI / 2;
+    scene.add(g);
+    const rec = {kind: 'frame', item, group: g, img, loaded: false};
+    [back, mat, img, cap].forEach(m => { m.userData.rec = rec; picks.push(m); });
+    frames.push(rec);
+}
+D.awards.forEach((a, i) => makeFrame(a, 'L', Z0 - i * STEP));
+D.certs.forEach((c, i) => makeFrame(c, 'R', Z0 - i * STEP));
+function loadNear(px, pz) {
+    for (const f of frames) {
+        if (f.loaded || !f.item.img) continue;
+        const p = f.group.position;
+        if (Math.hypot(p.x - px, p.z - pz) > 26) continue;
+        f.loaded = true;
+        loader.load(f.item.img, (t) => {
+            t.colorSpace = THREE.SRGBColorSpace;
+            const im = t.image, r = im.width / im.height, maxW = 2.4, maxH = 1.8;
+            let w = maxW, h = maxW / r; if (h > maxH) { h = maxH; w = maxH * r; }
+            f.img.scale.set(w, h, 1);
+            f.img.material.map = t; f.img.material.color.set(0xffffff); f.img.material.needsUpdate = true;
+        });
     }
+}
+
+// ------------------------------------------------------------ wish wall
+const WCOLS = 8, WROWS = 5, NW = 1.8, NH = 1.25;
+let noteMeshes = [];
+function noteTexture(w) {
+    return canvasTex(300, 220, (g) => {
+        g.fillStyle = w.color; g.fillRect(0, 0, 300, 220);
+        g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(105, 0, 90, 20);
+        g.fillStyle = '#2a2147'; g.font = `800 27px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'top';
+        wrapText(g, w.text, 262).slice(0, 4).forEach((ln, i) => g.fillText(ln, 20, 34 + i * 34));
+        g.font = `700 20px ${FONT}`; g.fillStyle = 'rgba(42,33,71,.7)'; g.textAlign = 'right'; g.fillText('- ' + w.nick, 284, 190);
+    });
+}
+function renderWall() {
+    noteMeshes.forEach(m => { scene.remove(m); m.material.map.dispose(); m.material.dispose(); const i = picks.indexOf(m); if (i >= 0) picks.splice(i, 1); });
+    noteMeshes = [];
+    D.wishes.slice(0, WCOLS * WROWS).forEach((w, i) => {
+        const col = i % WCOLS, row = Math.floor(i / WCOLS);
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(NW, NH), new THREE.MeshBasicMaterial({map: noteTexture(w)}));
+        m.position.set(-((WCOLS - 1) * (NW + 0.12)) / 2 + col * (NW + 0.12), 6.0 - row * (NH + 0.12), ZEND + 0.04);
+        m.rotation.z = (((w.id * 37) % 11) - 5) * 0.006;
+        m.userData.rec = {kind: 'note', note: w}; scene.add(m); picks.push(m); noteMeshes.push(m);
+    });
+}
+renderWall();
+
+// ------------------------------------------------------------ avatar
+const HAT_LABEL = {none: '없음', cap: '야구모자', crown: '왕관', wizard: '마법사', headband: '머리띠'};
+const COLORS = ['#6D4BE0', '#ef4444', '#f59e0b', '#10b981', '#0ea5e9', '#ec4899', '#111827', '#f8fafc'];
+let myCfg = D.avatar ? {nickname: D.avatar.nickname, color: D.avatar.color, hat: D.avatar.hat, face: D.avatar.face}
+                     : {nickname: '방문객', color: '#6D4BE0', hat: 'none', face: '🤖'};
+let me = null, limbs = {};
+function buildAvatar(cfg) {
+    const g = new THREE.Group();
+    const body = new THREE.MeshLambertMaterial({color: cfg.color});
+    const dark = new THREE.MeshLambertMaterial({color: new THREE.Color(cfg.color).multiplyScalar(0.7)});
+    const skin = new THREE.MeshLambertMaterial({color: 0xffe0bd});
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.7, 0.36), body); torso.position.y = 1.0; g.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 16), skin); head.position.y = 1.62; g.add(head);
+    const faceTex = canvasTex(128, 128, (c) => { c.font = '100px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(cfg.face, 64, 70); });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46), new THREE.MeshBasicMaterial({map: faceTex, transparent: true}));
+    face.position.set(0, 1.62, 0.3); g.add(face);
+    function limb(w, h, d, x, y, mat) {
+        const pivot = new THREE.Group(); pivot.position.set(x, y, 0);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.y = -h / 2; pivot.add(m); g.add(pivot); return pivot;
+    }
+    limbs = {
+        armL: limb(0.18, 0.62, 0.18, -0.42, 1.32, body), armR: limb(0.18, 0.62, 0.18, 0.42, 1.32, body),
+        legL: limb(0.22, 0.66, 0.24, -0.16, 0.66, dark), legR: limb(0.22, 0.66, 0.24, 0.16, 0.66, dark),
+    };
+    const hatMat = new THREE.MeshLambertMaterial({color: cfg.hat === 'crown' ? 0xf5c518 : cfg.hat === 'wizard' ? 0x4338ca : cfg.hat === 'headband' ? 0xef4444 : 0x1f2937});
+    if (cfg.hat === 'cap') {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), hatMat); dome.position.y = 1.7; g.add(dome);
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.3), hatMat); brim.position.set(0, 1.72, 0.36); g.add(brim);
+    } else if (cfg.hat === 'crown') {
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.26, 0.26, 5), hatMat); c.position.y = 2.0; g.add(c);
+    } else if (cfg.hat === 'wizard') {
+        const c = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.8, 16), hatMat); c.position.y = 2.2; g.add(c);
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 20), hatMat); b.position.y = 1.84; g.add(b);
+    } else if (cfg.hat === 'headband') {
+        const b = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 24), hatMat); b.position.y = 1.78; b.rotation.x = Math.PI / 2; g.add(b);
+    }
+    const tag = labelPlane(cfg.nickname, '', 1.0, 0.26, 'rgba(0,0,0,0)', '#ffffff');
+    tag.material.transparent = true; tag.position.y = 2.55; tag.userData.billboard = true; g.add(tag);
+    return g;
+}
+const player = {x: 0, z: 5, yaw: Math.PI, speed: 0};
+function setAvatar(cfg) {
+    if (me) { scene.remove(me); me.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+    myCfg = cfg; me = buildAvatar(cfg); scene.add(me);
+}
+setAvatar(myCfg);
+
+// ------------------------------------------------------------ controls
+let camYaw = 0, camPitch = 0.28, camDist = 5.6;
+const keys = new Set();
+let joy = {x: 0, y: 0};
+let modalOpen = () => document.querySelector('.ex-modal.show') !== null;
+addEventListener('keydown', (e) => {
+    if (modalOpen() || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) { if (e.key === 'Escape') closeModals(); return; }
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { keys.add(k); e.preventDefault(); }
+    if (k === 'e' && nearest) openFrame(nearest);
+});
+addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+
+const canvas = renderer.domElement;
+let drag = null;
+canvas.addEventListener('pointerdown', (e) => { drag = {id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY}; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
+canvas.addEventListener('pointermove', (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    camYaw -= (e.clientX - drag.x) * 0.006; camPitch = Math.max(0.05, Math.min(1.1, camPitch + (e.clientY - drag.y) * 0.004));
+    drag.x = e.clientX; drag.y = e.clientY;
+});
+canvas.addEventListener('pointerup', (e) => {
+    canvas.style.cursor = 'grab';
+    if (drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) pick(e);
+    drag = null;
+});
+canvas.addEventListener('wheel', (e) => { camDist = Math.max(3, Math.min(10, camDist + Math.sign(e.deltaY) * 0.5)); e.preventDefault(); }, {passive: false});
+
+// 터치 기기: 가상 조이스틱
+const stick = $('exStick');
+if (matchMedia('(pointer:coarse)').matches) {
+    stick.style.display = 'block';
+    let sid = null;
+    const knob = stick.querySelector('i');
+    const upd = (e) => {
+        const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        let dx = (e.clientX - cx) / 40, dy = (e.clientY - cy) / 40; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+        joy = {x: dx, y: dy}; knob.style.transform = `translate(${dx * 30}px,${dy * 30}px)`;
+    };
+    stick.addEventListener('pointerdown', (e) => { sid = e.pointerId; stick.setPointerCapture(sid); upd(e); e.stopPropagation(); });
+    stick.addEventListener('pointermove', (e) => { if (e.pointerId === sid) upd(e); });
+    const end = () => { sid = null; joy = {x: 0, y: 0}; knob.style.transform = ''; };
+    stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
+}
+
+// ------------------------------------------------------------ picking / modals
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(e) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(picks, false)[0];
+    if (hit && hit.distance < 30) openRec(hit.object.userData.rec);
+}
+function openRec(rec) { rec.kind === 'frame' ? openFrame(rec) : openNote(rec.note); }
+function show(id) { $(id).classList.add('show'); keys.clear(); }
+function closeModals() { document.querySelectorAll('.ex-modal.show').forEach(m => m.classList.remove('show')); }
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModals));
+document.querySelectorAll('.ex-modal').forEach(m => m.addEventListener('click', (e) => { if (e.target === m) closeModals(); }));
+
+let hideId = null;
+function openFrame(rec) {
+    const it = rec.item;
+    $('exNoteBig').style.display = 'none';
+    $('exBig').style.display = it.img ? '' : 'none'; $('exBig').src = it.img || '';
+    $('exTitle').textContent = it.title; $('exSub').textContent = it.sub;
+    $('exLink').style.display = ''; $('exLink').href = it.url; $('exHide').style.display = 'none';
+    show('exView');
+}
+function openNote(n) {
+    $('exBig').style.display = 'none';
+    const nb = $('exNoteBig'); nb.style.display = ''; nb.style.background = n.color; nb.textContent = n.text;
+    $('exTitle').textContent = '💌 ' + n.nick; $('exSub').textContent = n.date;
+    $('exLink').style.display = 'none';
+    hideId = n.id; $('exHide').style.display = D.staff ? '' : 'none';
+    show('exView');
+}
+$('exHide').addEventListener('click', async () => {
+    if (!hideId || !confirm('이 쪽지를 벽에서 숨길까요?')) return;
+    const r = await fetch(D.urls.hide.replace('/0/', '/' + hideId + '/'), {method: 'POST', headers: {'X-CSRFToken': CSRF}, credentials: 'same-origin'});
+    if (r.ok) { D.wishes = D.wishes.filter(w => w.id !== hideId); renderWall(); closeModals(); toast('숨겼어요.'); }
+});
+
+function toast(msg) { const t = $('exToast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2800); }
+async function post(url, body) {
+    const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF}, credentials: 'same-origin', body: JSON.stringify(body)});
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    return {ok: r.ok && j.ok, j};
+}
+
+// 소원 쓰기
+let noteColor = D.options.noteColors[0];
+function chips(id, items, cur, onPick, render) {
+    const box = $(id); box.innerHTML = '';
+    items.forEach(v => {
+        const b = document.createElement('button'); b.type = 'button'; render(b, v);
+        if (v === cur) b.classList.add('on');
+        b.addEventListener('click', () => { box.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); onPick(v); });
+        box.appendChild(b);
+    });
+}
+function swatch(b, v) { b.className = 'sw'; b.style.background = v; b.title = v; }
+function openWish() {
+    $('exWishLogin').style.display = D.member ? 'none' : ''; $('exWishForm').style.display = D.member ? '' : 'none';
+    chips('exWishColors', D.options.noteColors, noteColor, (v) => noteColor = v, swatch);
+    show('exWish'); setTimeout(() => $('exWishText').focus(), 50);
+}
+$('exWishText').addEventListener('input', () => $('exCount').textContent = $('exWishText').value.length + '/60');
+$('exWishSend').addEventListener('click', async () => {
+    const text = $('exWishText').value.trim();
+    if (text.length < 2) { toast('두 글자 이상 적어 주세요.'); return; }
+    const res = await post(D.urls.wish, {text, color: noteColor});
+    if (!res.ok) { toast(res.j.error || '붙이지 못했어요.'); return; }
+    D.wishes.unshift(res.j.wish); renderWall();
+    $('exWishText').value = ''; $('exCount').textContent = '0/60'; closeModals(); goTo('wall'); toast('쪽지를 붙였어요! 💌');
+});
+
+// 캐릭터 만들기
+let draft = null;
+function openAvatar() {
+    $('exAvLogin').style.display = D.member ? 'none' : ''; $('exAvForm').style.display = D.member ? '' : 'none';
+    if (D.member) {
+        draft = {...myCfg}; $('exNick').value = draft.nickname;
+        chips('exColors', COLORS, draft.color, (v) => { draft.color = v; setAvatar({...draft}); }, swatch);
+        chips('exHats', D.options.hats, draft.hat, (v) => { draft.hat = v; setAvatar({...draft}); }, (b, v) => b.textContent = HAT_LABEL[v]);
+        chips('exFaces', D.options.faces, draft.face, (v) => { draft.face = v; setAvatar({...draft}); }, (b, v) => b.textContent = v);
+    }
+    show('exAv');
+}
+$('exNick').addEventListener('input', () => { if (draft) { draft.nickname = $('exNick').value.slice(0, 12); } });
+$('exNick').addEventListener('change', () => { if (draft) setAvatar({...draft}); });
+$('exAvSave').addEventListener('click', async () => {
+    draft.nickname = $('exNick').value.trim();
+    if (!draft.nickname) { toast('별명을 적어 주세요.'); return; }
+    const res = await post(D.urls.avatar, {nickname: draft.nickname, color: draft.color, hat: draft.hat, face: draft.face});
+    if (!res.ok) { toast(res.j.error || '저장하지 못했어요.'); return; }
+    setAvatar({...draft}); closeModals(); toast('캐릭터를 저장했어요! 🎉');
+});
+$('exAvatarBtn').addEventListener('click', openAvatar);
+document.querySelector('[data-go="wish"]').addEventListener('click', openWish);
+$('exFull').addEventListener('click', () => { document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.(); });
+
+// 바로가기
+const SPOTS = {start: [0, 5, Math.PI], awards: [-2.5, -1, Math.PI], certs: [2.5, -1, Math.PI], wall: [0, ZEND + 9.5, Math.PI]};
+function goTo(k) { const s = SPOTS[k]; player.x = s[0]; player.z = s[1]; camYaw = 0; camPitch = k === 'wall' ? 0.16 : 0.28; }
+document.querySelectorAll('[data-go]').forEach(b => { if (b.dataset.go !== 'wish') b.addEventListener('click', () => goTo(b.dataset.go)); });
+
+// ------------------------------------------------------------ loop
+let nearest = null, last = performance.now(), walkT = 0, loadT = 0;
+const prompt = $('exPrompt');
+function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
+function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    let ix = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + joy.x;
+    let iz = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0) + joy.y;
+    const il = Math.hypot(ix, iz);
+    let moving = false;
+    if (il > 0.08 && !modalOpen()) {
+        ix /= Math.max(1, il); iz /= Math.max(1, il);
+        const sp = (keys.has('shift') ? 8 : 4.5) * Math.min(1, il);
+        const sy = Math.sin(camYaw), cy = Math.cos(camYaw);
+        const dx = ix * cy + iz * sy, dz = -ix * sy + iz * cy;
+        player.x = Math.max(-HALF + 0.9, Math.min(HALF - 0.9, player.x + dx * sp * dt));
+        player.z = Math.max(ZEND + 1.0, Math.min(ZFRONT - 0.9, player.z + dz * sp * dt));
+        const target = Math.atan2(dx, dz);
+        player.yaw += angDiff(player.yaw, target) * Math.min(1, dt * 12);
+        moving = true; walkT += dt * (keys.has('shift') ? 14 : 9);
+    }
+    if (me) {
+        me.position.set(player.x, 0, player.z); me.rotation.y = player.yaw;
+        const sw = moving ? Math.sin(walkT) * 0.7 : 0;
+        limbs.armL.rotation.x = sw; limbs.armR.rotation.x = -sw; limbs.legL.rotation.x = -sw; limbs.legR.rotation.x = sw;
+        me.children.forEach(c => { if (c.userData.billboard) c.rotation.y = camYaw - me.rotation.y; });
+    }
+    // 카메라(3인칭)
+    const cp = Math.cos(camPitch), spch = Math.sin(camPitch);
+    let cx = player.x + Math.sin(camYaw) * camDist * cp, cz = player.z + Math.cos(camYaw) * camDist * cp, cyy = 1.5 + spch * camDist;
+    cx = Math.max(-HALF + 0.4, Math.min(HALF - 0.4, cx)); cz = Math.max(ZEND + 0.4, Math.min(ZFRONT - 0.4, cz)); cyy = Math.max(0.5, Math.min(H - 0.4, cyy));
+    camera.position.set(cx, cyy, cz); camera.lookAt(player.x, 1.4, player.z);
+    // 가까운 액자 안내 + 이미지 지연 로딩
+    let best = null, bd = 3.6;
+    for (const f of frames) { const p = f.group.position, d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; best = f; } }
+    if (best !== nearest) {
+        nearest = best;
+        prompt.style.display = nearest ? 'block' : 'none';
+        if (nearest) prompt.textContent = '🔍 E 키 또는 액자를 눌러 크게 보기 — ' + nearest.item.title;
+    }
+    loadT -= dt; if (loadT <= 0) { loadT = 0.5; loadNear(player.x, player.z); }
+    renderer.render(scene, camera);
     requestAnimationFrame(frame);
+}
+loadNear(player.x, player.z);
+requestAnimationFrame(frame);
 
-    document.addEventListener('keydown', function (e) {
-        if (document.getElementById('glModal').classList.contains('show')) { if (e.key === 'Escape') closeCard(); return; }
-        if (e.key === 'ArrowLeft' || e.key === 'a') { dir = -1; e.preventDefault(); }
-        else if (e.key === 'ArrowRight' || e.key === 'd') { dir = 1; e.preventDefault(); }
-        else if ((e.key === 'Enter' || e.key === ' ') && near !== null && document.activeElement === document.body) { openCard(near); e.preventDefault(); }
-    });
-    document.addEventListener('keyup', function (e) { if (['ArrowLeft', 'ArrowRight', 'a', 'd'].indexOf(e.key) >= 0) dir = 0; });
-    function hold(id, v) {
-        var b = document.getElementById(id);
-        ['pointerdown'].forEach(function (ev) { b.addEventListener(ev, function (e) { dir = v; e.preventDefault(); }); });
-        ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { dir = 0; }); });
-    }
-    hold('glLeft', -1); hold('glRight', 1);
-    // 처음엔 첫 액자 앞까지 자동으로 걸어간다
-    x = items.length ? items[0].x - 140 : 60;
-})();
+// 처음 오는 회원에게 캐릭터 만들기 안내
+if (D.member && D.avatar && D.avatar.new && !sessionStorage.getItem('exAvAsked')) {
+    sessionStorage.setItem('exAvAsked', '1'); setTimeout(openAvatar, 600);
+}
+window.__ex = {setAvatar, openWish, openAvatar, player, camera, frames, noteMeshes: () => noteMeshes, goTo};
 </script>
 {% endblock %}

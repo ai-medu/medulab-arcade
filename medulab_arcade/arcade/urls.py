@@ -1,5 +1,6 @@
 from django.urls import path, re_path
 from . import views, special_lecture, meducode, meducode_tts, meducode_settings, meducode_examples, absence_report, absence_policy, admin_messages, admin_notify, aice_info, lesson_shortcuts
+from . import exhibition as exhibition_views
 from . import youtube_views
 from . import inquiry
 from . import play_scores
@@ -144,7 +145,10 @@ urlpatterns = [
     path('board/notice/<int:pk>/', views.board_notice_detail, name='board_notice_detail'),
     path('board/notice/<int:pk>/update/', views.board_notice_update, name='board_notice_update'),
     path('board/notice/<int:pk>/delete/', views.board_notice_delete, name='board_notice_delete'),
-    path('exhibition/', views.exhibition, name='exhibition'),
+    path('exhibition/', exhibition_views.exhibition, name='exhibition'),
+    path('exhibition/avatar/', exhibition_views.avatar_save, name='exhibition_avatar'),
+    path('exhibition/wish/', exhibition_views.wish_post, name='exhibition_wish'),
+    path('exhibition/wish/<int:pk>/hide/', exhibition_views.wish_hide, name='exhibition_wish_hide'),
     path('board/awards/', views.board_awards, name='board_awards'),
     path('board/awards/create/', views.board_awards_create, name='board_awards_create'),
     path('board/awards/<int:pk>/', views.board_awards_detail, name='board_awards_detail'),

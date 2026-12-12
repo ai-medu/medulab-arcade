@@ -2287,3 +2287,37 @@ class LessonShortcut(models.Model):
         picked = Q(dates__contains=f',{iso},')
         ranged = Q(dates='') & Q(start_date__lte=day) & (Q(end_date__gte=day) | Q(end_date__isnull=True, start_date=day))
         return cls.objects.filter(is_active=True).filter(picked | ranged)
+
+class ExhibitionAvatar(models.Model):
+    """전시관에서 쓰는 가입회원의 캐릭터."""
+    user = models.OneToOneField('auth.User', on_delete=models.CASCADE, related_name='exhibition_avatar')
+    nickname = models.CharField('별명', max_length=12)
+    body_color = models.CharField('몸 색', max_length=7, default='#6D4BE0')
+    hat = models.CharField('모자', max_length=12, default='none')
+    face = models.CharField('얼굴', max_length=8, default='😀')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = '전시관 캐릭터'
+        verbose_name_plural = '전시관 캐릭터'
+
+    def __str__(self):
+        return f'{self.nickname} ({self.user})'
+
+
+class WishMessage(models.Model):
+    """전시관 '소원·응원 벽'에 붙는 쪽지."""
+    user = models.ForeignKey('auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='wish_messages')
+    nickname = models.CharField('별명', max_length=12)
+    text = models.CharField('내용', max_length=60)
+    color = models.CharField('쪽지 색', max_length=7, default='#fde68a')
+    is_visible = models.BooleanField('보이기', default=True)
+    created_at = models.DateTimeField('작성일', auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = '소원·응원 쪽지'
+        verbose_name_plural = '소원·응원 쪽지'
+
+    def __str__(self):
+        return f'{self.nickname}: {self.text[:20]}'
