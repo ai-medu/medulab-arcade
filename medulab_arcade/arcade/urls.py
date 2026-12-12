@@ -149,6 +149,7 @@ urlpatterns = [
     path('exhibition/avatar/', exhibition_views.avatar_save, name='exhibition_avatar'),
     path('exhibition/wish/', exhibition_views.wish_post, name='exhibition_wish'),
     path('exhibition/wish/<int:pk>/hide/', exhibition_views.wish_hide, name='exhibition_wish_hide'),
+    path('exhibition/wish/<int:pk>/review/', exhibition_views.wish_review, name='exhibition_wish_review'),
     path('board/awards/', views.board_awards, name='board_awards'),
     path('board/awards/create/', views.board_awards_create, name='board_awards_create'),
     path('board/awards/<int:pk>/', views.board_awards_detail, name='board_awards_detail'),

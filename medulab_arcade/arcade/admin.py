@@ -213,7 +213,7 @@ class NotificationLogAdmin(admin.ModelAdmin):
     date_hierarchy = 'created_at'
 
 
-from .models import AbsencePolicyConsent
+from .models import AbsencePolicyConsent, WishMessage, ExhibitionAvatar
 
 
 @admin.register(AbsencePolicyConsent)
@@ -236,3 +236,24 @@ class ProjectScoreAdmin(admin.ModelAdmin):
     list_filter = ('project',)
     search_fields = ('user__username', 'project__title')
     ordering = ('project', '-score')
+
+@admin.register(WishMessage)
+class WishMessageAdmin(admin.ModelAdmin):
+    list_display = ('nickname', 'text', 'is_pending', 'is_visible', 'created_at')
+    list_filter = ('is_pending', 'is_visible')
+    search_fields = ('nickname', 'text')
+    actions = ['approve', 'hide']
+
+    @admin.action(description='선택한 쪽지 승인(벽에 붙이기)')
+    def approve(self, request, queryset):
+        queryset.update(is_visible=True, is_pending=False)
+
+    @admin.action(description='선택한 쪽지 숨기기')
+    def hide(self, request, queryset):
+        queryset.update(is_visible=False, is_pending=False)
+
+
+@admin.register(ExhibitionAvatar)
+class ExhibitionAvatarAdmin(admin.ModelAdmin):
+    list_display = ('nickname', 'user', 'hat', 'face', 'updated_at')
+    search_fields = ('nickname', 'user__username')

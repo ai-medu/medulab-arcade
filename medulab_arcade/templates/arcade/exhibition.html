@@ -45,6 +45,13 @@
   .ex-pv { position:relative; width:280px; height:370px; border-radius:16px; background:linear-gradient(#4a3a8f,#241a4d); touch-action:none; cursor:grab; overflow:hidden; }
   @media (max-width:700px) { .ex-avr { order:-1; flex:0 0 100%; } .ex-pv { width:100%; height:260px; } }
   .ex-fade { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .22s; z-index:6; }
+  .ex-steps div { display:flex; gap:10px; align-items:flex-start; margin:9px 0; font-size:14.5px; line-height:1.55; }
+  .ex-steps b { flex:0 0 26px; height:26px; border-radius:50%; background:#6D4BE0; color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; }
+  .ex-steps u { text-decoration:none; background:#eee9ff; border-radius:6px; padding:1px 6px; font-weight:800; color:#4a31a8; }
+  .ex-pend { border-radius:12px; padding:10px 12px; margin:8px 0; display:flex; gap:10px; align-items:center; }
+  .ex-pend p { flex:1; margin:0; font-size:14px; font-weight:700; word-break:keep-all; }
+  .ex-pend small { display:block; font-weight:600; opacity:.65; }
+  .ex-pend button { border:0; border-radius:10px; padding:8px 12px; font:inherit; font-weight:800; font-size:13px; cursor:pointer; }
   .ex-note-big { border-radius:14px; padding:26px 20px; font-size:22px; font-weight:800; line-height:1.5; text-align:center; word-break:keep-all; }
 </style>
 
@@ -66,6 +73,8 @@
             <button type="button" data-go="awards">🏆 수상관</button>
             <button type="button" data-go="certs">🏅 자격관</button>
             <button type="button" data-go="wall">💌 소원의 방</button>
+            <button type="button" id="exModBtn" style="display:none;background:#b45309;">🛡️ 승인 대기 <b id="exModN">0</b></button>
+            <button type="button" id="exHelpBtn">❓ 도움말</button>
             <button type="button" id="exFull">⛶ 크게</button>
         </div>
         <div class="ex-help">
@@ -106,7 +115,7 @@
             <textarea id="exWishText" maxlength="60" placeholder="예) 이번 대회에서 꼭 상 받고 싶어요! 친구들 모두 화이팅!"></textarea>
             <label>쪽지 색</label>
             <div class="ex-chips" id="exWishColors"></div>
-            <p class="sub" style="margin-top:12px;">부적절한 말은 관리자가 숨길 수 있어요. 개인정보(전화번호 등)는 쓰지 마세요.</p>
+            <p class="sub" style="margin-top:12px;">쪽지는 선생님이 확인한 뒤에 벽에 붙어요. 개인정보(전화번호 등)는 쓰지 마세요.</p>
             <div class="row"><button type="button" class="go" id="exWishSend" style="background:#6D4BE0;color:#fff;">붙이기</button><button type="button" data-close>닫기</button></div>
         </div>
     </div>
@@ -137,6 +146,29 @@
     </div>
 </div>
 
+<!-- 처음 오는 사람 안내 -->
+<div class="ex-modal" id="exGuide">
+    <div class="ex-card">
+        <h3 style="margin-top:0;">🏛️ 메듀랩 전시관에 어서 와요!</h3>
+        <div class="ex-steps">
+            <div><b>1</b><span><u>W A S D</u> 또는 방향키로 걸어요. <u>Shift</u>를 누르면 달려요. (폰은 왼쪽 아래 조이스틱)</span></div>
+            <div><b>2</b><span>마우스(손가락)를 끌면 시점이 돌아가고, 휠로 가까이·멀리 볼 수 있어요.</span></div>
+            <div><b>3</b><span>로비의 <u>문</u>으로 걸어 들어가면 🏆 수상관 · 🏅 자격취득관 · 💌 소원의 방으로 가요.</span></div>
+            <div><b>4</b><span>액자나 쪽지를 누르거나 <u>E</u> 키를 누르면 크게 볼 수 있어요.</span></div>
+            <div><b>5</b><span>가입한 회원은 <u>🎨 내 캐릭터</u>를 만들고 <u>💌 소원 쓰기</u>로 응원 쪽지를 남길 수 있어요.</span></div>
+        </div>
+        <div class="row"><button type="button" class="go" data-close style="background:#6D4BE0;color:#fff;">시작하기</button></div>
+    </div>
+</div>
+
+<!-- 관리자: 승인 대기 쪽지 -->
+<div class="ex-modal" id="exMod">
+    <div class="ex-card">
+        <h3 style="margin-top:0;">🛡️ 승인 대기 쪽지</h3>
+        <div id="exModList"></div>
+        <div class="row"><button type="button" data-close>닫기</button></div>
+    </div>
+</div>
 {{ gallery_data|json_script:"exData" }}
 <script type="module">
 import * as THREE from '{% static "vendor/three.module.min.js" %}';
@@ -627,8 +659,9 @@ $('exWishSend').addEventListener('click', async () => {
     if (text.length < 2) { toast('두 글자 이상 적어 주세요.'); return; }
     const res = await post(D.urls.wish, {text, color: noteColor});
     if (!res.ok) { toast(res.j.error || '붙이지 못했어요.'); return; }
-    D.wishes.unshift(res.j.wish); renderWall();
-    $('exWishText').value = ''; $('exCount').textContent = '0/60'; closeModals(); goTo('wall'); toast('쪽지를 붙였어요! 💌');
+    $('exWishText').value = ''; $('exCount').textContent = '0/60'; closeModals();
+    if (res.j.pending) { toast('쪽지를 냈어요! 선생님이 확인하면 벽에 붙어요 💌'); return; }
+    D.wishes.unshift(res.j.wish); renderWall(); goTo('wall'); toast('쪽지를 붙였어요! 💌');
 });
 
 // 캐릭터 만들기
@@ -656,6 +689,37 @@ $('exAvatarBtn').addEventListener('click', openAvatar);
 document.querySelector('[data-go="wish"]').addEventListener('click', openWish);
 $('exFull').addEventListener('click', () => { document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.(); });
 
+// 안내 / 관리자 승인
+function showGuide() { show('exGuide'); }
+$('exHelpBtn').addEventListener('click', showGuide);
+function renderPending() {
+    const list = $('exModList'); list.innerHTML = '';
+    D.pending.forEach(w => {
+        const row = document.createElement('div'); row.className = 'ex-pend'; row.style.background = w.color;
+        const p = document.createElement('p'); p.textContent = w.text;
+        const sm = document.createElement('small'); sm.textContent = w.nick + ' · ' + w.date; p.appendChild(sm);
+        const ok = document.createElement('button'); ok.textContent = '승인'; ok.style.cssText = 'background:#6D4BE0;color:#fff;';
+        const no = document.createElement('button'); no.textContent = '거절'; no.style.cssText = 'background:#fee2e2;color:#b91c1c;';
+        const act = async (action) => {
+            const r = await post(D.urls.review.replace('/0/', '/' + w.id + '/'), {action});
+            if (!r.ok) { toast('처리하지 못했어요.'); return; }
+            D.pending = D.pending.filter(x => x.id !== w.id);
+            if (action === 'approve' && r.j.wish) { D.wishes.unshift(r.j.wish); renderWall(); }
+            renderPending();
+        };
+        ok.addEventListener('click', () => act('approve')); no.addEventListener('click', () => act('reject'));
+        row.append(p, ok, no); list.appendChild(row);
+    });
+    if (!D.pending.length) list.innerHTML = '<p class="sub">대기 중인 쪽지가 없어요. 👍</p>';
+    $('exModN').textContent = D.pending.length;
+}
+if (D.staff) {
+    $('exModBtn').style.display = '';
+    $('exModBtn').addEventListener('click', () => { renderPending(); show('exMod'); });
+    renderPending();
+    if (D.pending.length) setTimeout(() => toast('🛡️ 승인 대기 쪽지가 ' + D.pending.length + '개 있어요.'), 800);
+}
+if (!localStorage.getItem('exGuideSeen')) { localStorage.setItem('exGuideSeen', '1'); setTimeout(showGuide, 400); }
 // 바로가기
 const H2 = Math.PI / 2;
 const ENTRY = {
@@ -733,8 +797,8 @@ loadNear(player.x, player.z);
 requestAnimationFrame(frame);
 
 // 처음 오는 회원에게 캐릭터 만들기 안내
-if (D.member && D.avatar && D.avatar.new && !sessionStorage.getItem('exAvAsked')) {
-    sessionStorage.setItem('exAvAsked', '1'); setTimeout(openAvatar, 600);
+if (D.member && D.avatar && D.avatar.new && !sessionStorage.getItem('exAvAsked') && localStorage.getItem('exGuideSeen') && !modalOpen()) {
+    sessionStorage.setItem('exAvAsked', '1'); setTimeout(() => { if (!modalOpen()) openAvatar(); }, 600);
 }
 window.__ex = {setAvatar, openWish, openAvatar, player, camera, frames, noteMeshes: () => noteMeshes, goTo};
 </script>

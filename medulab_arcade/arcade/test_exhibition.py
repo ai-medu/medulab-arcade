@@ -47,8 +47,19 @@ class ExhibitionTests(TestCase):
         url = reverse('exhibition_wish')
         res = post_json(self.client_kid, url, {'text': '  쪽지하나둘셋  ', 'color': '#bfdbfe'})
         self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()['pending'])
         w = WishMessage.objects.get()
         self.assertEqual((w.text, w.color, w.nickname), ('쪽지하나둘셋', '#bfdbfe', '철수'))
+        self.assertTrue(w.is_pending and not w.is_visible)
+        self.assertEqual(Client().get(reverse('exhibition')).context['gallery_data']['wishes'], [])    # 승인 전에는 안 보여요
+        review = reverse('exhibition_wish_review', args=[w.pk])
+        self.assertEqual(post_json(self.client_kid, review, {'action': 'approve'}).status_code, 403)
+        self.assertEqual(post_json(self.client_boss, review, {'action': 'oops'}).status_code, 400)
+        self.assertEqual([x['text'] for x in self.client_boss.get(reverse('exhibition')).context['gallery_data']['pending']], ['쪽지하나둘셋'])  # 관리자에겐 대기 목록으로
+        self.assertEqual(self.client_kid.get(reverse('exhibition')).context['gallery_data']['pending'], [])
+        self.assertEqual(post_json(self.client_boss, review, {'action': 'approve'}).status_code, 200)
+        w.refresh_from_db(); self.assertTrue(w.is_visible and not w.is_pending)
+        self.assertEqual([x['text'] for x in Client().get(reverse('exhibition')).context['gallery_data']['wishes']], ['쪽지하나둘셋'])
         self.assertEqual(post_json(self.client_kid, url, {'text': '또 쓸래요'}).status_code, 429)   # 20초 제한
         self.assertEqual(post_json(self.client_boss, url, {'text': '가'}).status_code, 400)          # 너무 짧음
         # 숨기기는 관리자만
@@ -61,3 +72,12 @@ class ExhibitionTests(TestCase):
     def test_bad_color_falls_back(self):
         post_json(self.client_kid, reverse('exhibition_wish'), {'text': '색이 이상해요', 'color': 'javascript:1'})
         self.assertEqual(WishMessage.objects.get().color, '#fde68a')
+
+    def test_reject_and_staff_post_is_instant(self):
+        post_json(self.client_kid, reverse('exhibition_wish'), {'text': '거절될 쪽지'})
+        w = WishMessage.objects.get()
+        post_json(self.client_boss, reverse('exhibition_wish_review', args=[w.pk]), {'action': 'reject'})
+        w.refresh_from_db(); self.assertFalse(w.is_visible or w.is_pending)
+        res = post_json(self.client_boss, reverse('exhibition_wish'), {'text': '선생님 응원'})
+        self.assertFalse(res.json().get('pending', False))
+        self.assertTrue(WishMessage.objects.get(text='선생님 응원').is_visible)

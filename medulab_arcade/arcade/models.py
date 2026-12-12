@@ -2312,6 +2312,7 @@ class WishMessage(models.Model):
     text = models.CharField('내용', max_length=60)
     color = models.CharField('쪽지 색', max_length=7, default='#fde68a')
     is_visible = models.BooleanField('보이기', default=True)
+    is_pending = models.BooleanField('승인 대기', default=False)
     created_at = models.DateTimeField('작성일', auto_now_add=True)
 
     class Meta:

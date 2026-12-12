@@ -46,6 +46,7 @@ def exhibition(request):
     awards = list(Award.objects.select_related('competition_type').order_by('-date_awarded', '-created_at'))
     certs = list(Certification.objects.order_by('-date_acquired', '-created_at'))
     wishes = list(WishMessage.objects.filter(is_visible=True)[:WISH_LIMIT])
+    pending = list(WishMessage.objects.filter(is_pending=True).order_by('created_at')[:50]) if request.user.is_staff else []
     avatar = None
     if request.user.is_authenticated:
         av = ExhibitionAvatar.objects.filter(user=request.user).first()
@@ -65,12 +66,13 @@ def exhibition(request):
             'url': reverse('board_cert_detail', args=[c.pk]),
         } for c in certs],
         'wishes': [_wish_dict(w) for w in wishes],
+        'pending': [_wish_dict(w) for w in pending],
         'avatar': avatar,
         'member': request.user.is_authenticated,
         'staff': request.user.is_staff,
         'options': {'hats': HATS, 'faces': FACES, 'noteColors': NOTE_COLORS},
         'urls': {'wish': reverse('exhibition_wish'), 'avatar': reverse('exhibition_avatar'),
-                 'hide': '/exhibition/wish/0/hide/', 'login': '/accounts/login/?next=/exhibition/'},
+                 'hide': '/exhibition/wish/0/hide/', 'review': '/exhibition/wish/0/review/', 'login': '/accounts/login/?next=/exhibition/'},
     }
     return render(request, 'arcade/exhibition.html', {
         'gallery_data': data, 'award_count': len(awards), 'cert_count': len(certs),
@@ -115,8 +117,12 @@ def wish_post(request):
         return JsonResponse({'ok': False, 'error': '오늘은 쪽지를 모두 붙였어요. 내일 또 만나요!'}, status=429)
     av = ExhibitionAvatar.objects.filter(user=request.user).first()
     nick = av.nickname if av else _default_nickname(request.user)
-    w = WishMessage.objects.create(user=request.user, nickname=nick, text=text, color=color)
-    return JsonResponse({'ok': True, 'wish': _wish_dict(w)})
+    if request.user.is_staff:           # 관리자가 쓴 쪽지는 바로 붙고, 학생 쪽지는 승인 뒤에 붙어요
+        w = WishMessage.objects.create(user=request.user, nickname=nick, text=text, color=color)
+        return JsonResponse({'ok': True, 'wish': _wish_dict(w)})
+    w = WishMessage.objects.create(user=request.user, nickname=nick, text=text, color=color,
+                                   is_visible=False, is_pending=True)
+    return JsonResponse({'ok': True, 'pending': True, 'wish': _wish_dict(w)})
 
 
 @login_required
@@ -128,3 +134,18 @@ def wish_hide(request, pk):
     w.is_visible = False
     w.save(update_fields=['is_visible'])
     return JsonResponse({'ok': True})
+
+@login_required
+@require_POST
+def wish_review(request, pk):
+    """관리자가 대기 중인 쪽지를 승인(approve) 또는 거절(reject)해요."""
+    if not request.user.is_staff:
+        return JsonResponse({'ok': False}, status=403)
+    w = get_object_or_404(WishMessage, pk=pk)
+    action = _json_body(request).get('action')
+    if action not in ('approve', 'reject'):
+        return JsonResponse({'ok': False, 'error': '알 수 없는 동작이에요.'}, status=400)
+    w.is_visible = action == 'approve'
+    w.is_pending = False
+    w.save(update_fields=['is_visible', 'is_pending'])
+    return JsonResponse({'ok': True, 'wish': _wish_dict(w) if w.is_visible else None})
