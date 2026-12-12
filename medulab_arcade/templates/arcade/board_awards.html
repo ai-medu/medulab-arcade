@@ -24,7 +24,7 @@
             {% endif %}
         </div>
     </div>
-    <div style="margin-bottom: 18px; color: var(--text-muted); font-size: 14px;">최신 수상순으로 표시됩니다.</div>
+    <div style="margin-bottom: 18px; color: var(--text-muted); font-size: 14px;"><b style="color:#fff;">총 {{ total_count }}개</b>{% if selected_competition_type %} · 이 대회 {{ shown_count }}개{% endif %} · 최신 수상순으로 표시됩니다.</div>
     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;">
         {% for award in awards %}
             <div style="background: rgba(255,255,255,0.05); border-radius: 16px; overflow: hidden; transition: transform 0.2s, background 0.2s; position: relative; border: 1px solid rgba(255,255,255,0.05);" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.transform='translateY(-4px)';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.transform='translateY(0)';">

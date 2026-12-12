@@ -6806,6 +6806,8 @@ def board_awards(request):
 
     return render(request, 'arcade/board_awards.html', {
         'awards': awards,
+        'total_count': Award.objects.count(),
+        'shown_count': awards.count(),
         'competition_types': competition_types,
         'selected_competition_type': selected_competition_type,
     })
@@ -6820,6 +6822,8 @@ def board_cert(request):
 
     return render(request, 'arcade/board_cert.html', {
         'certs': certs,
+        'total_count': Certification.objects.count(),
+        'shown_count': certs.count(),
         'cert_types': cert_types,
         'selected_cert_type': selected_cert_type,
     })
