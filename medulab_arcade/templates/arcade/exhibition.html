@@ -59,7 +59,7 @@
     <div class="ex-head">
         <div>
             <h1>🏛️ 메듀랩 전시관</h1>
-            <p>로비의 문으로 들어가 수상관·자격취득관을 구경하고, 소원의 방 벽에 응원 쪽지를 붙여 보세요. (시안)</p>
+            <p>로비의 문으로 들어가 수상관·자격취득관·학생 작품관·배움터를 구경하고, 소원의 방 벽에 응원 쪽지를 붙여 보세요.</p>
         </div>
         <div style="font-weight:800; font-size:14px;">🏆 수상 {{ award_count }}개 · 🏅 자격 {{ cert_count }}개</div>
     </div>
@@ -72,6 +72,8 @@
             <button type="button" data-go="start">🏛️ 로비</button>
             <button type="button" data-go="awards">🏆 수상관</button>
             <button type="button" data-go="certs">🏅 자격관</button>
+            <button type="button" data-go="works">🎨 작품관</button>
+            <button type="button" data-go="learn">📚 배움터</button>
             <button type="button" data-go="wall">💌 소원의 방</button>
             <button type="button" id="exModBtn" style="display:none;background:#b45309;">🛡️ 승인 대기 <b id="exModN">0</b></button>
             <button type="button" id="exHelpBtn">❓ 도움말</button>
@@ -153,7 +155,7 @@
         <div class="ex-steps">
             <div><b>1</b><span><u>W A S D</u> 또는 방향키로 걸어요. <u>Shift</u>를 누르면 달려요. (폰은 왼쪽 아래 조이스틱)</span></div>
             <div><b>2</b><span>마우스(손가락)를 끌면 시점이 돌아가고, 휠로 가까이·멀리 볼 수 있어요.</span></div>
-            <div><b>3</b><span>로비의 <u>문</u>으로 걸어 들어가면 🏆 수상관 · 🏅 자격취득관 · 💌 소원의 방으로 가요.</span></div>
+            <div><b>3</b><span>로비의 <u>문</u>으로 걸어 들어가면 🏆 수상관 · 🏅 자격취득관 · 💌 소원의 방 · 🎨 작품관 · 📚 배움터로 가요.</span></div>
             <div><b>4</b><span>액자나 쪽지를 누르거나 <u>E</u> 키를 누르면 크게 볼 수 있어요.</span></div>
             <div><b>5</b><span>가입한 회원은 <u>🎨 내 캐릭터</u>를 만들고 <u>💌 소원 쓰기</u>로 응원 쪽지를 남길 수 있어요.</span></div>
         </div>
@@ -271,6 +273,10 @@ const LOBBY = buildRoom(0, 0, 16, 0x34285c, 0x7a2f4f);
 const AWR = buildRoom(-100, 0, 14 + (rowsA - 1) * STEP, 0x3a2a63, 0x8a6a1f);
 const CER = buildRoom(100, 0, 14 + (rowsC - 1) * STEP, 0x1f3a4f, 0x1f6a6a);
 const WSH = buildRoom(0, -100, 18, 0x4a2f63, 0x9a3f6f);
+const nWk = D.works.length, nLe = D.learn.length;
+const rowsW = Math.max(1, Math.ceil(nWk / 2)), rowsL = Math.max(1, Math.ceil(nLe / 2));
+const WRK = buildRoom(-100, -100, 14 + (rowsW - 1) * STEP, 0x2f4a3a, 0x2f7a5a);
+const LRN = buildRoom(100, -100, 14 + (rowsL - 1) * STEP, 0x4a3f2a, 0x9a6a2a);
 
 // ---- 문
 const doors = [];
@@ -295,16 +301,23 @@ function addDoor(room, x, z, ry, emoji, title, sub, color, to, go) {
 addDoor(LOBBY, -HALF + 0.04, 0, Math.PI / 2, '🏆', '대회수상관', `${nAw}개의 수상`, '#b8860b', 'awards', '대회수상관으로');
 addDoor(LOBBY, HALF - 0.04, 0, -Math.PI / 2, '🏅', '자격취득관', `${nCe}개의 자격`, '#0f8a8a', 'certs', '자격취득관으로');
 addDoor(LOBBY, 0, LOBBY.end + 0.04, 0, '💌', '소원의 방', '응원 쪽지 벽', '#c2417a', 'wall', '소원의 방으로');
+// 로비 정면 벽의 문 2개 (작품관 · 배움터)
+addDoor(LOBBY, -5.6, LOBBY.front - 0.04, Math.PI, '🎨', '학생 작품관', nWk + '개의 작품', '#16875a', 'works', '학생 작품관으로');
+addDoor(LOBBY, 5.6, LOBBY.front - 0.04, Math.PI, '📚', '배움터', '수업·연습 바로가기', '#c2410c', 'learn', '배움터로');
 // 각 방 입구의 "로비로" 문
 addDoor(AWR, AWR.ox, AWR.front - 0.04, Math.PI, '🚪', '로비로', '', '#6D4BE0', 'fromAwards', '로비로');
 addDoor(CER, CER.ox, CER.front - 0.04, Math.PI, '🚪', '로비로', '', '#6D4BE0', 'fromCerts', '로비로');
 addDoor(WSH, WSH.ox, WSH.front - 0.04, Math.PI, '🚪', '로비로', '', '#6D4BE0', 'fromWall', '로비로');
+addDoor(WRK, WRK.ox, WRK.front - 0.04, Math.PI, '🚪', '로비로', '', '#6D4BE0', 'fromWorks', '로비로');
+addDoor(LRN, LRN.ox, LRN.front - 0.04, Math.PI, '🚪', '로비로', '', '#6D4BE0', 'fromLearn', '로비로');
 
 // ---- 간판
 sign('🏛️ 메듀랩 전시관', '학생들의 도전과 성장을 걸어서 만나요', 0, 5.4, LOBBY.front - 0.02, Math.PI, 9, 2);
-sign('원하는 문으로 걸어 들어가 보세요', '왼쪽 🏆 수상관  ·  오른쪽 🏅 자격관  ·  안쪽 💌 소원의 방', 0, 5.6, LOBBY.end + 0.03, 0, 9, 1.4);
+sign('원하는 문으로 걸어 들어가 보세요', '🏆 수상관 · 🏅 자격관 · 💌 소원의 방 · 🎨 작품관 · 📚 배움터', 0, 5.6, LOBBY.end + 0.03, 0, 9, 1.4);
 sign('🏆 대회수상관', `${nAw}개의 수상`, AWR.ox, 6.4, AWR.end + 0.03, 0, 8, 1.5);
 sign('🏅 자격취득관', `${nCe}개의 자격`, CER.ox, 6.4, CER.end + 0.03, 0, 8, 1.5);
+sign('🎨 학생 작품관', nWk ? '액자를 누르면 바로 플레이해요' : '아직 전시된 작품이 없어요', WRK.ox, 6.4, WRK.end + 0.03, 0, 8, 1.5);
+sign('📚 배움터', '가고 싶은 곳의 카드를 눌러 보세요', LRN.ox, 6.4, LRN.end + 0.03, 0, 8, 1.5);
 sign('💌 소원·응원 벽', '친구에게 응원의 한마디를 남겨요', WSH.ox, 7.35, WSH.end + 0.03, 0, 9, 1.0);
 
 // ------------------------------------------------------------ frames
@@ -323,6 +336,14 @@ function makeFrame(item, room, side, z) {
     g.position.set(side === 'L' ? room.ox - HALF + 0.07 : room.ox + HALF - 0.07, 3.2, z);
     g.rotation.y = side === 'L' ? Math.PI / 2 : -Math.PI / 2;
     scene.add(g);
+    if (!item.img && item.emoji) {          // 사진이 없으면 색 카드 + 이모지로 그려요
+        img.material.map = canvasTex(512, 384, (c, w, h) => {
+            c.fillStyle = item.color || '#4c1d95'; c.fillRect(0, 0, w, h);
+            c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.arc(w * 0.85, h * 0.15, 150, 0, 7); c.fill();
+            c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '170px sans-serif'; c.fillStyle = '#fff'; c.fillText(item.emoji, w / 2, h / 2);
+        });
+        img.material.color.set(0xffffff); img.scale.set(2.2, 1.65, 1);
+    }
     const rec = {kind: 'frame', item, group: g, img, loaded: false};
     [back, mat, img, cap].forEach(m => { m.userData.rec = rec; picks.push(m); });
     frames.push(rec);
@@ -330,6 +351,8 @@ function makeFrame(item, room, side, z) {
 // 좌우 벽에 번갈아 걸어요
 D.awards.forEach((a, i) => makeFrame(a, AWR, i % 2 ? 'R' : 'L', AWR.front - 7 - Math.floor(i / 2) * STEP));
 D.certs.forEach((c, i) => makeFrame(c, CER, i % 2 ? 'R' : 'L', CER.front - 7 - Math.floor(i / 2) * STEP));
+D.works.forEach((c, i) => makeFrame(c, WRK, i % 2 ? 'R' : 'L', WRK.front - 7 - Math.floor(i / 2) * STEP));
+D.learn.forEach((c, i) => makeFrame(c, LRN, i % 2 ? 'R' : 'L', LRN.front - 7 - Math.floor(i / 2) * STEP));
 function loadNear(px, pz) {
     for (const f of frames) {
         if (f.loaded || !f.item.img) continue;
@@ -612,7 +635,7 @@ function openFrame(rec) {
     $('exNoteBig').style.display = 'none';
     $('exBig').style.display = it.img ? '' : 'none'; $('exBig').src = it.img || '';
     $('exTitle').textContent = it.title; $('exSub').textContent = it.sub;
-    $('exLink').style.display = ''; $('exLink').href = it.url; $('exHide').style.display = 'none';
+    $('exLink').style.display = ''; $('exLink').href = it.url; $('exLink').textContent = it.cta || '자세히 보기'; $('exHide').style.display = 'none';
     show('exView');
 }
 function openNote(n) {
@@ -730,6 +753,10 @@ const ENTRY = {
     fromAwards: {room: LOBBY, x: -4.5, z: 0, yaw: H2, cam: -H2},
     fromCerts:  {room: LOBBY, x: 4.5, z: 0, yaw: -H2, cam: H2},
     fromWall:   {room: LOBBY, x: 0, z: -4.5, yaw: 0, cam: Math.PI},
+    works:  {room: WRK, x: WRK.ox, z: WRK.front - 5, yaw: Math.PI, cam: 0},
+    learn:  {room: LRN, x: LRN.ox, z: LRN.front - 5, yaw: Math.PI, cam: 0},
+    fromWorks:  {room: LOBBY, x: -5.6, z: 4.4, yaw: Math.PI, cam: 0},
+    fromLearn:  {room: LOBBY, x: 5.6, z: 4.4, yaw: Math.PI, cam: 0},
 };
 const fade = $('exFade');
 let lockUntil = 0;

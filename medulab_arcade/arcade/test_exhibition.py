@@ -81,3 +81,14 @@ class ExhibitionTests(TestCase):
         res = post_json(self.client_boss, reverse('exhibition_wish'), {'text': '선생님 응원'})
         self.assertFalse(res.json().get('pending', False))
         self.assertTrue(WishMessage.objects.get(text='선생님 응원').is_visible)
+
+    def test_works_and_learn_rooms(self):
+        from .models import Project
+        Project.objects.create(title='내 게임', slug='my-game', description='d', author=self.user,
+                               author_display_name='철수 초5', status='approved')
+        Project.objects.create(title='심사중', slug='wait', description='d', author=self.user,
+                               author_display_name='철수 초5', status='pending')
+        d = Client().get(reverse('exhibition')).context['gallery_data']
+        self.assertEqual([w['title'] for w in d['works']], ['내 게임'])
+        self.assertEqual(d['works'][0]['url'], '/play/my-game/')
+        self.assertTrue(len(d['learn']) >= 5 and all(c['url'].startswith('/') for c in d['learn']))

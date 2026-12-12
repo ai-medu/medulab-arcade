@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import Award, Certification, ExhibitionAvatar, WishMessage
+from .models import Award, Certification, ExhibitionAvatar, Project, WishMessage
 
 HATS = ['none', 'cap', 'crown', 'wizard', 'headband']
 FACES = ['😀', '😎', '🤩', '🥳', '🤖', '😺', '🐶', '🦊']
@@ -19,6 +19,19 @@ HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
 WISH_LIMIT = 40          # 벽에 붙여 보여 줄 최근 쪽지 수
 WISH_PER_DAY = 10
 WISH_GAP_SECONDS = 20
+
+
+WORKS_LIMIT = 40
+# 배움터 방: (이모지, 이름, 설명, URL 이름, 카드 색)
+LEARN_CARDS = [
+    ('🧩', '메듀코드', '블록을 쌓아 코딩을 배우고 미션을 풀어 봐요.', 'meducode', '#7c3aed'),
+    ('🏫', '클래스(수업)', '내가 듣는 수업과 학습 자료를 볼 수 있어요.', 'student_course_list', '#0ea5e9'),
+    ('🎨', '플레이존', '친구들이 만든 게임과 작품을 직접 해 봐요.', 'works_gallery', '#ec4899'),
+    ('⌨️', '타자연습', '빠르고 정확하게! 타자 실력을 키워요.', 'typing_home', '#10b981'),
+    ('🎮', '타자게임', '게임으로 즐기는 타자 대결.', 'typing_game', '#f59e0b'),
+    ('🖱️', '마우스연습', '마우스와 친해지는 연습 놀이.', 'mouse_practice', '#6366f1'),
+    ('🎟️', '특강', '특별 강의와 체험 프로그램 안내.', 'special_lecture_list', '#ef4444'),
+]
 
 
 def _default_nickname(user):
@@ -52,7 +65,18 @@ def exhibition(request):
         av = ExhibitionAvatar.objects.filter(user=request.user).first()
         avatar = _avatar_dict(av) if av else {'nickname': _default_nickname(request.user), 'color': '#6D4BE0',
                                               'hat': 'none', 'face': '😀', 'new': True}
+    works = [{
+        'title': pr.title,
+        'sub': f'{pr.author_display_name} · 플레이 {pr.play_count}회',
+        'img': pr.thumbnail.url if pr.thumbnail else '',
+        'emoji': pr.thumbnail_emoji, 'color': pr.color,
+        'url': reverse('play', kwargs={'slug': pr.slug}), 'cta': '플레이하기',
+    } for pr in Project.objects.filter(status='approved').exclude(slug='').order_by('-is_featured', '-created_at')[:WORKS_LIMIT]]
+    learn = [{'title': f'{e} {n}', 'sub': d, 'img': '', 'emoji': e, 'color': c, 'url': reverse(u), 'cta': '가 보기'}
+             for e, n, d, u, c in LEARN_CARDS]
     data = {
+        'works': works,
+        'learn': learn,
         'awards': [{
             'title': a.title or a.competition_name,
             'sub': f'{a.masked_name} · {a.award_name} · {a.date_awarded:%Y.%m.%d}',
