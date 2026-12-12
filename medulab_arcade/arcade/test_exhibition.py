@@ -116,3 +116,15 @@ class ExhibitionTests(TestCase):
         self.assertEqual(post_json(self.client_boss, url, {'room': 'moon', 'x': 0, 'z': 0, 'yaw': 0}).status_code, 400)
         self.assertEqual(post_json(self.client_boss, url, {**base, 'x': 'abc'}).status_code, 400)
         shutil.rmtree(exhibition.PRESENCE_DIR, ignore_errors=True)
+
+    def test_outfit_fields_saved_and_validated(self):
+        url = reverse('exhibition_avatar')
+        full = {'nickname': '패션왕', 'color': '#ef4444', 'hat': 'none', 'face': '😎', 'skin': '#d99a6c', 'hair': 'ponytail',
+                'hairColor': '#5a3a22', 'top': 'hoodie', 'bottom': 'skirt', 'bottomColor': '#1f2a44', 'outfit': 'hanbok', 'acc': 'wings'}
+        self.assertEqual(post_json(self.client_kid, url, full).status_code, 200)
+        av = ExhibitionAvatar.objects.get(user=self.user)
+        self.assertEqual((av.hair, av.top, av.bottom, av.outfit, av.acc, av.skin), ('ponytail', 'hoodie', 'skirt', 'hanbok', 'wings', '#d99a6c'))
+        d = self.client_kid.get(reverse('exhibition')).context['gallery_data']['avatar']
+        self.assertEqual((d['outfit'], d['acc'], d['hairColor']), ('hanbok', 'wings', '#5a3a22'))
+        for bad in ({'outfit': 'rocket'}, {'acc': '<x>'}, {'hair': 'afro'}, {'top': 'x'}, {'bottom': 'x'}, {'skin': 'brown'}, {'bottomColor': 'red'}):
+            self.assertEqual(post_json(self.client_kid, url, {**full, **bad}).status_code, 400, bad)

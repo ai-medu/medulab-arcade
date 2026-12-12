@@ -17,6 +17,11 @@ from django.views.decorators.http import require_POST
 from .models import Award, Certification, ExhibitionAvatar, Project, WishMessage
 
 HATS = ['none', 'cap', 'crown', 'wizard', 'headband']
+HAIRS = ['short', 'long', 'ponytail', 'bun', 'none']
+TOPS = ['tshirt', 'long', 'hoodie', 'vest']
+BOTTOMS = ['pants', 'shorts', 'skirt']
+OUTFITS = ['none', 'dress', 'uniform', 'labcoat', 'hanbok', 'astronaut']
+ACCS = ['none', 'glasses', 'headphones', 'backpack', 'scarf', 'cape', 'wings', 'medal', 'bowtie']
 FACES = ['😀', '😎', '🤩', '🥳', '🤖', '😺', '🐶', '🦊']
 NOTE_COLORS = ['#fde68a', '#fecaca', '#bbf7d0', '#bfdbfe', '#ddd6fe', '#fbcfe8']
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
@@ -44,7 +49,9 @@ def _default_nickname(user):
 
 
 def _avatar_dict(av):
-    return {'nickname': av.nickname, 'color': av.body_color, 'hat': av.hat, 'face': av.face}
+    return {'nickname': av.nickname, 'color': av.body_color, 'hat': av.hat, 'face': av.face, 'skin': av.skin,
+            'hair': av.hair, 'hairColor': av.hair_color, 'top': av.top, 'bottom': av.bottom,
+            'bottomColor': av.bottom_color, 'outfit': av.outfit, 'acc': av.acc}
 
 
 def _wish_dict(w):
@@ -68,7 +75,9 @@ def exhibition(request):
     if request.user.is_authenticated:
         av = ExhibitionAvatar.objects.filter(user=request.user).first()
         avatar = _avatar_dict(av) if av else {'nickname': _default_nickname(request.user), 'color': '#6D4BE0',
-                                              'hat': 'none', 'face': '😀', 'new': True}
+                                              'hat': 'none', 'face': '😀', 'skin': '#ffdcc0', 'hair': 'short',
+                                              'hairColor': '#2b1b12', 'top': 'tshirt', 'bottom': 'pants',
+                                              'bottomColor': '#334155', 'outfit': 'none', 'acc': 'none', 'new': True}
     works = [{
         'title': pr.title,
         'sub': f'{pr.author_display_name} · 플레이 {pr.play_count}회',
@@ -98,7 +107,7 @@ def exhibition(request):
         'avatar': avatar,
         'member': request.user.is_authenticated,
         'staff': request.user.is_staff,
-        'options': {'hats': HATS, 'faces': FACES, 'noteColors': NOTE_COLORS, 'phrases': PHRASES},
+        'options': {'hats': HATS, 'hairs': HAIRS, 'tops': TOPS, 'bottoms': BOTTOMS, 'outfits': OUTFITS, 'accs': ACCS, 'faces': FACES, 'noteColors': NOTE_COLORS, 'phrases': PHRASES},
         'urls': {'wish': reverse('exhibition_wish'), 'avatar': reverse('exhibition_avatar'),
                  'hide': '/exhibition/wish/0/hide/', 'review': '/exhibition/wish/0/review/', 'presence': reverse('exhibition_presence'), 'login': '/accounts/login/?next=/exhibition/'},
     }
@@ -118,10 +127,16 @@ def avatar_save(request):
     face = str(body.get('face', '😀'))
     if not nick:
         return JsonResponse({'ok': False, 'error': '별명을 적어 주세요.'}, status=400)
-    if not HEX.match(color) or hat not in HATS or face not in FACES:
+    skin, hair_color, bottom_color = (str(body.get(k, d)) for k, d in (('skin', '#ffdcc0'), ('hairColor', '#2b1b12'), ('bottomColor', '#334155')))
+    hair, top, bottom = (str(body.get(k, d)) for k, d in (('hair', 'short'), ('top', 'tshirt'), ('bottom', 'pants')))
+    outfit, acc = (str(body.get(k, 'none')) for k in ('outfit', 'acc'))
+    if (not all(HEX.match(c) for c in (color, skin, hair_color, bottom_color)) or hat not in HATS or face not in FACES
+            or hair not in HAIRS or top not in TOPS or bottom not in BOTTOMS or outfit not in OUTFITS or acc not in ACCS):
         return JsonResponse({'ok': False, 'error': '고른 값이 올바르지 않아요.'}, status=400)
     av, _ = ExhibitionAvatar.objects.update_or_create(
-        user=request.user, defaults={'nickname': nick, 'body_color': color, 'hat': hat, 'face': face})
+        user=request.user, defaults={'nickname': nick, 'body_color': color, 'hat': hat, 'face': face, 'skin': skin,
+                                     'hair': hair, 'hair_color': hair_color, 'top': top, 'bottom': bottom,
+                                     'bottom_color': bottom_color, 'outfit': outfit, 'acc': acc})
     return JsonResponse({'ok': True, 'avatar': _avatar_dict(av)})
 
 
@@ -188,7 +203,8 @@ MIN_GAP = 0.4
 PHRASES = ['안녕! 👋', '멋져요! 👍', '대단해요! 👏', '같이 구경해요 😊', '와~ 🤩', '화이팅! 💪']
 ROOM_KEYS = {'lobby', 'awards', 'certs', 'works', 'learn', 'wall'}
 GID = re.compile(r'^[a-z0-9]{8,16}$')
-GUEST_AVATAR = {'nickname': '방문객', 'color': '#6D4BE0', 'hat': 'none', 'face': '🤖'}
+GUEST_AVATAR = {'nickname': '방문객', 'color': '#6D4BE0', 'hat': 'none', 'face': '🤖', 'skin': '#ffdcc0', 'hair': 'none',
+                'hairColor': '#2b1b12', 'top': 'tshirt', 'bottom': 'pants', 'bottomColor': '#334155', 'outfit': 'none', 'acc': 'none'}
 
 
 def _num(v, lim):

@@ -2295,6 +2295,14 @@ class ExhibitionAvatar(models.Model):
     body_color = models.CharField('몸 색', max_length=7, default='#6D4BE0')
     hat = models.CharField('모자', max_length=12, default='none')
     face = models.CharField('얼굴', max_length=8, default='😀')
+    skin = models.CharField('피부색', max_length=7, default='#ffdcc0')
+    hair = models.CharField('머리 모양', max_length=12, default='short')
+    hair_color = models.CharField('머리 색', max_length=7, default='#2b1b12')
+    top = models.CharField('상의', max_length=12, default='tshirt')
+    bottom = models.CharField('하의', max_length=12, default='pants')
+    bottom_color = models.CharField('하의 색', max_length=7, default='#334155')
+    outfit = models.CharField('세트 의상', max_length=12, default='none')
+    acc = models.CharField('악세사리', max_length=12, default='none')
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

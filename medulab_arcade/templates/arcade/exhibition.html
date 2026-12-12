@@ -44,6 +44,10 @@
   .ex-avr { flex:0 0 280px; margin:0 auto; }
   .ex-pv { position:relative; width:280px; height:370px; border-radius:16px; background:linear-gradient(#4a3a8f,#241a4d); touch-action:none; cursor:grab; overflow:hidden; }
   @media (max-width:700px) { .ex-avr { order:-1; flex:0 0 100%; } .ex-pv { width:100%; height:260px; } }
+  .ex-tabs { display:flex; flex-wrap:wrap; gap:5px; margin-top:12px; }
+  .ex-tabs button { border:0; background:#f3f0ff; color:#4a31a8; font:inherit; font-size:13px; font-weight:800; padding:7px 10px; border-radius:10px; cursor:pointer; }
+  .ex-tabs button.on { background:#6D4BE0; color:#fff; }
+  .ex-tabbody { min-height:190px; }
   .ex-fade { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .22s; z-index:6; }
   .ex-steps div { display:flex; gap:10px; align-items:flex-start; margin:9px 0; font-size:14.5px; line-height:1.55; }
   .ex-steps b { flex:0 0 26px; height:26px; border-radius:50%; background:#6D4BE0; color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; }
@@ -144,9 +148,8 @@
             <div class="ex-avl">
                 <label style="margin-top:0;">별명 (쪽지에 이 이름이 보여요)</label>
                 <input type="text" id="exNick" maxlength="12" placeholder="예) 코딩왕">
-                <label>몸 색</label><div class="ex-chips" id="exColors"></div>
-                <label>모자</label><div class="ex-chips" id="exHats"></div>
-                <label>얼굴</label><div class="ex-chips" id="exFaces"></div>
+                <div class="ex-tabs" id="exTabs"></div>
+                <div id="exTabBody" class="ex-tabbody"></div>
                 <div class="row"><button type="button" class="go" id="exAvSave" style="background:#6D4BE0;color:#fff;">저장하기</button><button type="button" data-close>닫기</button></div>
             </div>
             <div class="ex-avr">
@@ -408,22 +411,21 @@ renderWall();
 // ------------------------------------------------------------ avatar
 const HAT_LABEL = {none: '없음', cap: '야구모자', crown: '왕관', wizard: '마법사', headband: '머리띠'};
 const COLORS = ['#6D4BE0', '#ef4444', '#f59e0b', '#10b981', '#0ea5e9', '#ec4899', '#111827', '#f8fafc'];
-let myCfg = D.avatar ? {nickname: D.avatar.nickname, color: D.avatar.color, hat: D.avatar.hat, face: D.avatar.face}
-                     : {nickname: '방문객', color: '#6D4BE0', hat: 'none', face: '🤖'};
+let myCfg = D.avatar ? {...D.avatar} : {nickname: '방문객', color: '#6D4BE0', hat: 'none', face: '🤖', hair: 'none'};
 let me = null, limbs = {};
 // ---- 얼굴: 머리 구에 직접 그려 붙여서 진짜 얼굴처럼 보여요
 function faceLook(f) {
     const L = {
         '😀': {skin: '#ffd9b0'}, '😎': {skin: '#ffd9b0'}, '🤩': {skin: '#ffd9b0'}, '🥳': {skin: '#ffd9b0'},
-        '🤖': {skin: '#cfd8e6'}, '😺': {skin: '#f3c98b', ear: 0xf3c98b, ears: 'point'},
-        '🐶': {skin: '#d9ad7c', ear: 0x7a4b25, ears: 'floppy'}, '🦊': {skin: '#f28a3a', ear: 0xe36f1d, ears: 'point'},
+        '🤖': {skin: '#cfd8e6', fixed: true}, '😺': {skin: '#f3c98b', ear: 0xf3c98b, ears: 'point', fixed: true},
+        '🐶': {skin: '#d9ad7c', ear: 0x7a4b25, ears: 'floppy', fixed: true}, '🦊': {skin: '#f28a3a', ear: 0xe36f1d, ears: 'point', fixed: true},
     };
     return L[f] || L['😀'];
 }
-function headTexture(face) {
+function headTexture(face, skin) {
     const fx = faceLook(face);
     return canvasTex(1024, 512, (g) => {
-        g.fillStyle = fx.skin; g.fillRect(0, 0, 1024, 512);
+        g.fillStyle = fx.fixed ? fx.skin : skin; g.fillRect(0, 0, 1024, 512);
         const cx = 256, cy = 244;             // 얼굴 정면 = 텍스처 u=0.25
         const ink = '#2a1a14';
         const eye = (x, y, r, look) => {
@@ -486,40 +488,153 @@ function headTexture(face) {
             openMouth(46, 40); blush();
         }
     });
-}function buildAvatar(cfg) {
+}const AV_DEFAULT = {color: '#6D4BE0', hat: 'none', face: '😀', skin: '#ffdcc0', hair: 'short', hairColor: '#2b1b12',
+    top: 'tshirt', bottom: 'pants', bottomColor: '#334155', outfit: 'none', acc: 'none'};
+function lam(c) { return new THREE.MeshLambertMaterial({color: c}); }
+function buildAvatar(cfg0) {
+    const cfg = {...AV_DEFAULT, ...cfg0};
     const g = new THREE.Group();
-    const body = new THREE.MeshLambertMaterial({color: cfg.color});
-    const dark = new THREE.MeshLambertMaterial({color: new THREE.Color(cfg.color).multiplyScalar(0.7)});
     const fx = faceLook(cfg.face);
-    const skin = new THREE.MeshLambertMaterial({map: headTexture(cfg.face)});
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.7, 0.36), body); torso.position.y = 1.0; g.add(torso);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 24), skin); head.position.y = 1.62; g.add(head);
-    if (fx.ears && (cfg.hat === 'none' || cfg.hat === 'headband')) {
-        const earMat = new THREE.MeshLambertMaterial({color: fx.ear});
-        if (fx.ears === 'point') {
-            [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 4), earMat); e.position.set(s * 0.19, 1.93, 0); e.rotation.z = -s * 0.25; g.add(e); });
-        } else {
-            [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.2), earMat); e.position.set(s * 0.36, 1.66, 0); e.rotation.z = s * 0.18; g.add(e); });
+    const skinC = fx.fixed ? fx.skin : cfg.skin;
+    const skinM = lam(skinC), shoeM = lam(0x2b2b36);
+    const set = cfg.outfit;
+    // ---- 옷 색/종류 정하기 (세트는 상의·하의를 덮어써요)
+    let topC = cfg.color, botC = cfg.bottomColor, sleeve = {tshirt: 'short', long: 'long', hoodie: 'long', vest: 'none'}[cfg.top] || 'short';
+    let botType = cfg.bottom, longSkirt = false, hood = cfg.top === 'hoodie';
+    if (set === 'dress') { botType = 'dress'; sleeve = 'short'; hood = false; }
+    if (set === 'uniform') { topC = '#f8fafc'; botC = '#1f2a44'; sleeve = 'none'; hood = false; }
+    if (set === 'labcoat') { sleeve = 'long'; hood = false; }
+    if (set === 'hanbok') { botType = 'hanbok'; sleeve = 'long'; hood = false; }
+    if (set === 'astronaut') { topC = '#f1f5f9'; botC = '#f1f5f9'; botType = 'pants'; sleeve = 'long'; hood = false; }
+    const topM = lam(topC), botM = lam(botC);
+    const add = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); (parent || g).add(m); return m; };
+
+    // ---- 몸통 (어깨가 넓고 허리가 잘록한 모양)
+    const torso = add(new THREE.CylinderGeometry(0.27, 0.215, 0.68, 20), topM, 0, 1.0, 0); torso.scale.z = 0.62;
+    add(new THREE.CylinderGeometry(0.085, 0.095, 0.14, 12), skinM, 0, 1.38, 0);                       // 목
+    [-1, 1].forEach(s => add(new THREE.SphereGeometry(0.1, 14, 10), sleeve === 'none' && set !== 'astronaut' && !(set === 'uniform') ? skinM : topM, s * 0.285, 1.3, 0));
+    if (hood) { const h = add(new THREE.SphereGeometry(0.17, 14, 10), topM, 0, 1.4, -0.12); h.scale.set(1.1, 0.75, 0.7); }
+    // ---- 하의
+    const waist = add(new THREE.CylinderGeometry(0.225, 0.245, 0.2, 18), botType === 'dress' ? topM : botType === 'hanbok' ? botM : botM, 0, 0.72, 0); waist.scale.z = 0.66;
+    if (botType === 'skirt') add(new THREE.CylinderGeometry(0.22, 0.36, 0.3, 22), botM, 0, 0.58, 0).scale.z = 0.85;
+    if (botType === 'dress') add(new THREE.CylinderGeometry(0.22, 0.4, 0.46, 22), topM, 0, 0.5, 0).scale.z = 0.85;
+    if (botType === 'hanbok') add(new THREE.CylinderGeometry(0.2, 0.46, 0.8, 22), botM, 0, 0.5, 0).scale.z = 0.9;
+    // ---- 팔 (어깨 → 팔꿈치 → 손)
+    function arm(side) {
+        const sh = new THREE.Group(); sh.position.set(side * 0.35, 1.3, 0); g.add(sh);
+        add(new THREE.CapsuleGeometry(0.068, 0.25, 4, 10), skinM, 0, -0.17, 0, sh);
+        const el = new THREE.Group(); el.position.set(0, -0.34, 0); el.rotation.x = -0.22; sh.add(el);
+        add(new THREE.CapsuleGeometry(0.06, 0.2, 4, 10), skinM, 0, -0.12, 0, el);
+        add(new THREE.SphereGeometry(set === 'astronaut' ? 0.085 : 0.07, 12, 10), set === 'astronaut' ? lam(0x94a3b8) : skinM, 0, -0.27, 0, el);
+        const sleeveM = set === 'uniform' ? lam(0x1f2a44) : set === 'labcoat' ? lam(0xffffff) : topM;
+        const wide = set === 'hanbok' ? 1.35 : 1;
+        if (sleeve !== 'none' || set === 'uniform') {
+            add(new THREE.CapsuleGeometry(0.082 * wide, sleeve === 'short' ? 0.15 : 0.24, 4, 10), sleeveM, 0, sleeve === 'short' ? -0.1 : -0.17, 0, sh);
+            if (sleeve === 'long' || set === 'uniform') add(new THREE.CapsuleGeometry(0.072 * wide, 0.17, 4, 10), sleeveM, 0, -0.1, 0, el);
         }
-    }    function limb(w, h, d, x, y, mat) {
-        const pivot = new THREE.Group(); pivot.position.set(x, y, 0);
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.y = -h / 2; pivot.add(m); g.add(pivot); return pivot;
+        return sh;
     }
-    g.userData.limbs = {
-        armL: limb(0.18, 0.62, 0.18, -0.42, 1.32, body), armR: limb(0.18, 0.62, 0.18, 0.42, 1.32, body),
-        legL: limb(0.22, 0.66, 0.24, -0.16, 0.66, dark), legR: limb(0.22, 0.66, 0.24, 0.16, 0.66, dark),
-    };
-    const hatMat = new THREE.MeshLambertMaterial({color: cfg.hat === 'crown' ? 0xf5c518 : cfg.hat === 'wizard' ? 0x4338ca : cfg.hat === 'headband' ? 0xef4444 : 0x1f2937});
+    // ---- 다리 (엉덩이 → 무릎 → 신발)
+    function leg(side) {
+        const hp = new THREE.Group(); hp.position.set(side * 0.13, 0.66, 0); g.add(hp);
+        add(new THREE.CapsuleGeometry(0.095, 0.27, 4, 10), skinM, 0, -0.2, 0, hp);
+        const kn = new THREE.Group(); kn.position.set(0, -0.4, 0); hp.add(kn);
+        add(new THREE.CapsuleGeometry(0.08, 0.22, 4, 10), skinM, 0, -0.14, 0, kn);
+        add(new THREE.BoxGeometry(0.17, 0.1, 0.3), set === 'astronaut' ? lam(0x94a3b8) : shoeM, 0, -0.3, 0.05, kn);
+        const long = botType === 'pants' || set === 'uniform' && botType !== 'skirt';
+        if (botType === 'pants' || botType === 'shorts' || (set === 'uniform' && (botType === 'pants' || botType === 'shorts'))) {
+            add(new THREE.CapsuleGeometry(0.108, botType === 'shorts' ? 0.14 : 0.27, 4, 10), botM, 0, botType === 'shorts' ? -0.14 : -0.2, 0, hp);
+            if (botType === 'pants') add(new THREE.CapsuleGeometry(0.092, 0.22, 4, 10), botM, 0, -0.14, 0, kn);
+        }
+        if (botType === 'skirt' || botType === 'dress' || botType === 'hanbok') add(new THREE.SphereGeometry(0.085, 8, 6), skinM, 0, -0.52, 0, hp).visible = false;
+        return hp;
+    }
+    g.userData.limbs = {armL: arm(-1), armR: arm(1), legL: leg(-1), legR: leg(1)};
+
+    // ---- 세트 의상의 덧입는 부분
+    if (set === 'uniform') {
+        const blazer = add(new THREE.CylinderGeometry(0.285, 0.23, 0.5, 20), lam(0x1f2a44), 0, 1.08, 0); blazer.scale.z = 0.66;
+        add(new THREE.BoxGeometry(0.09, 0.3, 0.02), lam(0xdc2626), 0, 1.18, 0.2);                       // 넥타이
+        add(new THREE.BoxGeometry(0.14, 0.14, 0.02), lam(0xf8fafc), 0, 1.3, 0.19).rotation.z = Math.PI / 4;
+    } else if (set === 'labcoat') {
+        const coat = add(new THREE.CylinderGeometry(0.295, 0.34, 0.95, 22, 1, true), new THREE.MeshLambertMaterial({color: 0xffffff, side: THREE.DoubleSide}), 0, 0.88, 0); coat.scale.z = 0.7;
+        add(new THREE.BoxGeometry(0.12, 0.3, 0.03), lam(0xe2e8f0), 0, 1.18, 0.21);                      // 앞 단추 줄
+        [-1, 1].forEach(s => add(new THREE.BoxGeometry(0.1, 0.08, 0.04), lam(0xe2e8f0), s * 0.09, 1.34, 0.17));
+    } else if (set === 'hanbok') {
+        const jg = add(new THREE.CylinderGeometry(0.28, 0.25, 0.46, 20), topM, 0, 1.1, 0); jg.scale.z = 0.66;
+        add(new THREE.BoxGeometry(0.06, 0.34, 0.02), lam(0xffffff), -0.04, 1.2, 0.2).rotation.z = 0.35;  // 깃
+        add(new THREE.BoxGeometry(0.06, 0.34, 0.02), lam(0xffffff), 0.04, 1.2, 0.2).rotation.z = -0.35;
+        add(new THREE.BoxGeometry(0.05, 0.28, 0.02), lam(0xdc2626), 0.02, 1.0, 0.205);                  // 고름
+    } else if (set === 'astronaut') {
+        add(new THREE.BoxGeometry(0.24, 0.2, 0.02), lam(0x38bdf8), 0, 1.08, 0.18);                       // 가슴 패널
+        add(new THREE.BoxGeometry(0.4, 0.05, 0.02), lam(0xf97316), 0, 0.9, 0.18);
+        add(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 14), lam(0x94a3b8), 0, 1.36, 0);                  // 목 링
+        add(new THREE.BoxGeometry(0.4, 0.5, 0.18), lam(0xcbd5e1), 0, 1.05, -0.24);                       // 산소통
+    }
+
+    // ---- 머리 + 얼굴(머리 구에 직접 그려요)
+    const head = add(new THREE.SphereGeometry(0.34, 32, 24), new THREE.MeshLambertMaterial({map: headTexture(cfg.face, skinC)}), 0, 1.62, 0);
+    if (fx.ears && (cfg.hat === 'none' || cfg.hat === 'headband')) {
+        const earMat = lam(fx.ear);
+        if (fx.ears === 'point') [-1, 1].forEach(s => { const e = add(new THREE.ConeGeometry(0.11, 0.26, 4), earMat, s * 0.19, 1.93, 0); e.rotation.z = -s * 0.25; });
+        else [-1, 1].forEach(s => { const e = add(new THREE.BoxGeometry(0.1, 0.3, 0.2), earMat, s * 0.36, 1.66, 0); e.rotation.z = s * 0.18; });
+    } else if (!fx.fixed) {
+        [-1, 1].forEach(s => add(new THREE.SphereGeometry(0.055, 10, 8), skinM, s * 0.335, 1.6, 0).scale.set(0.5, 1, 0.8));   // 사람 귀
+    }
+    // ---- 머리카락
+    if (cfg.hair !== 'none' && !fx.ears) {
+        const hairM = lam(cfg.hairColor);
+        add(new THREE.SphereGeometry(0.356, 28, 16, 0, Math.PI * 2, 0, 1.02), hairM, 0, 1.62, 0);                       // 윗머리(앞머리선까지)
+        add(new THREE.SphereGeometry(0.356, 28, 16, Math.PI * 0.8, Math.PI * 1.4, 0, cfg.hair === 'long' ? 2.2 : 1.7), hairM, 0, 1.62, 0);   // 뒷머리·옆머리
+        if (cfg.hair === 'long') { const b = add(new THREE.BoxGeometry(0.56, 0.5, 0.14), hairM, 0, 1.27, -0.2); b.scale.set(1, 1, 1); }
+        if (cfg.hair === 'ponytail') {
+            add(new THREE.SphereGeometry(0.05, 10, 8), lam(0xef4444), 0, 1.78, -0.33);
+            const t = add(new THREE.CapsuleGeometry(0.07, 0.36, 4, 10), hairM, 0, 1.52, -0.38); t.rotation.x = -0.25;
+        }
+        if (cfg.hair === 'bun') add(new THREE.SphereGeometry(0.15, 14, 10), hairM, 0, 2.0, -0.08);
+    }
+    // ---- 모자
+    const hatMat = lam(cfg.hat === 'crown' ? 0xf5c518 : cfg.hat === 'wizard' ? 0x4338ca : cfg.hat === 'headband' ? 0xef4444 : 0x1f2937);
     if (cfg.hat === 'cap') {
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), hatMat); dome.position.y = 1.78; g.add(dome);
-        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.3), hatMat); brim.position.set(0, 1.8, 0.36); g.add(brim);
+        add(new THREE.SphereGeometry(0.37, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), hatMat, 0, 1.78, 0);
+        add(new THREE.BoxGeometry(0.5, 0.04, 0.3), hatMat, 0, 1.8, 0.36);
     } else if (cfg.hat === 'crown') {
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.26, 0.26, 5), hatMat); c.position.y = 2.0; g.add(c);
+        add(new THREE.CylinderGeometry(0.3, 0.26, 0.26, 5), hatMat, 0, 2.0, 0);
     } else if (cfg.hat === 'wizard') {
-        const c = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.8, 16), hatMat); c.position.y = 2.2; g.add(c);
-        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 20), hatMat); b.position.y = 1.84; g.add(b);
+        add(new THREE.ConeGeometry(0.34, 0.8, 16), hatMat, 0, 2.2, 0);
+        add(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 20), hatMat, 0, 1.84, 0);
     } else if (cfg.hat === 'headband') {
-        const b = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 24), hatMat); b.position.y = 1.78; b.rotation.x = Math.PI / 2; g.add(b);
+        add(new THREE.TorusGeometry(0.34, 0.04, 8, 24), hatMat, 0, 1.78, 0).rotation.x = Math.PI / 2;
+    }
+    // ---- 악세사리
+    const dark = lam(0x1f2937), red = lam(0xdc2626);
+    if (cfg.acc === 'glasses') {
+        [-1, 1].forEach(s => add(new THREE.TorusGeometry(0.075, 0.013, 8, 18), dark, s * 0.11, 1.63, 0.325));
+        add(new THREE.BoxGeometry(0.07, 0.014, 0.014), dark, 0, 1.65, 0.33);
+    } else if (cfg.acc === 'headphones') {
+        add(new THREE.TorusGeometry(0.37, 0.03, 8, 24, Math.PI), lam(0xef4444), 0, 1.62, 0);
+        [-1, 1].forEach(s => { const c = add(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 14), dark, s * 0.37, 1.62, 0); c.rotation.z = Math.PI / 2; });
+    } else if (cfg.acc === 'backpack') {
+        add(new THREE.BoxGeometry(0.4, 0.5, 0.2), lam(0xf59e0b), 0, 1.05, -0.26);
+        add(new THREE.BoxGeometry(0.28, 0.2, 0.06), lam(0xd97706), 0, 0.95, -0.38);
+        [-1, 1].forEach(s => add(new THREE.BoxGeometry(0.05, 0.5, 0.02), lam(0xd97706), s * 0.13, 1.08, 0.2));
+    } else if (cfg.acc === 'scarf') {
+        add(new THREE.TorusGeometry(0.15, 0.065, 10, 20), red, 0, 1.31, 0).rotation.x = Math.PI / 2;
+        add(new THREE.BoxGeometry(0.1, 0.36, 0.05), red, 0.1, 1.1, 0.2);
+    } else if (cfg.acc === 'cape') {
+        const c = add(new THREE.BoxGeometry(0.6, 0.85, 0.03), red, 0, 0.92, -0.2); c.rotation.x = 0.12;
+        add(new THREE.BoxGeometry(0.34, 0.06, 0.06), lam(0xf5c518), 0, 1.33, 0.16);
+    } else if (cfg.acc === 'wings') {
+        [-1, 1].forEach(s => {
+            const a = add(new THREE.BoxGeometry(0.34, 0.62, 0.03), lam(0xffffff), s * 0.28, 1.2, -0.25); a.rotation.set(0, s * 0.5, s * 0.45);
+            const b = add(new THREE.BoxGeometry(0.26, 0.42, 0.03), lam(0xe0f2fe), s * 0.36, 0.98, -0.25); b.rotation.set(0, s * 0.5, s * 0.6);
+        });
+    } else if (cfg.acc === 'medal') {
+        add(new THREE.BoxGeometry(0.05, 0.22, 0.015), red, 0, 1.24, 0.2);
+        add(new THREE.CylinderGeometry(0.075, 0.075, 0.025, 18), lam(0xf5c518), 0, 1.1, 0.21).rotation.x = Math.PI / 2;
+    } else if (cfg.acc === 'bowtie') {
+        [-1, 1].forEach(s => { const c = add(new THREE.ConeGeometry(0.07, 0.12, 4), red, s * 0.075, 1.3, 0.18); c.rotation.z = s * Math.PI / 2; });
+        add(new THREE.SphereGeometry(0.03, 8, 6), red, 0, 1.3, 0.18);
     }
     const tag = labelPlane(cfg.nickname, '', 1.0, 0.26, 'rgba(0,0,0,0)', '#ffffff');
     tag.material.transparent = true; tag.position.y = 2.55; tag.userData.billboard = true; g.add(tag);
@@ -700,22 +815,54 @@ $('exWishSend').addEventListener('click', async () => {
 
 // 캐릭터 만들기
 let draft = null;
+const LBL = {
+    hat: HAT_LABEL,
+    hair: {short: '짧은 머리', long: '긴 머리', ponytail: '묶은 머리', bun: '똥머리', none: '민머리'},
+    top: {tshirt: '반팔티', long: '긴팔티', hoodie: '후드티', vest: '민소매'},
+    bottom: {pants: '긴바지', shorts: '반바지', skirt: '치마'},
+    outfit: {none: '없음', dress: '원피스', uniform: '교복', labcoat: '과학자 가운', hanbok: '한복', astronaut: '우주복'},
+    acc: {none: '없음', glasses: '안경', headphones: '헤드폰', backpack: '가방', scarf: '목도리', cape: '망토', wings: '날개', medal: '메달', bowtie: '나비넥타이'},
+};
+const OPT_KEY = {hat: 'hats', hair: 'hairs', top: 'tops', bottom: 'bottoms', outfit: 'outfits', acc: 'accs', face: 'faces'};
+const SKINS = ['#ffe6d2', '#ffdcc0', '#f1b98a', '#d99a6c', '#a9714b', '#6f4a31'];
+const HAIR_COLORS = ['#2b1b12', '#5a3a22', '#b5651d', '#f2d16b', '#c0392b', '#7c3aed', '#111827', '#e5e7eb'];
+const BOT_COLORS = ['#334155', '#1f2a44', '#111827', '#2563eb', '#7c3aed', '#16a34a', '#dc2626', '#f5f5f4'];
+const TABS = [
+    {name: '🙂 기본', rows: [['피부색', 'skin', SKINS], ['얼굴', 'face']]},
+    {name: '💇 머리', rows: [['머리 모양', 'hair'], ['머리 색', 'hairColor', HAIR_COLORS], ['모자', 'hat']]},
+    {name: '👕 상의', rows: [['상의 종류', 'top'], ['상의 색', 'color', COLORS]]},
+    {name: '👖 하의', rows: [['하의 종류', 'bottom'], ['하의 색', 'bottomColor', BOT_COLORS]]},
+    {name: '🧥 세트', rows: [['세트 의상 (고르면 상의·하의 대신 입어요)', 'outfit'], ['원피스·한복 색', 'color', COLORS]]},
+    {name: '🎒 꾸미기', rows: [['악세사리', 'acc']]},
+];
+let tabNo = 0;
+function renderTabs() {
+    const bar = $('exTabs'); bar.innerHTML = '';
+    TABS.forEach((tb, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = tb.name; if (i === tabNo) b.classList.add('on');
+        b.addEventListener('click', () => { tabNo = i; renderTabs(); }); bar.appendChild(b);
+    });
+    const body = $('exTabBody'); body.innerHTML = '';
+    TABS[tabNo].rows.forEach(([title, key, colors], n) => {
+        const lab = document.createElement('label'); lab.textContent = title; body.appendChild(lab);
+        const box = document.createElement('div'); box.className = 'ex-chips'; box.id = 'exRow' + n; body.appendChild(box);
+        const pick = (v) => { draft[key] = v; setPreview({...draft}); };
+        if (colors) chips(box.id, colors, draft[key], pick, swatch);
+        else chips(box.id, D.options[OPT_KEY[key]], draft[key], pick, (b, v) => b.textContent = key === 'face' ? v : LBL[key][v]);
+    });
+}
 function openAvatar() {
     $('exAvLogin').style.display = D.member ? 'none' : ''; $('exAvForm').style.display = D.member ? '' : 'none';
     if (D.member) {
-        draft = {...myCfg}; $('exNick').value = draft.nickname;
-        chips('exColors', COLORS, draft.color, (v) => { draft.color = v; setPreview({...draft}); }, swatch);
-        chips('exHats', D.options.hats, draft.hat, (v) => { draft.hat = v; setPreview({...draft}); }, (b, v) => b.textContent = HAT_LABEL[v]);
-        chips('exFaces', D.options.faces, draft.face, (v) => { draft.face = v; setPreview({...draft}); }, (b, v) => b.textContent = v);
+        draft = {...AV_DEFAULT, ...myCfg}; $('exNick').value = draft.nickname; tabNo = 0; renderTabs();
     }
     show('exAv');
     if (D.member) setPreview({...draft});
-}
-$('exNick').addEventListener('input', () => { if (draft) { draft.nickname = $('exNick').value.slice(0, 12) || ' '; setPreview({...draft}); } });
+}$('exNick').addEventListener('input', () => { if (draft) { draft.nickname = $('exNick').value.slice(0, 12) || ' '; setPreview({...draft}); } });
 $('exAvSave').addEventListener('click', async () => {
     draft.nickname = $('exNick').value.trim();
     if (!draft.nickname) { toast('별명을 적어 주세요.'); return; }
-    const res = await post(D.urls.avatar, {nickname: draft.nickname, color: draft.color, hat: draft.hat, face: draft.face});
+    const res = await post(D.urls.avatar, {...draft});
     if (!res.ok) { toast(res.j.error || '저장하지 못했어요.'); return; }
     setAvatar({...draft}); closeModals(); toast('캐릭터를 저장했어요! 🎉');
 });
