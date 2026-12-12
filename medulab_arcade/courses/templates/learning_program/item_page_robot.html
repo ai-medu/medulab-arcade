@@ -514,7 +514,16 @@
         // 요청을 조용히 무시하는 브라우저도 있으므로, 잠시 뒤에도 전체화면이 아니면 화면 채우기로 보여 준다
         setTimeout(function () { if (!document.fullscreenElement) fill(); }, 700);
     });
+    // 브라우저는 블루투스 기기 선택창 같은 시스템 창을 띄울 때 전체화면을 강제로 풀어 버린다.
+    // 우리가 끝낸 것이 아니라면 화면 채우기로 바꿔서, 메듀코드가 그대로 크게 보이는 채로 연결할 수 있게 한다.
+    var leavingFs = false;
+    document.addEventListener('fullscreenchange', function () {
+        if (!document.fullscreenElement && !leavingFs && codeBox.dataset.wasFs === '1') fill();
+        codeBox.dataset.wasFs = document.fullscreenElement === codeBox ? '1' : '';
+        leavingFs = false;
+    });
     $('#rbExit').addEventListener('click', function () {
+        leavingFs = true;
         codeBox.classList.remove('full');
         if (document.fullscreenElement) document.exitFullscreen();
     });
