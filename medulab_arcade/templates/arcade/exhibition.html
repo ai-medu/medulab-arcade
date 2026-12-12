@@ -39,6 +39,12 @@
   .ex-chips button.on { border-color:#6D4BE0; background:#e7e0ff; font-weight:800; }
   .ex-chips .sw { width:34px; height:34px; border-radius:50%; padding:0; min-width:0; border:3px solid #fff; box-shadow:0 0 0 1.5px #cfc7f0; }
   .ex-chips .sw.on { box-shadow:0 0 0 3px #6D4BE0; }
+  .ex-avgrid { display:flex; gap:20px; flex-wrap:wrap; }
+  .ex-avl { flex:1 1 340px; min-width:0; }
+  .ex-avr { flex:0 0 280px; margin:0 auto; }
+  .ex-pv { position:relative; width:280px; height:370px; border-radius:16px; background:linear-gradient(#4a3a8f,#241a4d); touch-action:none; cursor:grab; overflow:hidden; }
+  @media (max-width:700px) { .ex-avr { order:-1; flex:0 0 100%; } .ex-pv { width:100%; height:260px; } }
+  .ex-fade { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .22s; z-index:6; }
   .ex-note-big { border-radius:14px; padding:26px 20px; font-size:22px; font-weight:800; line-height:1.5; text-align:center; word-break:keep-all; }
 </style>
 
@@ -46,7 +52,7 @@
     <div class="ex-head">
         <div>
             <h1>🏛️ 메듀랩 전시관</h1>
-            <p>키보드로 걸어 다니며 학생들의 수상·자격 액자를 구경하고, 소원·응원 벽에 쪽지를 붙여 보세요. (시안)</p>
+            <p>로비의 문으로 들어가 수상관·자격취득관을 구경하고, 소원의 방 벽에 응원 쪽지를 붙여 보세요. (시안)</p>
         </div>
         <div style="font-weight:800; font-size:14px;">🏆 수상 {{ award_count }}개 · 🏅 자격 {{ cert_count }}개</div>
     </div>
@@ -56,10 +62,10 @@
         <div class="ex-bar" id="exBar">
             <button type="button" class="main" data-go="wish">💌 소원 쓰기</button>
             <button type="button" id="exAvatarBtn">🎨 내 캐릭터</button>
-            <button type="button" data-go="start">🚪 입구</button>
+            <button type="button" data-go="start">🏛️ 로비</button>
             <button type="button" data-go="awards">🏆 수상관</button>
             <button type="button" data-go="certs">🏅 자격관</button>
-            <button type="button" data-go="wall">💌 소원 벽</button>
+            <button type="button" data-go="wall">💌 소원의 방</button>
             <button type="button" id="exFull">⛶ 크게</button>
         </div>
         <div class="ex-help">
@@ -68,6 +74,7 @@
         <div class="ex-prompt" id="exPrompt"></div>
         <div class="ex-toast" id="exToast"></div>
         <div class="ex-stick" id="exStick"><i></i></div>
+        <div class="ex-fade" id="exFade"></div>
     </div>
 </div>
 
@@ -107,20 +114,25 @@
 
 <!-- 캐릭터 만들기 -->
 <div class="ex-modal" id="exAv">
-    <div class="ex-card">
+    <div class="ex-card" style="max-width:860px;">
         <h3 style="margin-top:0;">🎨 내 캐릭터 만들기</h3>
         <div id="exAvLogin" style="display:none;">
             <p class="sub">캐릭터는 가입한 회원만 만들 수 있어요. 지금은 기본 로봇으로 구경할 수 있어요.</p>
             <div class="row"><a class="go" href="{{ gallery_data.urls.login }}">로그인하기</a><button type="button" data-close>닫기</button></div>
         </div>
-        <div id="exAvForm">
-            <label>별명 (쪽지에 이 이름이 보여요)</label>
-            <input type="text" id="exNick" maxlength="12" placeholder="예) 코딩왕">
-            <label>몸 색</label><div class="ex-chips" id="exColors"></div>
-            <label>모자</label><div class="ex-chips" id="exHats"></div>
-            <label>얼굴</label><div class="ex-chips" id="exFaces"></div>
-            <p class="sub" style="margin-top:10px;">고르는 대로 뒤에서 캐릭터가 바로 바뀌어요.</p>
-            <div class="row"><button type="button" class="go" id="exAvSave" style="background:#6D4BE0;color:#fff;">저장하기</button><button type="button" data-close>닫기</button></div>
+        <div id="exAvForm" class="ex-avgrid">
+            <div class="ex-avl">
+                <label style="margin-top:0;">별명 (쪽지에 이 이름이 보여요)</label>
+                <input type="text" id="exNick" maxlength="12" placeholder="예) 코딩왕">
+                <label>몸 색</label><div class="ex-chips" id="exColors"></div>
+                <label>모자</label><div class="ex-chips" id="exHats"></div>
+                <label>얼굴</label><div class="ex-chips" id="exFaces"></div>
+                <div class="row"><button type="button" class="go" id="exAvSave" style="background:#6D4BE0;color:#fff;">저장하기</button><button type="button" data-close>닫기</button></div>
+            </div>
+            <div class="ex-avr">
+                <div class="ex-pv" id="exPv"></div>
+                <p class="sub" style="margin:8px 0 0;text-align:center;">👆 끌어서 360° 돌려 보세요<br>고르는 대로 바로 바뀌어요</p>
+            </div>
         </div>
     </div>
 </div>
@@ -185,54 +197,90 @@ function labelPlane(text, sub, w, h, bg, fg) {
     return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: tex}));
 }
 
-// ------------------------------------------------------------ hall
-const HALF = 8, H = 8, STEP = 3.4, Z0 = -6;
-const nMax = Math.max(D.awards.length, D.certs.length, 1);
-const ZEND = Z0 - nMax * STEP - 6;          // 소원 벽(끝 벽)의 z
-const ZFRONT = 8;
-const hallLen = ZFRONT - ZEND;
-const midZ = (ZFRONT + ZEND) / 2;
-
-const floorTex = canvasTex(256, 256, (g) => {
-    g.fillStyle = '#8a6a45'; g.fillRect(0, 0, 256, 256);
-    g.fillStyle = '#7b5d3b'; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128);
-    g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 3; g.strokeRect(0, 0, 256, 256);
-});
-floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(HALF * 2 / 4, hallLen / 4);
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, hallLen), new THREE.MeshLambertMaterial({map: floorTex}));
-floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, midZ); scene.add(floor);
-
-const wallMat = new THREE.MeshLambertMaterial({color: 0x34285c});
-const wallMat2 = new THREE.MeshLambertMaterial({color: 0x3f3170});
-function box(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); scene.add(m); return m; }
-box(0.3, H, hallLen, wallMat, -HALF - 0.15, H / 2, midZ);
-box(0.3, H, hallLen, wallMat, HALF + 0.15, H / 2, midZ);
-box(HALF * 2, H, 0.3, wallMat2, 0, H / 2, ZFRONT + 0.15);
-box(HALF * 2, H, 0.3, new THREE.MeshLambertMaterial({color: 0x4a3a86}), 0, H / 2, ZEND - 0.15);
-box(HALF * 2, 0.3, hallLen, new THREE.MeshLambertMaterial({color: 0x1d1538}), 0, H + 0.15, midZ);
-const stripMat = new THREE.MeshBasicMaterial({color: 0xfff3c4});
-for (let z = ZFRONT - 3; z > ZEND; z -= 7) box(1.2, 0.06, 0.5, stripMat, 0, H - 0.02, z);
-// 바닥 중앙 러그
-box(3.2, 0.02, hallLen - 4, new THREE.MeshLambertMaterial({color: 0x7a2f4f}), 0, 0.012, midZ);
-// 걸레받이
+// ------------------------------------------------------------ rooms (로비 + 수상관 + 자격관 + 소원의 방)
+const HALF = 8, H = 8, STEP = 3.4;
 const gold = new THREE.MeshLambertMaterial({color: 0xc9a45c});
-box(0.1, 0.25, hallLen, gold, -HALF + 0.05, 0.12, midZ); box(0.1, 0.25, hallLen, gold, HALF - 0.05, 0.12, midZ);
-
-// 안내 간판
+const stripMat = new THREE.MeshBasicMaterial({color: 0xfff3c4});
+function box(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); scene.add(m); return m; }
+function floorTexture(len) {
+    const t = canvasTex(256, 256, (g) => {
+        g.fillStyle = '#8a6a45'; g.fillRect(0, 0, 256, 256);
+        g.fillStyle = '#7b5d3b'; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128);
+        g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 3; g.strokeRect(0, 0, 256, 256);
+    });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(HALF * 2 / 4, len / 4);
+    return t;
+}
+// 방 하나 만들기: (ox, oz)가 입구 쪽 벽 중앙, 안쪽으로 -z 방향으로 len 만큼 이어져요
+function buildRoom(ox, oz, len, wallColor, rugColor) {
+    const front = oz + 8, end = front - len, mid = (front + end) / 2;
+    const room = {ox, front, end, minX: ox - HALF + 0.9, maxX: ox + HALF - 0.9, minZ: end + 1.0, maxZ: front - 0.9};
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, len), new THREE.MeshLambertMaterial({map: floorTexture(len)}));
+    fl.rotation.x = -Math.PI / 2; fl.position.set(ox, 0, mid); scene.add(fl);
+    const wm = new THREE.MeshLambertMaterial({color: wallColor});
+    const wm2 = new THREE.MeshLambertMaterial({color: new THREE.Color(wallColor).multiplyScalar(1.18)});
+    box(0.3, H, len, wm, ox - HALF - 0.15, H / 2, mid);
+    box(0.3, H, len, wm, ox + HALF + 0.15, H / 2, mid);
+    box(HALF * 2, H, 0.3, wm2, ox, H / 2, front + 0.15);
+    box(HALF * 2, H, 0.3, wm2, ox, H / 2, end - 0.15);
+    box(HALF * 2, 0.3, len, new THREE.MeshLambertMaterial({color: 0x1d1538}), ox, H + 0.15, mid);
+    for (let z = front - 3; z > end; z -= 7) box(1.2, 0.06, 0.5, stripMat, ox, H - 0.02, z);
+    box(3.2, 0.02, len - 4, new THREE.MeshLambertMaterial({color: rugColor}), ox, 0.012, mid);
+    box(0.1, 0.25, len, gold, ox - HALF + 0.05, 0.12, mid); box(0.1, 0.25, len, gold, ox + HALF - 0.05, 0.12, mid);
+    return room;
+}
 function sign(text, sub, x, y, z, ry, w = 6, h = 1.5) {
     const m = labelPlane(text, sub, w, h, '#2a1f4d', '#ffd77a'); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m);
 }
-sign('🏛️ 메듀랩 전시관', '학생들의 도전과 성장을 걸어서 만나요', 0, 5.4, ZFRONT - 0.02, Math.PI, 9, 2);
-sign('🏆 대회수상관', `${D.awards.length}개의 수상`, -HALF + 0.03, 6.4, -1.5, Math.PI / 2);
-sign('🏅 자격취득관', `${D.certs.length}개의 자격`, HALF - 0.03, 6.4, -1.5, -Math.PI / 2);
-sign('💌 소원·응원 벽', '친구에게 응원의 한마디를 남겨요', 0, 7.35, ZEND + 0.03, 0, 9, 1.0);
+
+const nAw = D.awards.length, nCe = D.certs.length;
+const rowsA = Math.max(1, Math.ceil(nAw / 2)), rowsC = Math.max(1, Math.ceil(nCe / 2));
+const LOBBY = buildRoom(0, 0, 16, 0x34285c, 0x7a2f4f);
+const AWR = buildRoom(-100, 0, 14 + (rowsA - 1) * STEP, 0x3a2a63, 0x8a6a1f);
+const CER = buildRoom(100, 0, 14 + (rowsC - 1) * STEP, 0x1f3a4f, 0x1f6a6a);
+const WSH = buildRoom(0, -100, 18, 0x4a2f63, 0x9a3f6f);
+
+// ---- 문
+const doors = [];
+function doorTex(emoji, title, sub, color) {
+    return canvasTex(400, 640, (g, w, h) => {
+        g.fillStyle = '#1a1233'; g.fillRect(0, 0, w, h);
+        g.fillStyle = color; g.beginPath(); g.moveTo(26, h); g.lineTo(26, 210); g.arc(w / 2, 210, w / 2 - 26, Math.PI, 0); g.lineTo(w - 26, h); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.moveTo(52, h); g.lineTo(52, 214); g.arc(w / 2, 214, w / 2 - 52, Math.PI, 0); g.lineTo(w - 52, h); g.closePath(); g.fill();
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = '120px sans-serif'; g.fillStyle = '#fff'; g.fillText(emoji, w / 2, 190);
+        g.font = `900 54px ${FONT}`; g.fillStyle = '#fff'; g.fillText(title, w / 2, 340, w - 90);
+        if (sub) { g.font = `700 36px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(sub, w / 2, 410, w - 90); }
+        g.fillStyle = '#ffd77a'; g.beginPath(); g.arc(w - 80, 470, 12, 0, Math.PI * 2); g.fill();
+    });
+}
+function addDoor(room, x, z, ry, emoji, title, sub, color, to, go) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 4.5), new THREE.MeshBasicMaterial({map: doorTex(emoji, title, sub, color), transparent: true}));
+    m.position.set(x, 2.25, z); m.rotation.y = ry; scene.add(m);
+    doors.push({room, x, z, to, go});
+}
+// 로비의 문 3개
+addDoor(LOBBY, -HALF + 0.04, 0, Math.PI / 2, '🏆', '대회수상관', `${nAw}개의 수상`, '#b8860b', 'awards', '대회수상관으로');
+addDoor(LOBBY, HALF - 0.04, 0, -Math.PI / 2, '🏅', '자격취득관', `${nCe}개의 자격`, '#0f8a8a', 'certs', '자격취득관으로');
+addDoor(LOBBY, 0, LOBBY.end + 0.04, 0, '💌', '소원의 방', '응원 쪽지 벽', '#c2417a', 'wall', '소원의 방으로');
+// 각 방 입구의 "로비로" 문
+addDoor(AWR, AWR.ox, AWR.front - 0.04, Math.PI, '🚪', '로비로', '', '#6D4BE0', 'fromAwards', '로비로');
+addDoor(CER, CER.ox, CER.front - 0.04, Math.PI, '🚪', '로비로', '', '#6D4BE0', 'fromCerts', '로비로');
+addDoor(WSH, WSH.ox, WSH.front - 0.04, Math.PI, '🚪', '로비로', '', '#6D4BE0', 'fromWall', '로비로');
+
+// ---- 간판
+sign('🏛️ 메듀랩 전시관', '학생들의 도전과 성장을 걸어서 만나요', 0, 5.4, LOBBY.front - 0.02, Math.PI, 9, 2);
+sign('원하는 문으로 걸어 들어가 보세요', '왼쪽 🏆 수상관  ·  오른쪽 🏅 자격관  ·  안쪽 💌 소원의 방', 0, 5.6, LOBBY.end + 0.03, 0, 9, 1.4);
+sign('🏆 대회수상관', `${nAw}개의 수상`, AWR.ox, 6.4, AWR.end + 0.03, 0, 8, 1.5);
+sign('🏅 자격취득관', `${nCe}개의 자격`, CER.ox, 6.4, CER.end + 0.03, 0, 8, 1.5);
+sign('💌 소원·응원 벽', '친구에게 응원의 한마디를 남겨요', WSH.ox, 7.35, WSH.end + 0.03, 0, 9, 1.0);
 
 // ------------------------------------------------------------ frames
 const picks = [];           // 클릭으로 고를 수 있는 것들
 const frames = [];
 const loader = new THREE.TextureLoader();
 const cream = new THREE.MeshBasicMaterial({color: 0xf6efdc});
-function makeFrame(item, side, z) {
+function makeFrame(item, room, side, z) {
     const g = new THREE.Group();
     const back = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.3, 0.1), gold); g.add(back);
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.0), cream); mat.position.z = 0.055; g.add(mat);
@@ -240,15 +288,16 @@ function makeFrame(item, side, z) {
     img.position.z = 0.06; img.scale.set(2.2, 1.65, 1); g.add(img);
     const cap = labelPlane(item.title.length > 24 ? item.title.slice(0, 23) + '…' : item.title, item.sub, 2.9, 0.72, '#2a1f4d', '#ffd77a');
     cap.position.set(0, -1.5, 0.02); g.add(cap);
-    g.position.set(side === 'L' ? -HALF + 0.07 : HALF - 0.07, 3.2, z);
+    g.position.set(side === 'L' ? room.ox - HALF + 0.07 : room.ox + HALF - 0.07, 3.2, z);
     g.rotation.y = side === 'L' ? Math.PI / 2 : -Math.PI / 2;
     scene.add(g);
     const rec = {kind: 'frame', item, group: g, img, loaded: false};
     [back, mat, img, cap].forEach(m => { m.userData.rec = rec; picks.push(m); });
     frames.push(rec);
 }
-D.awards.forEach((a, i) => makeFrame(a, 'L', Z0 - i * STEP));
-D.certs.forEach((c, i) => makeFrame(c, 'R', Z0 - i * STEP));
+// 좌우 벽에 번갈아 걸어요
+D.awards.forEach((a, i) => makeFrame(a, AWR, i % 2 ? 'R' : 'L', AWR.front - 7 - Math.floor(i / 2) * STEP));
+D.certs.forEach((c, i) => makeFrame(c, CER, i % 2 ? 'R' : 'L', CER.front - 7 - Math.floor(i / 2) * STEP));
 function loadNear(px, pz) {
     for (const f of frames) {
         if (f.loaded || !f.item.img) continue;
@@ -265,7 +314,7 @@ function loadNear(px, pz) {
     }
 }
 
-// ------------------------------------------------------------ wish wall
+// ------------------------------------------------------------ wish wall (소원의 방)
 const WCOLS = 8, WROWS = 5, NW = 1.8, NH = 1.25;
 let noteMeshes = [];
 function noteTexture(w) {
@@ -283,7 +332,7 @@ function renderWall() {
     D.wishes.slice(0, WCOLS * WROWS).forEach((w, i) => {
         const col = i % WCOLS, row = Math.floor(i / WCOLS);
         const m = new THREE.Mesh(new THREE.PlaneGeometry(NW, NH), new THREE.MeshBasicMaterial({map: noteTexture(w)}));
-        m.position.set(-((WCOLS - 1) * (NW + 0.12)) / 2 + col * (NW + 0.12), 6.0 - row * (NH + 0.12), ZEND + 0.04);
+        m.position.set(WSH.ox - ((WCOLS - 1) * (NW + 0.12)) / 2 + col * (NW + 0.12), 6.0 - row * (NH + 0.12), WSH.end + 0.04);
         m.rotation.z = (((w.id * 37) % 11) - 5) * 0.006;
         m.userData.rec = {kind: 'note', note: w}; scene.add(m); picks.push(m); noteMeshes.push(m);
     });
@@ -310,7 +359,7 @@ function buildAvatar(cfg) {
         const pivot = new THREE.Group(); pivot.position.set(x, y, 0);
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.y = -h / 2; pivot.add(m); g.add(pivot); return pivot;
     }
-    limbs = {
+    g.userData.limbs = {
         armL: limb(0.18, 0.62, 0.18, -0.42, 1.32, body), armR: limb(0.18, 0.62, 0.18, 0.42, 1.32, body),
         legL: limb(0.22, 0.66, 0.24, -0.16, 0.66, dark), legR: limb(0.22, 0.66, 0.24, 0.16, 0.66, dark),
     };
@@ -330,10 +379,57 @@ function buildAvatar(cfg) {
     tag.material.transparent = true; tag.position.y = 2.55; tag.userData.billboard = true; g.add(tag);
     return g;
 }
-const player = {x: 0, z: 5, yaw: Math.PI, speed: 0};
+const player = {x: 0, z: 5, yaw: Math.PI, room: LOBBY};
+function disposeObj(root) {
+    root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+}
 function setAvatar(cfg) {
-    if (me) { scene.remove(me); me.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
-    myCfg = cfg; me = buildAvatar(cfg); scene.add(me);
+    if (me) { scene.remove(me); disposeObj(me); }
+    myCfg = cfg; me = buildAvatar(cfg); limbs = me.userData.limbs; scene.add(me);
+}
+
+// ---- 캐릭터 만들기 창의 미리보기 (끌어서 360도 회전)
+let pv = null;
+function ensurePreview() {
+    if (pv) return pv;
+    const box = $('exPv');
+    const r = new THREE.WebGLRenderer({antialias: true, alpha: true});
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    box.insertBefore(r.domElement, box.firstChild);
+    r.domElement.style.cssText = 'display:block;width:100%;height:100%;';
+    const sc = new THREE.Scene();
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x8a80b8, 1.5));
+    const dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(2, 4, 5); sc.add(dl);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(1.0, 40), new THREE.MeshBasicMaterial({color: 0x6a58b8}));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = 0.005; sc.add(ground);
+    const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+    cam.position.set(0, 1.5, 5.6); cam.lookAt(0, 1.25, 0);
+    pv = {r, sc, cam, av: null, spin: 0.35, idle: 0, drag: null, w: 0, h: 0, t: 0};
+    const el = r.domElement;
+    el.addEventListener('pointerdown', (e) => { pv.drag = {id: e.pointerId, x: e.clientX}; el.setPointerCapture(e.pointerId); pv.idle = 0; });
+    el.addEventListener('pointermove', (e) => { if (pv.drag && pv.drag.id === e.pointerId) { pv.spin += (e.clientX - pv.drag.x) * 0.013; pv.drag.x = e.clientX; pv.idle = 0; } });
+    const up = () => { pv.drag = null; pv.idle = 0; };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    return pv;
+}
+function setPreview(cfg) {
+    const p = ensurePreview();
+    if (p.av) { p.sc.remove(p.av); disposeObj(p.av); }
+    p.av = buildAvatar(cfg); p.av.rotation.y = p.spin; p.sc.add(p.av);
+}
+function renderPreview(dt) {
+    if (!pv || !pv.av) return;
+    const box = $('exPv'), w = box.clientWidth, h = box.clientHeight;
+    if (!w || !h) return;
+    if (w !== pv.w || h !== pv.h) { pv.w = w; pv.h = h; pv.r.setSize(w, h, false); pv.cam.aspect = w / h; pv.cam.updateProjectionMatrix(); }
+    pv.t += dt; pv.idle += dt;
+    if (!pv.drag && pv.idle > 1.2) pv.spin += dt * 0.9;       // 손을 떼면 천천히 저절로 돌아요
+    pv.av.rotation.y = pv.spin;
+    pv.av.position.y = Math.sin(pv.t * 2) * 0.02;
+    pv.av.children.forEach(c => { if (c.userData.billboard) c.rotation.y = -pv.spin; });
+    const sw = Math.sin(pv.t * 2.4) * 0.15, L = pv.av.userData.limbs;
+    L.armL.rotation.x = sw; L.armR.rotation.x = -sw;
+    pv.r.render(pv.sc, pv.cam);
 }
 setAvatar(myCfg);
 
@@ -461,14 +557,14 @@ function openAvatar() {
     $('exAvLogin').style.display = D.member ? 'none' : ''; $('exAvForm').style.display = D.member ? '' : 'none';
     if (D.member) {
         draft = {...myCfg}; $('exNick').value = draft.nickname;
-        chips('exColors', COLORS, draft.color, (v) => { draft.color = v; setAvatar({...draft}); }, swatch);
-        chips('exHats', D.options.hats, draft.hat, (v) => { draft.hat = v; setAvatar({...draft}); }, (b, v) => b.textContent = HAT_LABEL[v]);
-        chips('exFaces', D.options.faces, draft.face, (v) => { draft.face = v; setAvatar({...draft}); }, (b, v) => b.textContent = v);
+        chips('exColors', COLORS, draft.color, (v) => { draft.color = v; setPreview({...draft}); }, swatch);
+        chips('exHats', D.options.hats, draft.hat, (v) => { draft.hat = v; setPreview({...draft}); }, (b, v) => b.textContent = HAT_LABEL[v]);
+        chips('exFaces', D.options.faces, draft.face, (v) => { draft.face = v; setPreview({...draft}); }, (b, v) => b.textContent = v);
     }
     show('exAv');
+    if (D.member) setPreview({...draft});
 }
-$('exNick').addEventListener('input', () => { if (draft) { draft.nickname = $('exNick').value.slice(0, 12); } });
-$('exNick').addEventListener('change', () => { if (draft) setAvatar({...draft}); });
+$('exNick').addEventListener('input', () => { if (draft) { draft.nickname = $('exNick').value.slice(0, 12) || ' '; setPreview({...draft}); } });
 $('exAvSave').addEventListener('click', async () => {
     draft.nickname = $('exNick').value.trim();
     if (!draft.nickname) { toast('별명을 적어 주세요.'); return; }
@@ -481,12 +577,33 @@ document.querySelector('[data-go="wish"]').addEventListener('click', openWish);
 $('exFull').addEventListener('click', () => { document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.(); });
 
 // 바로가기
-const SPOTS = {start: [0, 5, Math.PI], awards: [-2.5, -1, Math.PI], certs: [2.5, -1, Math.PI], wall: [0, ZEND + 9.5, Math.PI]};
-function goTo(k) { const s = SPOTS[k]; player.x = s[0]; player.z = s[1]; camYaw = 0; camPitch = k === 'wall' ? 0.16 : 0.28; }
+const H2 = Math.PI / 2;
+const ENTRY = {
+    start:  {room: LOBBY, x: 0, z: 5, yaw: Math.PI, cam: 0},
+    awards: {room: AWR, x: AWR.ox, z: AWR.front - 5, yaw: Math.PI, cam: 0},
+    certs:  {room: CER, x: CER.ox, z: CER.front - 5, yaw: Math.PI, cam: 0},
+    wall:   {room: WSH, x: WSH.ox, z: WSH.end + 9.5, yaw: Math.PI, cam: 0, pitch: 0.16},
+    fromAwards: {room: LOBBY, x: -4.5, z: 0, yaw: H2, cam: -H2},
+    fromCerts:  {room: LOBBY, x: 4.5, z: 0, yaw: -H2, cam: H2},
+    fromWall:   {room: LOBBY, x: 0, z: -4.5, yaw: 0, cam: Math.PI},
+};
+const fade = $('exFade');
+let lockUntil = 0;
+function goTo(k) {
+    const s = ENTRY[k]; if (!s) return;
+    lockUntil = performance.now() + 600;
+    fade.style.opacity = 1;
+    setTimeout(() => {
+        player.room = s.room; player.x = s.x; player.z = s.z; player.yaw = s.yaw;
+        camYaw = s.cam; camPitch = s.pitch ?? 0.28;
+        loadNear(player.x, player.z);
+        fade.style.opacity = 0;
+    }, 220);
+}
 document.querySelectorAll('[data-go]').forEach(b => { if (b.dataset.go !== 'wish') b.addEventListener('click', () => goTo(b.dataset.go)); });
 
 // ------------------------------------------------------------ loop
-let nearest = null, last = performance.now(), walkT = 0, loadT = 0;
+let nearest = null, lastPrompt = '', last = performance.now(), walkT = 0, loadT = 0;
 const prompt = $('exPrompt');
 function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
 function frame(now) {
@@ -495,13 +612,14 @@ function frame(now) {
     let iz = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0) + joy.y;
     const il = Math.hypot(ix, iz);
     let moving = false;
-    if (il > 0.08 && !modalOpen()) {
+    const rm = player.room;
+    if (il > 0.08 && !modalOpen() && now > lockUntil) {
         ix /= Math.max(1, il); iz /= Math.max(1, il);
         const sp = (keys.has('shift') ? 8 : 4.5) * Math.min(1, il);
         const sy = Math.sin(camYaw), cy = Math.cos(camYaw);
         const dx = ix * cy + iz * sy, dz = -ix * sy + iz * cy;
-        player.x = Math.max(-HALF + 0.9, Math.min(HALF - 0.9, player.x + dx * sp * dt));
-        player.z = Math.max(ZEND + 1.0, Math.min(ZFRONT - 0.9, player.z + dz * sp * dt));
+        player.x = Math.max(rm.minX, Math.min(rm.maxX, player.x + dx * sp * dt));
+        player.z = Math.max(rm.minZ, Math.min(rm.maxZ, player.z + dz * sp * dt));
         const target = Math.atan2(dx, dz);
         player.yaw += angDiff(player.yaw, target) * Math.min(1, dt * 12);
         moving = true; walkT += dt * (keys.has('shift') ? 14 : 9);
@@ -515,18 +633,20 @@ function frame(now) {
     // 카메라(3인칭)
     const cp = Math.cos(camPitch), spch = Math.sin(camPitch);
     let cx = player.x + Math.sin(camYaw) * camDist * cp, cz = player.z + Math.cos(camYaw) * camDist * cp, cyy = 1.5 + spch * camDist;
-    cx = Math.max(-HALF + 0.4, Math.min(HALF - 0.4, cx)); cz = Math.max(ZEND + 0.4, Math.min(ZFRONT - 0.4, cz)); cyy = Math.max(0.5, Math.min(H - 0.4, cyy));
+    cx = Math.max(rm.ox - HALF + 0.4, Math.min(rm.ox + HALF - 0.4, cx)); cz = Math.max(rm.end + 0.4, Math.min(rm.front - 0.4, cz)); cyy = Math.max(0.5, Math.min(H - 0.4, cyy));
     camera.position.set(cx, cyy, cz); camera.lookAt(player.x, 1.4, player.z);
-    // 가까운 액자 안내 + 이미지 지연 로딩
+    // 가까운 액자/문 안내 + 이미지 지연 로딩
     let best = null, bd = 3.6;
     for (const f of frames) { const p = f.group.position, d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; best = f; } }
-    if (best !== nearest) {
-        nearest = best;
-        prompt.style.display = nearest ? 'block' : 'none';
-        if (nearest) prompt.textContent = '🔍 E 키 또는 액자를 눌러 크게 보기 — ' + nearest.item.title;
-    }
+    let nd = null, ndd = 4.2;
+    for (const d of doors) { if (d.room !== rm) continue; const dd = Math.hypot(d.x - player.x, d.z - player.z); if (dd < ndd) { ndd = dd; nd = d; } }
+    nearest = best;
+    const txt = best ? '🔍 E 키 또는 액자를 눌러 크게 보기 — ' + best.item.title : (nd ? '🚪 문 앞으로 걸어가면 ' + nd.go + ' 이동해요' : '');
+    if (txt !== lastPrompt) { lastPrompt = txt; prompt.textContent = txt; prompt.style.display = txt ? 'block' : 'none'; }
+    if (nd && ndd < 1.7 && now > lockUntil && !modalOpen()) goTo(nd.to);
     loadT -= dt; if (loadT <= 0) { loadT = 0.5; loadNear(player.x, player.z); }
     renderer.render(scene, camera);
+    if ($('exAv').classList.contains('show')) renderPreview(dt);
     requestAnimationFrame(frame);
 }
 loadNear(player.x, player.z);
