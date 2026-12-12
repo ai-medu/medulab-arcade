@@ -144,6 +144,7 @@ urlpatterns = [
     path('board/notice/<int:pk>/', views.board_notice_detail, name='board_notice_detail'),
     path('board/notice/<int:pk>/update/', views.board_notice_update, name='board_notice_update'),
     path('board/notice/<int:pk>/delete/', views.board_notice_delete, name='board_notice_delete'),
+    path('exhibition/', views.exhibition, name='exhibition'),
     path('board/awards/', views.board_awards, name='board_awards'),
     path('board/awards/create/', views.board_awards_create, name='board_awards_create'),
     path('board/awards/<int:pk>/', views.board_awards_detail, name='board_awards_detail'),

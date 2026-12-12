@@ -6812,6 +6812,27 @@ def board_awards(request):
         'selected_competition_type': selected_competition_type,
     })
 
+def exhibition(request):
+    # 메듀랩 전시관(시안): 수상·자격 기록을 걸어 다니며 구경하는 페이지
+    awards = list(Award.objects.select_related('competition_type').order_by('-date_awarded', '-created_at'))
+    certs = list(Certification.objects.order_by('-date_acquired', '-created_at'))
+    data = {
+        'awards': [{
+            'title': a.title or a.competition_name,
+            'sub': f'{a.masked_name} · {a.award_name} · {a.date_awarded:%Y.%m.%d}',
+            'img': a.thumbnail.url if a.thumbnail else '', 'icon': '🏆',
+            'url': reverse('board_awards_detail', args=[a.pk]),
+        } for a in awards],
+        'certs': [{
+            'title': c.title or c.cert_name,
+            'sub': f'{c.masked_name} · {c.grade} · {c.date_acquired:%Y.%m.%d}'.replace(' ·  ·', ' ·'),
+            'img': c.thumbnail.url if c.thumbnail else '', 'icon': '🏅',
+            'url': reverse('board_cert_detail', args=[c.pk]),
+        } for c in certs],
+    }
+    return render(request, 'arcade/exhibition.html', {'gallery_data': data, 'awards': awards, 'certs': certs})
+
+
 def board_cert(request):
     cert_types = CertInfo.objects.all().order_by('order', 'name')
     selected_cert_type = request.GET.get('cert_type', '').strip()

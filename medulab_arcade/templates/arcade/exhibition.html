@@ -1,0 +1,174 @@
+{% extends 'arcade/base.html' %}
+{% block title %}메듀랩 전시관{% endblock %}
+
+{% block content %}
+<style>
+  .gl-wrap { max-width:1100px; margin:24px auto 60px; padding:0 16px; }
+  .gl-head { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .gl-head h1 { margin:0; font-size:26px; font-weight:900; }
+  .gl-head p { margin:4px 0 0; color:var(--text-muted); font-size:14px; }
+  .gl-stage { position:relative; height:480px; overflow:hidden; border-radius:22px; background:#1b1530; box-shadow:0 14px 40px rgba(40,20,90,.35); user-select:none; touch-action:pan-y; }
+  .gl-world { position:absolute; left:0; top:0; height:100%; will-change:transform; }
+  .gl-wall { position:absolute; left:0; right:0; top:0; bottom:110px; background:linear-gradient(#2a2147,#3a2d63); }
+  .gl-wall::after { content:""; position:absolute; left:0; right:0; bottom:0; height:10px; background:#c9a45c; }
+  .gl-floor { position:absolute; left:0; right:0; bottom:0; height:110px; background:repeating-linear-gradient(90deg,#8a6a45 0 120px,#7c5e3c 120px 240px); }
+  .gl-lamp { position:absolute; top:0; width:140px; height:100%; background:radial-gradient(ellipse at 50% 0, rgba(255,230,160,.30), transparent 62%); pointer-events:none; }
+  .gl-sign { position:absolute; top:26px; font-size:26px; font-weight:900; color:#ffd77a; white-space:nowrap; text-shadow:0 2px 10px rgba(0,0,0,.5); }
+  .gl-sign small { display:block; font-size:13px; font-weight:700; color:#cbb8ff; margin-top:2px; }
+  .gl-frame { position:absolute; top:84px; width:190px; cursor:pointer; text-align:center; transition:transform .15s; }
+  .gl-frame .pic { height:190px; background:#fff; border:9px solid #c9a45c; border-radius:4px; box-shadow:0 8px 18px rgba(0,0,0,.45), inset 0 0 0 2px #7a5c1e; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .gl-frame .pic img { width:100%; height:100%; object-fit:contain; display:block; }
+  .gl-frame .pic span { font-size:56px; }
+  .gl-frame .cap { margin-top:8px; font-size:12.5px; line-height:1.35; color:#e9e2ff; font-weight:700; }
+  .gl-frame .cap em { display:block; font-style:normal; color:#ffd77a; font-weight:900; }
+  .gl-frame.near { transform:translateY(-6px) scale(1.04); }
+  .gl-frame.near .pic { border-color:#ffe08a; box-shadow:0 0 0 3px rgba(255,224,138,.5), 0 12px 24px rgba(0,0,0,.5); }
+  .gl-door { position:absolute; bottom:110px; width:110px; height:230px; background:#5a3b2a; border:8px solid #c9a45c; border-bottom:0; border-radius:60px 60px 0 0; }
+  .gl-door::after { content:"🚪"; position:absolute; top:-34px; left:50%; transform:translateX(-50%); font-size:26px; }
+  .gl-me { position:absolute; bottom:26px; width:64px; text-align:center; font-size:52px; line-height:1; filter:drop-shadow(0 8px 6px rgba(0,0,0,.45)); transition:transform .1s; }
+  .gl-me.flip { transform:scaleX(-1); }
+  .gl-me.walk { animation:glBob .35s infinite alternate; }
+  @keyframes glBob { from { margin-bottom:0; } to { margin-bottom:8px; } }
+  .gl-hint { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); background:rgba(0,0,0,.55); color:#fff; padding:6px 14px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; pointer-events:none; }
+  .gl-pad { display:flex; justify-content:center; gap:14px; margin-top:14px; }
+  .gl-pad button { width:84px; height:52px; border:0; border-radius:14px; font-size:24px; font-weight:900; cursor:pointer; background:#6D4BE0; color:#fff; box-shadow:0 4px 0 #4a31a8; }
+  .gl-pad button:active { transform:translateY(3px); box-shadow:0 1px 0 #4a31a8; }
+  .gl-modal { position:fixed; inset:0; background:rgba(10,6,25,.82); display:none; align-items:center; justify-content:center; z-index:9999; padding:20px; }
+  .gl-modal.show { display:flex; }
+  .gl-card { background:#fff; color:#1f1b3d; border-radius:20px; max-width:620px; width:100%; max-height:92vh; overflow:auto; padding:18px; }
+  .gl-card img { width:100%; border-radius:10px; display:block; }
+  .gl-card h3 { margin:14px 0 4px; font-size:18px; }
+  .gl-card p { margin:0 0 12px; color:#6b6790; font-size:14px; }
+  .gl-card .row { display:flex; gap:8px; }
+  .gl-card a, .gl-card button { flex:1; text-align:center; padding:11px; border-radius:12px; font-weight:800; font-size:14px; border:0; cursor:pointer; text-decoration:none; }
+  .gl-card a { background:#6D4BE0; color:#fff; } .gl-card button { background:#eee9ff; color:#4a31a8; }
+</style>
+
+<div class="gl-wrap">
+    <div class="gl-head">
+        <div>
+            <h1>🏛️ 메듀랩 전시관</h1>
+            <p>로봇을 움직여 복도를 걸어 보세요. 액자에 가까이 가서 누르면 크게 볼 수 있어요. (시안)</p>
+        </div>
+        <div style="font-weight:800; font-size:14px;">🏆 수상 {{ awards|length }}개 · 🏅 자격 {{ certs|length }}개</div>
+    </div>
+
+    <div class="gl-stage" id="glStage" tabindex="0">
+        <div class="gl-world" id="glWorld">
+            <div class="gl-wall"></div><div class="gl-floor"></div>
+            <div id="glItems"></div>
+            <div class="gl-me" id="glMe">🤖</div>
+        </div>
+        <div class="gl-hint" id="glHint">← → 키 또는 아래 버튼으로 걸어 보세요</div>
+    </div>
+    <div class="gl-pad">
+        <button type="button" id="glLeft" aria-label="왼쪽으로">◀</button>
+        <button type="button" id="glOpen" aria-label="액자 보기" style="width:120px;font-size:15px;">🔍 보기</button>
+        <button type="button" id="glRight" aria-label="오른쪽으로">▶</button>
+    </div>
+</div>
+
+<div class="gl-modal" id="glModal">
+    <div class="gl-card">
+        <img id="glBig" alt="">
+        <h3 id="glTitle"></h3>
+        <p id="glSub"></p>
+        <div class="row"><a id="glLink" href="#">자세히 보기</a><button type="button" id="glClose">닫기</button></div>
+    </div>
+</div>
+
+{{ gallery_data|json_script:"glData" }}
+<script>
+(function () {
+    var data = JSON.parse(document.getElementById('glData').textContent);
+    var STEP = 290, START = 220, W = 190;
+    var items = [], world = document.getElementById('glWorld'), box = document.getElementById('glItems');
+    var stage = document.getElementById('glStage'), me = document.getElementById('glMe'), hint = document.getElementById('glHint');
+    var x = 60, dir = 0, last = null, near = null, face = false;
+
+    function add(html) { box.insertAdjacentHTML('beforeend', html); }
+    var cursor = START;
+    function room(sign, sub, list) {
+        add('<div class="gl-lamp" style="left:' + (cursor - 40) + 'px"></div>');
+        add('<div class="gl-sign" style="left:' + cursor + 'px">' + sign + '<small>' + sub + '</small></div>');
+        cursor += 60;
+        list.forEach(function (d) {
+            var idx = items.length;
+            add('<div class="gl-lamp" style="left:' + (cursor - 12) + 'px"></div>' +
+                '<div class="gl-frame" data-i="' + idx + '" style="left:' + cursor + 'px"><div class="pic">' +
+                (d.img ? '<img src="' + d.img + '" alt="" loading="lazy">' : '<span>' + d.icon + '</span>') +
+                '</div><div class="cap"><em>' + d.title + '</em>' + d.sub + '</div></div>');
+            items.push({x: cursor + W / 2, d: d});
+            cursor += STEP;
+        });
+        cursor += 120;
+    }
+    room('🏆 대회수상관', '메듀랩 학생들의 수상 기록', data.awards);
+    add('<div class="gl-door" style="left:' + (cursor - 60) + 'px"></div>');
+    cursor += 160;
+    room('🏅 자격취득관', '인증받은 실력', data.certs);
+    var END = cursor;
+    world.style.width = END + 'px';
+
+    function esc(s) { return s; }
+    box.querySelectorAll('.gl-frame').forEach(function (el) {
+        el.addEventListener('click', function () {
+            var it = items[+el.dataset.i];
+            x = it.x - 32; openCard(+el.dataset.i);
+        });
+    });
+
+    function openCard(i) {
+        var d = items[i].d;
+        document.getElementById('glBig').src = d.img || '';
+        document.getElementById('glBig').style.display = d.img ? '' : 'none';
+        document.getElementById('glTitle').textContent = d.title;
+        document.getElementById('glSub').textContent = d.sub;
+        document.getElementById('glLink').href = d.url;
+        document.getElementById('glModal').classList.add('show');
+    }
+    function closeCard() { document.getElementById('glModal').classList.remove('show'); }
+    document.getElementById('glClose').onclick = closeCard;
+    document.getElementById('glModal').addEventListener('click', function (e) { if (e.target.id === 'glModal') closeCard(); });
+    document.getElementById('glOpen').onclick = function () { if (near !== null) openCard(near); };
+
+    function frame(t) {
+        if (last === null) last = t;
+        var dt = Math.min(50, t - last) / 1000; last = t;
+        if (dir) { x += dir * 360 * dt; face = dir < 0; }
+        x = Math.max(20, Math.min(END - 90, x));
+        var vw = stage.clientWidth, cam = Math.max(0, Math.min(END - vw, x - vw / 2 + 32));
+        world.style.transform = 'translateX(' + (-cam) + 'px)';
+        me.style.left = x + 'px';
+        me.classList.toggle('flip', face);
+        me.classList.toggle('walk', !!dir);
+        var best = null, bd = 120;
+        items.forEach(function (it, i) { var d = Math.abs(it.x - (x + 32)); if (d < bd) { bd = d; best = i; } });
+        if (best !== near) {
+            if (near !== null) box.querySelector('[data-i="' + near + '"]').classList.remove('near');
+            near = best;
+            if (near !== null) box.querySelector('[data-i="' + near + '"]').classList.add('near');
+            hint.textContent = near !== null ? '🔍 Enter(엔터) 또는 보기 버튼으로 크게 보기 — ' + items[near].d.title : '← → 키 또는 아래 버튼으로 걸어 보세요';
+        }
+        requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    document.addEventListener('keydown', function (e) {
+        if (document.getElementById('glModal').classList.contains('show')) { if (e.key === 'Escape') closeCard(); return; }
+        if (e.key === 'ArrowLeft' || e.key === 'a') { dir = -1; e.preventDefault(); }
+        else if (e.key === 'ArrowRight' || e.key === 'd') { dir = 1; e.preventDefault(); }
+        else if ((e.key === 'Enter' || e.key === ' ') && near !== null && document.activeElement === document.body) { openCard(near); e.preventDefault(); }
+    });
+    document.addEventListener('keyup', function (e) { if (['ArrowLeft', 'ArrowRight', 'a', 'd'].indexOf(e.key) >= 0) dir = 0; });
+    function hold(id, v) {
+        var b = document.getElementById(id);
+        ['pointerdown'].forEach(function (ev) { b.addEventListener(ev, function (e) { dir = v; e.preventDefault(); }); });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { dir = 0; }); });
+    }
+    hold('glLeft', -1); hold('glRight', 1);
+    // 처음엔 첫 액자 앞까지 자동으로 걸어간다
+    x = items.length ? items[0].x - 140 : 60;
+})();
+</script>
+{% endblock %}
