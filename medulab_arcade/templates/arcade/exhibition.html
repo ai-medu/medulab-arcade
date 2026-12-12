@@ -52,6 +52,12 @@
   .ex-pend p { flex:1; margin:0; font-size:14px; font-weight:700; word-break:keep-all; }
   .ex-pend small { display:block; font-weight:600; opacity:.65; }
   .ex-pend button { border:0; border-radius:10px; padding:8px 12px; font:inherit; font-weight:800; font-size:13px; cursor:pointer; }
+  .ex-who { position:absolute; right:12px; top:150px; background:rgba(20,12,45,.72); color:#e9e2ff; font-size:12px; font-weight:800; border-radius:999px; padding:0 12px; pointer-events:none; }
+  .ex-who:empty { display:none; }
+  .ex-who:not(:empty) { padding:6px 12px; }
+  .ex-say { position:absolute; left:12px; top:96px; display:none; flex-direction:column; gap:4px; background:rgba(20,12,45,.9); border-radius:14px; padding:8px; z-index:4; }
+  .ex-say button { border:0; background:#fff; color:#2a1f4d; font:inherit; font-weight:800; font-size:14px; padding:8px 14px; border-radius:10px; cursor:pointer; text-align:left; }
+  .ex-say button:hover { background:#e7e0ff; }
   .ex-note-big { border-radius:14px; padding:26px 20px; font-size:22px; font-weight:800; line-height:1.5; text-align:center; word-break:keep-all; }
 </style>
 
@@ -76,12 +82,15 @@
             <button type="button" data-go="learn">📚 배움터</button>
             <button type="button" data-go="wall">💌 소원의 방</button>
             <button type="button" id="exModBtn" style="display:none;background:#b45309;">🛡️ 승인 대기 <b id="exModN">0</b></button>
+            <button type="button" id="exSayBtn">💬 말하기</button>
             <button type="button" id="exHelpBtn">❓ 도움말</button>
             <button type="button" id="exFull">⛶ 크게</button>
         </div>
         <div class="ex-help">
-            <b>이동</b> W A S D 또는 방향키<br><b>달리기</b> Shift<br><b>시점</b> 마우스(손가락)로 끌기 · 휠로 확대/축소<br><b>보기</b> 액자·쪽지를 누르거나 E 키
+            <b>이동</b> W A S D 또는 방향키<br><b>달리기</b> Shift<br><b>시점</b> 마우스(손가락)로 끌기 · 휠로 확대/축소<br><b>보기</b> 액자·쪽지를 누르거나 E 키<br><b>말하기</b> 💬 버튼으로 인사해요
         </div>
+        <div class="ex-who" id="exWho"></div>
+        <div class="ex-say" id="exSayBox"></div>
         <div class="ex-prompt" id="exPrompt"></div>
         <div class="ex-toast" id="exToast"></div>
         <div class="ex-stick" id="exStick"><i></i></div>
@@ -275,8 +284,10 @@ const CER = buildRoom(100, 0, 14 + (rowsC - 1) * STEP, 0x1f3a4f, 0x1f6a6a);
 const WSH = buildRoom(0, -100, 18, 0x4a2f63, 0x9a3f6f);
 const nWk = D.works.length, nLe = D.learn.length;
 const rowsW = Math.max(1, Math.ceil(nWk / 2)), rowsL = Math.max(1, Math.ceil(nLe / 2));
+LOBBY.key = 'lobby'; AWR.key = 'awards'; CER.key = 'certs'; WSH.key = 'wall';
 const WRK = buildRoom(-100, -100, 14 + (rowsW - 1) * STEP, 0x2f4a3a, 0x2f7a5a);
 const LRN = buildRoom(100, -100, 14 + (rowsL - 1) * STEP, 0x4a3f2a, 0x9a6a2a);
+WRK.key = 'works'; LRN.key = 'learn';
 
 // ---- 문
 const doors = [];
@@ -773,6 +784,73 @@ function goTo(k) {
 }
 document.querySelectorAll('[data-go]').forEach(b => { if (b.dataset.go !== 'wish') b.addEventListener('click', () => goTo(b.dataset.go)); });
 
+// ------------------------------------------------------------ 같이 보기 (같은 방에 있는 사람들)
+const others = new Map();
+let myGid = sessionStorage.getItem('exGid');
+if (!myGid) { myGid = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => (b % 36).toString(36)).join(''); sessionStorage.setItem('exGid', myGid); }
+let saySend = null, mySayUntil = 0, mySayMesh = null, walkingNow = false;
+function makeBubble(text) {
+    const w = Math.min(2.4, 0.5 + text.length * 0.14);
+    const m = labelPlane(text, '', w, 0.36, '#ffffff', '#2a1f4d');
+    m.position.y = 2.95; m.userData.billboard = true; m.userData.bubble = true;
+    return m;
+}
+function dropBubble(g) { g.children.filter(c => c.userData.bubble).forEach(c => { g.remove(c); disposeObj(c); }); }
+function syncOthers(list) {
+    const seen = new Set();
+    list.forEach(o => {
+        seen.add(o.id);
+        const key = JSON.stringify(o.cfg);
+        let r = others.get(o.id);
+        if (r && r.key !== key) { scene.remove(r.g); disposeObj(r.g); others.delete(o.id); r = null; }
+        if (!r) {
+            const g = buildAvatar(o.cfg); g.position.set(o.x, 0, o.z); g.rotation.y = o.yaw; scene.add(g);
+            r = {g, key, tx: o.x, tz: o.z, yaw: o.yaw, say: '', walk: 0}; others.set(o.id, r);
+        }
+        r.tx = o.x; r.tz = o.z; r.yaw = o.yaw;
+        if (o.say !== r.say) { r.say = o.say; dropBubble(r.g); if (o.say) r.g.add(makeBubble(o.say)); }
+    });
+    for (const [id, r] of others) if (!seen.has(id)) { scene.remove(r.g); disposeObj(r.g); others.delete(id); }
+    $('exWho').textContent = others.size ? '👥 이 방에 나 말고 ' + others.size + '명이 있어요' : '';
+}
+function updateOthers(dt) {
+    const k = 1 - Math.exp(-dt * 7);
+    for (const r of others.values()) {
+        const g = r.g, dx = r.tx - g.position.x, dz = r.tz - g.position.z, d = Math.hypot(dx, dz);
+        if (d > 12) { g.position.x = r.tx; g.position.z = r.tz; } else { g.position.x += dx * k; g.position.z += dz * k; }
+        g.rotation.y += angDiff(g.rotation.y, d > 0.15 ? Math.atan2(dx, dz) : r.yaw) * Math.min(1, dt * 10);
+        const mv = d > 0.15; if (mv) r.walk += dt * 9;
+        const sw = mv ? Math.sin(r.walk) * 0.7 : 0, L = g.userData.limbs;
+        L.armL.rotation.x = sw; L.armR.rotation.x = -sw; L.legL.rotation.x = -sw; L.legR.rotation.x = sw;
+        g.children.forEach(c => { if (c.userData.billboard) c.rotation.y = camYaw - g.rotation.y; });
+    }
+    if (mySayMesh && performance.now() > mySayUntil) { dropBubble(me); mySayMesh = null; }
+}
+let pollBusy = false;
+async function poll() {
+    if (pollBusy || document.hidden) return;
+    pollBusy = true;
+    try {
+        const r = await fetch(D.urls.presence, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF}, credentials: 'same-origin',
+            body: JSON.stringify({room: player.room.key, x: player.x, z: player.z, yaw: player.yaw, gid: myGid, say: saySend})});
+        saySend = null;
+        if (r.ok) { const j = await r.json(); if (j.ok) syncOthers(j.others); }
+    } catch (e) { /* 연결이 잠깐 끊겨도 괜찮아요 */ }
+    pollBusy = false;
+}
+(function pollLoop() { poll().finally(() => setTimeout(pollLoop, others.size ? 1000 : 2500)); })();
+// 하고 싶은 말(정해 둔 말풍선)
+const sayBox = $('exSayBox');
+D.options.phrases.forEach((p, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = p;
+    b.addEventListener('click', () => {
+        saySend = i; sayBox.style.display = 'none'; poll();
+        if (me) { dropBubble(me); mySayMesh = makeBubble(p); me.add(mySayMesh); mySayUntil = performance.now() + 6000; }
+    });
+    sayBox.appendChild(b);
+});
+$('exSayBtn').addEventListener('click', (e) => { e.stopPropagation(); sayBox.style.display = sayBox.style.display === 'flex' ? 'none' : 'flex'; });
+document.addEventListener('click', () => { sayBox.style.display = 'none'; });
 // ------------------------------------------------------------ loop
 let nearest = null, lastPrompt = '', last = performance.now(), walkT = 0, loadT = 0;
 const prompt = $('exPrompt');
@@ -816,6 +894,7 @@ function frame(now) {
     if (txt !== lastPrompt) { lastPrompt = txt; prompt.textContent = txt; prompt.style.display = txt ? 'block' : 'none'; }
     if (nd && ndd < 1.7 && now > lockUntil && !modalOpen()) goTo(nd.to);
     loadT -= dt; if (loadT <= 0) { loadT = 0.5; loadNear(player.x, player.z); }
+    updateOthers(dt);
     renderer.render(scene, camera);
     if ($('exAv').classList.contains('show')) renderPreview(dt);
     requestAnimationFrame(frame);

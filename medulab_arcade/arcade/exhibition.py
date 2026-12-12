@@ -1,6 +1,10 @@
 """메듀랩 3D 전시관: 수상·자격 액자 + 소원·응원 벽 + 회원 캐릭터."""
 import json
+import math
+import os
 import re
+import tempfile
+import time
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
@@ -94,9 +98,9 @@ def exhibition(request):
         'avatar': avatar,
         'member': request.user.is_authenticated,
         'staff': request.user.is_staff,
-        'options': {'hats': HATS, 'faces': FACES, 'noteColors': NOTE_COLORS},
+        'options': {'hats': HATS, 'faces': FACES, 'noteColors': NOTE_COLORS, 'phrases': PHRASES},
         'urls': {'wish': reverse('exhibition_wish'), 'avatar': reverse('exhibition_avatar'),
-                 'hide': '/exhibition/wish/0/hide/', 'review': '/exhibition/wish/0/review/', 'login': '/accounts/login/?next=/exhibition/'},
+                 'hide': '/exhibition/wish/0/hide/', 'review': '/exhibition/wish/0/review/', 'presence': reverse('exhibition_presence'), 'login': '/accounts/login/?next=/exhibition/'},
     }
     return render(request, 'arcade/exhibition.html', {
         'gallery_data': data, 'award_count': len(awards), 'cert_count': len(certs),
@@ -173,3 +177,92 @@ def wish_review(request, pk):
     w.is_pending = False
     w.save(update_fields=['is_visible', 'is_pending'])
     return JsonResponse({'ok': True, 'wish': _wish_dict(w) if w.is_visible else None})
+
+# ---------------------------------------------------------------- 같이 보기(접속자 위치 공유)
+# 파일 하나가 접속자 한 명이에요. 서버가 여러 개의 일꾼(worker)으로 돌아도 같이 볼 수 있고, DB를 건드리지 않아요.
+PRESENCE_DIR = os.path.join(tempfile.gettempdir(), 'medulab_exhibition_presence')
+PRESENCE_TTL = 8             # 이 시간(초) 동안 소식이 없으면 나간 걸로 봐요
+SAY_SECONDS = 6
+MAX_OTHERS = 30
+MIN_GAP = 0.4
+PHRASES = ['안녕! 👋', '멋져요! 👍', '대단해요! 👏', '같이 구경해요 😊', '와~ 🤩', '화이팅! 💪']
+ROOM_KEYS = {'lobby', 'awards', 'certs', 'works', 'learn', 'wall'}
+GID = re.compile(r'^[a-z0-9]{8,16}$')
+GUEST_AVATAR = {'nickname': '방문객', 'color': '#6D4BE0', 'hat': 'none', 'face': '🤖'}
+
+
+def _num(v, lim):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) and abs(f) <= lim else None
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+@require_POST
+def presence(request):
+    body = _json_body(request)
+    room = body.get('room')
+    x, z, yaw = _num(body.get('x'), 300), _num(body.get('z'), 300), _num(body.get('yaw'), 100)
+    if room not in ROOM_KEYS or x is None or z is None or yaw is None:
+        return JsonResponse({'ok': False}, status=400)
+    if request.user.is_authenticated:
+        pid = f'u{request.user.pk}'
+    else:
+        gid = str(body.get('gid', ''))
+        if not GID.match(gid):
+            return JsonResponse({'ok': False}, status=400)
+        pid = f'g{gid}'
+    os.makedirs(PRESENCE_DIR, exist_ok=True)
+    path = os.path.join(PRESENCE_DIR, pid + '.json')
+    now = time.time()
+    prev = _read_json(path) or {}
+    if now - prev.get('ts', 0) < MIN_GAP:
+        return JsonResponse({'ok': False}, status=429)
+    cfg, cts = prev.get('cfg'), prev.get('cts', 0)
+    if cfg is None or now - cts > 30:
+        cts = now
+        if request.user.is_authenticated:
+            av = ExhibitionAvatar.objects.filter(user=request.user).first()
+            cfg = _avatar_dict(av) if av else {**GUEST_AVATAR, 'nickname': _default_nickname(request.user)}
+        else:
+            cfg = GUEST_AVATAR
+    say, sts = prev.get('say', ''), prev.get('sts', 0)
+    idx = body.get('say')
+    if isinstance(idx, int) and not isinstance(idx, bool) and 0 <= idx < len(PHRASES):
+        say, sts = PHRASES[idx], now
+    rec = {'id': pid, 'room': room, 'x': round(x, 2), 'z': round(z, 2), 'yaw': round(yaw, 2), 'cfg': cfg, 'cts': cts,
+           'say': say, 'sts': sts, 'ts': now}
+    tmp = path + f'.{os.getpid()}.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(rec, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+    others = []
+    with os.scandir(PRESENCE_DIR) as it:
+        for e in it:
+            if not e.name.endswith('.json') or e.name == pid + '.json':
+                continue
+            r = _read_json(e.path)
+            if not r:
+                continue
+            age = now - r.get('ts', 0)
+            if age > 60:
+                try:
+                    os.remove(e.path)
+                except OSError:
+                    pass
+                continue
+            if age > PRESENCE_TTL or r.get('room') != room or len(others) >= MAX_OTHERS:
+                continue
+            others.append({'id': r['id'], 'cfg': r['cfg'], 'x': r['x'], 'z': r['z'], 'yaw': r['yaw'],
+                           'say': r['say'] if now - r.get('sts', 0) < SAY_SECONDS else ''})
+    return JsonResponse({'ok': True, 'others': others})

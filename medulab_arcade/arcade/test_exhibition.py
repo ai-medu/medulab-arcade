@@ -92,3 +92,27 @@ class ExhibitionTests(TestCase):
         self.assertEqual([w['title'] for w in d['works']], ['내 게임'])
         self.assertEqual(d['works'][0]['url'], '/play/my-game/')
         self.assertTrue(len(d['learn']) >= 5 and all(c['url'].startswith('/') for c in d['learn']))
+
+    def test_presence_shows_others_in_same_room_only(self):
+        import shutil, os
+        from . import exhibition
+        shutil.rmtree(exhibition.PRESENCE_DIR, ignore_errors=True)
+        url = reverse('exhibition_presence')
+        base = {'room': 'lobby', 'x': 1, 'z': 2, 'yaw': 0}
+        # 비회원은 gid가 있어야 하고, 처음엔 혼자예요
+        self.assertEqual(post_json(Client(), url, base).status_code, 400)
+        g = Client()
+        self.assertEqual(post_json(g, url, {**base, 'gid': 'abcdefgh1234'}).json()['others'], [])
+        post_json(self.client_kid, reverse('exhibition_avatar'), {'nickname': '코딩왕', 'color': '#ef4444', 'hat': 'crown', 'face': '😎'})
+        res = post_json(self.client_kid, url, {**base, 'x': 3, 'say': 1}).json()
+        self.assertEqual([o['cfg']['nickname'] for o in res['others']], ['방문객'])
+        # 비회원 쪽에서는 회원이 보이고, 정해 둔 말이 보여요 (같은 방일 때만)
+        import time; time.sleep(0.45)
+        seen = post_json(g, url, {**base, 'gid': 'abcdefgh1234'}).json()['others']
+        self.assertEqual((seen[0]['cfg']['nickname'], seen[0]['cfg']['hat'], seen[0]['say']), ('코딩왕', 'crown', '멋져요! 👍'))
+        time.sleep(0.45)
+        self.assertEqual(post_json(g, url, {**base, 'gid': 'abcdefgh1234', 'room': 'wall'}).json()['others'], [])
+        # 이상한 값은 거절
+        self.assertEqual(post_json(self.client_boss, url, {'room': 'moon', 'x': 0, 'z': 0, 'yaw': 0}).status_code, 400)
+        self.assertEqual(post_json(self.client_boss, url, {**base, 'x': 'abc'}).status_code, 400)
+        shutil.rmtree(exhibition.PRESENCE_DIR, ignore_errors=True)
